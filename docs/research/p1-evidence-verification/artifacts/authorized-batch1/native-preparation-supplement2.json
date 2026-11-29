@@ -3,7 +3,7 @@
   "approval": {
     "date": "2026-11-29",
     "timezone": "Asia/Shanghai",
-    "user_quote": "同意 P1-S2"
+    "user_quote": "\u540c\u610f P1-S2"
   },
   "authorization": {
     "relative_path": "docs/research/p1-evidence-verification/artifacts/authorized-batch1/authorization.json",
@@ -50,7 +50,7 @@
   ],
   "implementation_evidence": {
     "ref": "docs/research/p1-evidence-verification/artifacts/native-supplement-02/implementation-manifest.json",
-    "sha256": "6d6dc75254e41f2b9c65265b7cdcf79bcb37a1e646bb4c1ea6b7765b052bd948"
+    "sha256": "607bdca8230ecc65cf8a4c2eb2f401543aa1631cd9837d4f3fa2aa99bb2da173"
   },
   "kind": "p1-native-preparation-supplement2",
   "ledger_relative_path": "docs/research/p1-evidence-verification/artifacts/authorized-batch1/ledger",

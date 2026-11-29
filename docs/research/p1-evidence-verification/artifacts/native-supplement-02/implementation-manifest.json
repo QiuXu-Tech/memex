@@ -46,7 +46,7 @@
     },
     {
       "ref": "scripts/paper1/run_native_supplement2.py",
-      "sha256": "0e43f3e1a4b62bc280e07fb6dd6260211f0613c329767fd6d127341217db5fee"
+      "sha256": "9df4380efddcec33f807cf5d86d022877fe118beb113230a28e95c442de2fa24"
     },
     {
       "ref": "scripts/paper1/deepseek-reader-profile.json",

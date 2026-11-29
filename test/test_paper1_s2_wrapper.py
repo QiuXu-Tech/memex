@@ -59,6 +59,115 @@ class SupplementWrapperTests(unittest.TestCase):
     def sha(self,path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
+    def venv_settings(self, label='venv-fixture'):
+        """Filesystem-only venv identity; no interpreter or source is executed."""
+        folder=self.root/label; folder.mkdir()
+        base=folder/'base-runtime'; (base/'bin').mkdir(parents=True)
+        target=base/'bin/python3.10'; target.write_text('#!/bin/sh\nexit 99\n'); target.chmod(0o700)
+        venv=folder/'venv'; (venv/'bin').mkdir(parents=True)
+        (venv/'pyvenv.cfg').write_text('home = '+str(base/'bin')+'\nversion = 3.10.16\n')
+        dependencies=venv/'lib/python3.10/site-packages'; dependencies.mkdir(parents=True)
+        (venv/'bin/python3').symlink_to(target)
+        alias=venv/'bin/python'; alias.symlink_to('python3')
+        credentials=folder/'credential-file'; credentials.write_text('fixture-not-a-key')
+        tokenizer=folder/'tokenizer'; tokenizer.mkdir()
+        upstream=folder/'rawrag'; upstream.mkdir()
+        task={'python':str(alias),'sandbox':{'kind':'sandbox-exec','executable':'/usr/bin/sandbox-exec',
+            'python':str(target),'dependencies':str(dependencies),'runtime_roots':[str(base)]}}
+        settings={'codex':'/fixture/codex','node':'/fixture/node','tokenizer_path':str(tokenizer),
+            'credential_file':str(credentials),'rawrag_upstream':str(upstream),
+            'tasks':{'w-101':task,'w-102':json.loads(json.dumps(task))}}
+        return settings,venv,alias,target,dependencies
+
+    def install_settings(self, settings):
+        self.settings.write_text(json.dumps(settings)+'\n')
+        self.kwargs['settings_sha256']=self.sha(self.settings)
+
+    def test_normal_venv_alias_is_accepted_without_rewriting_settings(self):
+        settings,venv,alias,target,dependencies=self.venv_settings()
+        self.install_settings(settings); before=self.settings.read_bytes()
+        try:
+            context=self.m._inputs(**self.kwargs)
+        except ValueError as error:
+            self.fail('normal bound venv alias rejected: '+str(error))
+        self.assertEqual(context['paths']['settings'],self.settings)
+        self.assertEqual(self.settings.read_bytes(),before)
+        self.assertEqual(json.loads(before)['tasks']['w-101']['python'],str(alias))
+        self.assertFalse(self.run_root.exists())
+
+    def test_venv_exception_does_not_admit_other_protected_symlinks(self):
+        for field in ('credential_file','tokenizer_path','rawrag_upstream'):
+            with self.subTest(field=field):
+                settings,*_=self.venv_settings('protected-'+field)
+                alias=self.root/('linked-'+field); alias.symlink_to(settings[field])
+                settings[field]=str(alias); self.install_settings(settings)
+                with self.assertRaisesRegex(ValueError,'symlink_path_component'):
+                    self.m._inputs(**self.kwargs)
+        self.assertFalse(self.run_root.exists())
+
+    def test_venv_alias_requires_matching_sandbox_interpreter_and_dependencies(self):
+        for mismatch in ('interpreter','dependencies'):
+            with self.subTest(mismatch=mismatch):
+                settings,venv,alias,target,dependencies=self.venv_settings('mismatch-'+mismatch)
+                if mismatch=='interpreter':
+                    other=target.parent/'other-python'; other.write_bytes(target.read_bytes()); other.chmod(0o700)
+                    settings['tasks']['w-101']['sandbox']['python']=str(other)
+                else:
+                    other=venv/'other-site-packages'; other.mkdir()
+                    settings['tasks']['w-101']['sandbox']['dependencies']=str(other)
+                self.install_settings(settings)
+                with self.assertRaisesRegex(ValueError,'venv_python_binding_mismatch'):
+                    self.m._inputs(**self.kwargs)
+
+    def test_venv_parent_symlink_remains_forbidden(self):
+        settings,venv,*_=self.venv_settings()
+        alias=self.root/'linked-venv'; alias.symlink_to(venv)
+        settings['tasks']['w-101']['python']=str(alias/'bin/python'); self.install_settings(settings)
+        with self.assertRaisesRegex(ValueError,'symlink_path_component'):
+            self.m._inputs(**self.kwargs)
+
+    def test_venv_alias_cannot_hide_a_different_target_behind_symlink_dotdot(self):
+        settings,venv,alias,target,dependencies=self.venv_settings()
+        other=target.parent.parent.parent/'other-runtime'
+        (other/'nested').mkdir(parents=True); (other/'bin').mkdir()
+        other_python=other/'bin/python3.10'
+        other_python.write_text('#!/bin/sh\nexit 98\n'); other_python.chmod(0o700)
+        redirect=target.parent.parent/'redirect'; redirect.symlink_to(other/'nested')
+        alias.unlink(); alias.symlink_to(redirect/'../bin/python3.10')
+        self.assertEqual(alias.resolve(strict=True),other_python)
+        self.assertNotEqual(alias.resolve(strict=True),target)
+        self.install_settings(settings)
+        with self.assertRaisesRegex(ValueError,'venv_python_binding_mismatch|symlink_path_component'):
+            self.m._inputs(**self.kwargs)
+
+    def test_run_root_cannot_be_inside_venv_or_bound_dependencies(self):
+        settings,venv,alias,target,dependencies=self.venv_settings()
+        self.install_settings(settings)
+        for parent in (venv,dependencies):
+            with self.subTest(parent=parent.name):
+                arguments={**self.kwargs,'run_root':parent/'new-run'}
+                with self.assertRaisesRegex(ValueError,'run_root_overlaps_private_dependency_or_credential'):
+                    self.m._inputs(**arguments)
+                self.assertFalse(arguments['run_root'].exists())
+
+    def test_venv_identity_requires_regular_config_and_executable(self):
+        for invalid in ('missing_config','linked_config','nonexecutable_target','unexpected_alias_name'):
+            with self.subTest(invalid=invalid):
+                settings,venv,alias,target,dependencies=self.venv_settings('invalid-'+invalid)
+                config=venv/'pyvenv.cfg'
+                if invalid=='missing_config':
+                    config.unlink()
+                elif invalid=='linked_config':
+                    other=venv/'other.cfg'; config.rename(other); config.symlink_to(other)
+                elif invalid=='nonexecutable_target':
+                    target.chmod(0o600)
+                else:
+                    other=venv/'bin/runner'; other.symlink_to(target)
+                    settings['tasks']['w-101']['python']=str(other)
+                self.install_settings(settings)
+                with self.assertRaises((ValueError,OSError)):
+                    self.m._inputs(**self.kwargs)
+
     def run_selected(self, *, run, **kwargs):
         if not run:
             return {'dispatch_ready':True,'blockers':[]}
@@ -251,3 +360,4 @@ class SupplementWrapperTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+

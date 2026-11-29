@@ -212,7 +212,12 @@ test('canonical CLI controller scrubs credential environment and uses explicit l
 test('real canonical ledger integration uses only a copied fixture tree and preserves old prefix', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'p1-diagnostic-ledger-fixture-')); t.after(() => rmSync(directory, { recursive: true, force: true }))
   const auth = 'docs/research/p1-evidence-verification/artifacts/authorized-batch1'
-  for (const path of ['scripts/paper1/batch_limits.py', 'scripts/paper1/deepseek-diagnostic-config.json', auth + '/authorization.json', auth + '/ledger']) {
+  // Historical replay validates the activated S1 grant and its source-plan bindings.
+  for (const path of ['scripts/paper1/batch_limits.py', 'scripts/paper1/preparation_policy.py',
+    'scripts/paper1/deepseek-diagnostic-config.json', auth + '/authorization.json', auth + '/ledger',
+    auth + '/native-preparation-supplement1.json',
+    'docs/research/p1-evidence-verification/tasks/workflows/source-draft-plan.json',
+    'docs/research/p1-evidence-verification/tasks/workflows/shared-budget.json']) {
     mkdirSync(dirname(join(directory, path)), { recursive: true }); cpSync(join(root, path), join(directory, path), { recursive: true })
   }
   const journal = auth + '/ledger/events.jsonl', original = readFileSync(join(root, journal))
@@ -224,7 +229,7 @@ test('real canonical ledger integration uses only a copied fixture tree and pres
   const result = await runDiagnostic({ ...fixture.args, attemptId: 'diagnostic-real-cli-fixture', ledger: controller.ledger, persist: controller.persist })
   assert.equal(result.status, 'completed'); assert.equal(result.generation_requests_started, 1)
   const status = copiedStatus()
-  assert.equal(status.native_attempts_reserved, 2); assert.equal(status.method_units_reserved, 0)
+  assert.equal(status.native_attempts_reserved, before.native_attempts_reserved); assert.equal(status.method_units_reserved, 0)
   assert.equal(status.committed_cash_upper_bound, (Number(before.committed_cash_upper_bound) + 3).toFixed(2))
   assert.equal(status.diagnostic_attempts_reserved, before.diagnostic_attempts_reserved + 1)
   assert.equal(status.journal_events, before.journal_events + 3)

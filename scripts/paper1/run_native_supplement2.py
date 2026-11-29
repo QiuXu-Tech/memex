@@ -74,6 +74,43 @@ def _summary_status(value):
     return {key:value[key] for key in fields if key in value}
 
 
+def _venv_python_paths(task):
+    """Validate the existing venv alias without treating other paths as aliases.
+
+    python_workflow deliberately uses the venv entry to locate pinned packages;
+    SandboxRunner executes its bound, real interpreter with -I/-S. Only terminal
+    interpreter links are followed here, with every parent kept symlink-free.
+    """
+    if not isinstance(task,dict) or not isinstance(task.get('sandbox'),dict):
+        raise WrapperError('venv_python_binding_required')
+    alias=Path(native._absolute(task.get('python')))
+    if alias.name not in ('python','python3','python3.10') or alias.parent.name!='bin':
+        raise WrapperError('explicit_venv_python_required')
+    native.paired.plain_path(alias.parent)
+    venv=native.paired.plain_path(alias.parent.parent)
+    configuration=native.paired.plain_path(venv/'pyvenv.cfg')
+    if not configuration.is_file():raise WrapperError('explicit_venv_python_required')
+    site=native.paired.plain_path(venv/'lib/python3.10/site-packages')
+    sandbox=task['sandbox']
+    dependencies=native.paired.plain_path(native._absolute(sandbox.get('dependencies')))
+    expected=native.paired.plain_path(native._absolute(sandbox.get('python')))
+    target=alias; seen=set()
+    while target.is_symlink():
+        native.paired.plain_path(target.parent)
+        if target in seen:raise WrapperError('venv_python_alias_cycle')
+        seen.add(target)
+        linked=Path(os.readlink(target))
+        linked=linked if linked.is_absolute() else target.parent/linked
+        # Inspect before lexical '..' collapse can hide a linked directory.
+        native.paired.plain_path(linked.parent)
+        target=Path(os.path.abspath(linked))
+    target=native.paired.plain_path(target)
+    if (alias.resolve(strict=True)!=target or target!=expected or site!=dependencies or not dependencies.is_dir()
+            or not target.is_file() or not os.access(target,os.X_OK)):
+        raise WrapperError('venv_python_binding_mismatch')
+    return (venv,alias,target,dependencies)
+
+
 def _inputs(*,runtime_root,settings_path,settings_sha256,scope_specs_path,scope_specs_sha256,
             grant_sha256,run_root):
     if native.paired.plain_path(native._absolute(str(runtime_root))) != ROOT:
@@ -95,12 +132,14 @@ def _inputs(*,runtime_root,settings_path,settings_sha256,scope_specs_path,scope_
         if _hash(path)!=expected[label]:
             raise WrapperError('reviewed_'+label+'_changed')
     settings=BATCH['read_json'](paths['settings'])
-    protected=[settings.get(key) for key in ('credential_file','tokenizer_path','rawrag_upstream')]
+    protected=[]
+    for key in ('credential_file','tokenizer_path','rawrag_upstream'):
+        value=settings.get(key)
+        if value is not None:
+            protected.append(native.paired.plain_path(native._absolute(value),exists=False))
     for task in settings.get('tasks',{}).values():
-        protected.extend((task.get('python'),task.get('sandbox',{}).get('dependencies')))
-    for value in protected:
-        if value is None:continue
-        path=native.paired.plain_path(native._absolute(value),exists=False)
+        protected.extend(_venv_python_paths(task))
+    for path in protected:
         if run_root.is_relative_to(path) or path.is_relative_to(run_root):
             raise WrapperError('run_root_overlaps_private_dependency_or_credential')
     profile=native.reader.load_preparation_profile()
