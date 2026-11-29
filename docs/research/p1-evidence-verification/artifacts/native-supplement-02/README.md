@@ -2,17 +2,21 @@
 
 日期：2026-11-29（Asia/Shanghai）。用户已明确回复 **“同意 P1-S2”**。这次批准对应既有提案 `P1-S2-20261129`；原公开研究分支权限、16 个方法单元和累计新增现金 CNY 100 上限继续有效。
 
-**本检查点已完成实现、离线验证和原机器的只读核对；尚未激活 S2 或调用新的真实模型。论文仍为 NOT READY / NOT SUBMITTED。** 原机器第一次检查超时，之后恢复响应；两次观察分别保留，不把失败日志替换成成功记录。后续实际激活、运行及失败将另存收据，并在这里更新状态。
+**执行后更新：S2 已激活并实际运行 w-101/r1。14 次供应商请求完成后，下一请求因准备阶段累计参考输入预算耗尽在本地被拒；未生成检查点，剩余三个 block 按首个失败停止规则保持未运行。论文仍为 NOT READY / NOT SUBMITTED。**
+
+完整结果见 [执行与取证报告](execution-report.md)、[机器可读摘要](execution-result.json)及[预算轨迹](budget-trajectory.json)。累计现金预留为 CNY 19.80，剩余可预留 CNY 80.20；实际现金仍为 null。原始 50-event 前缀未改，终态账本为 96 events。顶层 export failure 的次级分类问题与已复制原始文件的完整性已分别取证。
+
+以下批准说明、阶段限额及历史验证记录仍予保留；激活前的检查记录不代表当前状态。
 
 ## 批准与运行身份
 
 - [原始用户审阅提案](../../INPUTS_AND_APPROVALS.md)保留原字节；其中“等待批准”是提案写成时的历史状态。
 - [本次明确批准记录](user-approval.json)只记录 P1-S2 的批准，不含真实作者个人信息。
 - [独立 S2 grant](../authorized-batch1/native-preparation-supplement2.json)绑定原授权、原 50 条事件、四个新 scope 和[最终实现清单](implementation-manifest.json)。原 S1 grant 不改。
-- [只读激活预览](activation-preview.json)确认新授权能够在旧账本中生效；它明确为 dry-run，未写激活事件。
-- [绑定核对](binding-validation.json)记录实际 grant、manifest 和私有运行配置的摘要；12 个选中方法身份与原始配置一致，未使用 preparation 字段改变 task 或 method ID。
+- [历史只读激活预览](activation-preview.json)确认当时新授权能够在旧账本中生效；该文件本身为 dry-run。后续实际激活与执行的状态见新的执行报告。
+- [历史绑定核对](binding-validation.json)记录入口兼容修复前的 grant、manifest 和私有运行配置摘要；后续 [venv 修复](venv-compatibility-repair.md)更新了未激活 grant 的实现绑定，实际运行使用提交 6c7735af。12 个选中方法身份保持不变，未使用 preparation 字段改变 task 或 method ID。
 
-固定顺序为 w-101/r1、w-101/r2、w-102/r1、w-102/r2。每个来源只获得一次新准备身份。首准备未完成即停止后续在线尝试；不能用另外三个身份重试首个 block。
+固定顺序为 w-101/r1、w-101/r2、w-102/r1、w-102/r2。每个 task/replicate 配对只获得一次新准备身份。首准备未完成即停止后续在线尝试；不能用另外三个身份重试首个 block。
 
 ## 已实现的边界
 
@@ -38,13 +42,15 @@
 
 原未核销承诺 CNY 15.80 保留。四次准备如全部预留将达到 CNY 31.80，仍在原 CNY 100 上限内。方法另行预留且占同一总额。实际支付仍为 **null**，不是 0，也不依据 token 估价自动核销。[原账本只读核对](remote-predeployment-recovery.json)
 
-## 验证与证据性质
+## 激活前历史验证与证据性质
+
+本节保留原始实现阶段的验证记录。实际部署兼容修复后的验证（22 项 wrapper、123 项研究 JavaScript、macOS Python 平台限定结果）见 [修复报告](venv-compatibility-repair.md)。
 
 - [最终完整 Python 回归](validation/s2-full-python-qualified-summary.json)：发现 646 项，636 通过、10 跳过、0 失败；17 个执行绑定文件在整个测试期间字节不变。
 - 10 项跳过中，9 项需要此检查机没有的旧固定 Python 3.10 fixture 环境；另 1 项 SDK 测试已在现有独立 Raw-RAG 环境[单独实际通过](validation/s2-isolated-sdk-boundary.txt)。跳过不冒充通过，重叠测试不累加为独立样本。
 - [独立 AI 审查](independent-review.json)覆盖核心路径和 wrapper，并复现、核验关闭 checkpoint 确认、价格日期、导出后计数及依赖字节验证的问题。它不是人工科学评审。
 - [日志清单](validation/log-manifest.json)保留初次失败、修正后结果和最终检查。首次全库回归暴露新 policy 未纳入旧 permit 的验证依赖；实际修复加入已验证字节执行，未删除旧失败日志。
-- 原 authorization、source plan、shared budget、S1、共同 reader 和 50-event 账本/HEAD 均保持原字节。既有 source plan 的 `frozen:false` 保留，不改称预注册正式研究。
+- 原 authorization、source plan、shared budget、S1、共同 reader 和原 50-event 账本前缀均保持原字节；激活与执行事件随后追加，终态为 96 events。既有 source plan 的 `frozen:false` 保留，不改称预注册正式研究。
 
 这些检查验证运行合同，不能代替真实模型 wire、有效任务验收、实际方法效果或完整成本。当前正式研究结果仍为 0。
 

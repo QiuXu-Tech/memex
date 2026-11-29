@@ -1,6 +1,6 @@
 # P1：原生上下文压缩后的证据核验
 
-更新：**2026-11-28，Asia/Shanghai**。研究分支：`research/p1-evidence-verification`。基于 Memex `49e772bbf60532682771874b7ec96958f4a179e3`。
+更新：**2026-11-29，Asia/Shanghai**。研究分支：`research/p1-evidence-verification`。基于 Memex `49e772bbf60532682771874b7ec96958f4a179e3`。
 
 用户已明确授权公开；[研究分支](https://github.com/QiuXu-Tech/memex/tree/research/p1-evidence-verification)和[草稿 PR #9](https://github.com/QiuXu-Tech/memex/pull/9)已建立。
 
@@ -14,7 +14,9 @@
 
 本轮完成事项、实际发现及剩余关卡见 [COMPLETION.md](COMPLETION.md)。
 
-最新[授权批次执行记录](artifacts/authorized-batch1/README.md)：真实单次审批及工具执行已观察到；第二次尝试完成两次原生压缩、证据复用与旧版本拒绝，最后决定超时，完整联调未通过。两份真实 Python 公开 base 已完成固定测试采集；16 个方法单元尚未运行。
+最新 [P1-S2 执行与取证报告](artifacts/native-supplement-02/execution-report.md)：2026-11-29，首个 w-101/r1 准备任务完成 14 次供应商请求，随后因准备阶段累计参考输入上限在本地停止；未形成检查点，剩余三个 block 未运行，16 个方法单元均未派发或评分。累计现金预留上限为 ¥19.80、剩余可预留 ¥80.20，实际现金仍未核实。原始证据完整性已单独核对；顶层导出失败标签的次级分类问题另行说明。
+
+早期 [授权批次记录](artifacts/authorized-batch1/README.md) 和原生 Node／只读链路的开发结果保留为历史证据。它们不提供本次真实 Python 方法比较的结果。已消耗的 P1-S2 scope 不得重跑，首个失败后停止的其余 block 不得自动恢复。
 
 | 内容 | 入口 | 状态 |
 |---|---|---|

@@ -1,35 +1,36 @@
 # Human contributions, authorship, and AI-use worksheet
 
-**NOT READY — no author list, contribution declaration, or human-origin determination has been verified.** Updated 2026-11-28. This worksheet records missing evidence; it does not attest that anyone has already performed the work below. It is a controller-side preparation document and is excluded from the anonymous review-source ZIP.
+**NOT READY — one proposed human author and supplied identity/declaration facts are recorded; qualifying contributions, human origin, and final review remain unresolved.** Updated 2026-11-29. The latest intake is recorded in [the author/account status](artifacts/native-supplement-02/author-account-status.json) and [the account-readiness note](artifacts/native-supplement-02/account-readiness.md). Identifying and contact details remain in the private author record. This worksheet records missing evidence; it does not attest that anyone has already performed the work below. It is a controller-side preparation document and is excluded from the anonymous review-source ZIP.
 
 ## 1. The unresolved condition
 
 TMLR's current editorial policy permits general-purpose LLM assistance, places responsibility on human authors, and excludes LLM authorship. Its FAQ additionally calls for a first-page disclosure and expects the ideas, claims, and results to be human-sourced. The two statements are retained together here; we have not found a primary-source statement explicitly withdrawing that FAQ expectation. A disclosure or signature alone does not resolve the origin of the research. [T1][T2]
 
-The current record documents substantial AI assistance in research formulation, literature/source inspection, drafting, implementation and review, test execution, source acquisition, and packaging. It does **not** establish the identity, work, or independent review of qualifying human authors. Do not replace that uncertainty with “the authors verified everything,” “AI was used only for grammar,” or an invented contribution statement.
+The current record documents substantial AI assistance in research formulation, literature/source inspection, drafting, implementation and review, test execution, source acquisition, and packaging. The 2026-11-29 intake records one proposed author, with name, affiliation, and contact details retained privately, and user-declared absence of funding, related interests, and related published, submitted, or preprint work. These are supplied facts, not independent identity verification or evidence of qualifying intellectual contribution. Actual research contributions were not provided: the template field was left unchanged, which is not a declaration of no contribution. The record does **not** yet establish qualifying human intellectual work or independent review. Do not replace that uncertainty with “the authors verified everything,” “AI was used only for grammar,” or an invented contribution statement.
 
 Project ownership, authorization to carry out work, selection among proposed options, and approval of a final file are not by themselves a record of substantial intellectual contribution. Record the actual human reasoning and work, including its timing and evidence. Later human analysis may be valuable, but it must be described as later analysis rather than retroactively changing how an idea or result originated.
 
-## 2. Candidate-human record — duplicate for each real person
+## 2. Single proposed-author record
 
-No number of authors is assumed. Replace the placeholder identifier only after a real person supplies and verifies the information. Personal contact details may be kept in the authorized private author record rather than committed to a public repository.
+The user has specified one proposed human author. Reuse the supplied identity, affiliation, contact information, and declarations from the private intake; do not request them again or publish the private fields here. Recording a proposed author does not establish qualifying contributions or final scientific review.
 
 | Field | Current value / evidence to supply |
 |---|---|
-| Person identifier | UNASSIGNED — not a real author |
-| Verified name and current affiliation | UNKNOWN |
-| OpenReview profile and usable submission quota | UNKNOWN; verify at the time of submission |
-| Research role actually performed | UNKNOWN; describe specific work, not a role title alone |
-| Substantial intellectual contribution | UNKNOWN; link dated conception, design, analysis, or equivalent work records |
+| Person identifier | PROPOSED_AUTHOR_1 — one proposed human author recorded; identifying details retained privately |
+| Name and current affiliation | User-provided and retained privately; independent identity verification is not asserted |
+| OpenReview profile and usable submission quota | User reports no account; registration is not complete and usable quota is not yet verified |
+| Research role actually performed | NOT PROVIDED; the unchanged template is not an answer of none. Record specific work or its source, not a role title alone |
+| Substantial intellectual contribution | NOT ESTABLISHED; link dated conception, design, analysis, or equivalent work records |
 | Drafting or substantive revision | UNKNOWN; identify the sections, changes, and reasoning |
 | Independent correctness/integrity review | NOT RECORDED; identify scope, findings, and corrections |
 | Accountability for the full work | NOT RECORDED; confirm only after understanding and reviewing the actual work |
-| Agreement with complete author list and order | NOT RECORDED |
+| Agreement with proposed author list and order | Single-author instruction recorded; qualifying authorship and exact final-manuscript approval remain unresolved |
 | Awareness and authorization of the exact eventual submission | NOT RECORDED; no submission has occurred |
-| Competing interests, funding, and relevant ethics information | UNKNOWN; use the actual facts |
+| Competing interests, funding, and relevant ethics information | User reports no funding or related interests; detailed private COI and applicable ethics information still require review |
+| Related publications, submissions, and preprints | User reports none; preserve this attribution and reconcile it with the actual research record before submission |
 | Evidence reviewer and date | UNASSIGNED / NOT RECORDED |
 
-TMLR describes authorship as a conjunction of intellectual contribution, writing/revision, and responsibility. The complete real author set must be entered at submission; its policy does not allow later additions or removals. Author order is left to the authors. These rules make an early truthful record useful, but this blank worksheet does not satisfy them. [T1]
+TMLR describes authorship as a conjunction of intellectual contribution, writing/revision, and responsibility. The complete real author set must be entered at submission; its policy does not allow later additions or removals. Author order is left to the authors. These rules make an early truthful record useful, but the supplied identity and declarations do not resolve the remaining contribution, origin, and review fields. [T1]
 
 ## 3. Research-origin ledger
 
@@ -104,15 +105,15 @@ Record findings, not just checkmarks. Separate the reviewer from the original ex
 Only after the records above exist, replace every bracket with verified facts and follow the venue's timing for non-anonymous contribution and acknowledgment sections:
 
 ```text
-[Verified human name] contributed [specific conception/design/analysis work],
-supported by [dated records], and [specific drafting/revision work].
-[Other verified human names and actual work, if any.]
+[Name from the private author-intake record] contributed
+[specific conception/design/analysis work], supported by [dated records],
+and [specific drafting/revision work].
 AI assistance comprised [accurate scope], with [actual human verification].
-All listed humans [only if true: approved the exact final version and accept
+The sole human author [only if true: approved the exact final version and accepts
 the responsibilities required by the venue].
 ```
 
-The official template places named contributions and acknowledgments in the accepted, deanonymized version. Keep this controller worksheet out of the anonymous package. Do not fill funding or “no conflicts” statements by default. [T3]
+The official template places named contributions and acknowledgments in the accepted, deanonymized version. Keep this controller worksheet out of the anonymous package. The intake already records the user's declarations of no funding and no related interests; preserve that attribution and keep private OpenReview COI details separate. Those declarations do not establish ethics clearance or final scientific review. [T3]
 
 ## Primary sources checked on 2026-11-28
 
@@ -121,3 +122,4 @@ The official template places named contributions and acknowledgments in the acce
 - **[T3]** [Official template at the pinned commit](https://github.com/JmlrOrg/tmlr-style-file/blob/7bf90efe3a0debbba703c05c43f3ff7e4d4a2992/main.tex), contribution and acknowledgment instructions.
 
 The policy pages can change. This check does not establish current form availability, author-account eligibility, or acceptance by the venue.
+

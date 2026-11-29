@@ -18,15 +18,15 @@ The relationship to prior work is central to the study. Raw-RAG is the intended 
 
 **AI assistance and research responsibility:** AI systems substantially assisted with literature/source inspection, formulation and drafting, software implementation and review, test orchestration, acquisition, and preparation. This was not limited to language polishing. [Insert the verified human intellectual contributions and independent review record. TMLR's human-sourced expectation remains unresolved in the current preparation package; do not claim it has been met without evidence.] The manuscript includes a first-page AI-use disclosure. No AI system is proposed as an author.
 
-**Authorship, related work, and required declarations:** [Verified full human author set, approval of the exact final version, relevant prior or concurrent archival submissions and overlap, funding, competing interests, applicable human-subjects/ethics determination, and data/code rights. All are currently UNKNOWN or NOT RECORDED; do not replace them with assumed negative declarations.]
+**Authorship, related work, and required declarations:** The 2026-11-29 intake records one proposed human author; identifying and contact details are retained privately. The proposed author reports no funding, related interests, or related published, submitted, or preprint work. These statements are recorded as supplied, not independently verified. [Still to establish: actual qualifying intellectual contributions and research origin; an active OpenReview profile and usable submission quota; applicable human-subjects/ethics determination and data/code rights; substantive review and approval of the exact completed manuscript. The unchanged research-contribution template is not a declaration of no contribution.]
 
 [Only after it is true: The real authors confirm the statements required by TMLR's policies and the submission form.]
 
 Sincerely,
 
-[Verified human contact name]
+[Name from the private author-intake record]
 
-[Actual affiliation and contact details]
+[Affiliation and contact details from the private author-intake record]
 
 ---
 
@@ -36,11 +36,12 @@ Sincerely,
 |---|---|
 | Completed empirical contribution and final claims | BLOCKED |
 | Human-origin condition and qualifying authorship | UNRESOLVED |
-| Exact author list, profiles, quota, and consent | UNKNOWN / NOT RECORDED |
+| Proposed author list, profile, quota, and consent | One proposed author recorded; active profile, usable quota, and exact final consent remain unverified or unrecorded |
 | Independent annotation and final scientific review | NOT RECORDED |
-| Related/concurrent submission and overlap declaration | UNKNOWN |
-| Funding, competing interests, ethics, and release rights | UNKNOWN / requires actual review |
+| Related publication/submission/preprint declaration | User reports none; reconcile with actual artifacts before submission |
+| Funding, related interests, ethics, and release rights | User reports no funding or related interests; applicable ethics, private COI, and release rights still require review |
 | Complete anonymous study artifact and final hashes | NOT CREATED as a submission-ready artifact |
 | Submission action or editorial communication | NOT PERFORMED |
 
-The format-preparation work does not resolve these fields. The source requirements and current preparation status are recorded in `../SUBMISSION_PACKAGE.md`; the human evidence worksheet is `../CONTRIBUTIONS.md`.
+The format-preparation work does not resolve the outstanding fields. Supplied identity and declaration facts are recorded in `../artifacts/native-supplement-02/author-account-status.json`; do not request them again or infer qualifying intellectual work from them. The source requirements and current preparation status are recorded in `../SUBMISSION_PACKAGE.md`; the human evidence worksheet is `../CONTRIBUTIONS.md`.
+
