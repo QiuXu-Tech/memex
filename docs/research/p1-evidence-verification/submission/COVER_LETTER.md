@@ -1,6 +1,6 @@
 # Cover-letter draft — NOT READY / NOT SENT
 
-This is an editable preparation draft, not a submission or a message to the editors. A cover letter has not been verified as a mandatory TMLR field. Use it only if the actual submission interface requests or permits one, and only after the scientific and authorship gaps have been resolved. Bracketed fields are deliberately unfilled.
+This is an editable preparation draft, not a submission or a message to the editors. A cover letter has not been verified as a mandatory TMLR field. Use it only if the actual submission interface requests or permits one, after the study and final manuscript are ready. Bracketed fields are deliberately unfilled.
 
 ---
 
@@ -16,9 +16,9 @@ The relationship to prior work is central to the study. Raw-RAG is the intended 
 
 **Reproducibility:** [Give the exact anonymized artifact version, what is included, what can be recomputed without model calls, which operations require a model or native host, and any data/access restrictions. The current official-template source ZIP only reproduces document compilation; it is not yet the full study artifact.]
 
-**AI assistance and research responsibility:** AI systems substantially assisted with literature/source inspection, formulation and drafting, software implementation and review, test orchestration, acquisition, and preparation. This was not limited to language polishing. [Contemporaneous contribution records](../CONTRIBUTION_EVIDENCE.md) support the proposed author's framing and priority correction toward information loss after repeated context compaction, long-dialogue reliability, and hallucination reduction, together with requirements for stable benchmarks, repeat measurements, and empirical testing of the claimed ten-million and hundred-million-scale capability. Attribution of the detailed P1 method, code and experimental execution, statistical analysis, and independent final-manuscript review still requires separate records. TMLR's full human-sourced and authorship conditions remain unresolved. The manuscript includes a first-page AI-use disclosure. No AI system is proposed as an author.
+**AI assistance:** AI systems substantially assisted with literature/source inspection, formulation and drafting, software implementation and review, test orchestration, acquisition, and preparation. The manuscript includes a first-page AI-use disclosure. No AI system is proposed as an author.
 
-**Authorship, related work, and required declarations:** The 2026-11-29 intake records one proposed human author; identifying and contact details are retained privately. The proposed author reports no funding, related interests, or related published, submitted, or preprint work. These statements are recorded as supplied, not independently verified. [Still to establish: the remaining method, execution, analysis, and research-origin attribution beyond the supported framing and validation requirements; an active OpenReview profile and usable submission quota; applicable human-subjects/ethics determination and data/code rights; substantive review and approval of the exact completed manuscript. The supported contributions do not by themselves establish full submission eligibility.]
+**Author information and required declarations:** This draft is being prepared for a single author, whose identity, affiliation, and contact details are recorded privately. The author reports no funding, related interests, or related published, submitted, or preprint work. Submission-account details, applicable ethics and release-rights information, and final manuscript approval remain in preparation.
 
 [Only after it is true: The real authors confirm the statements required by TMLR's policies and the submission form.]
 
@@ -30,18 +30,17 @@ Sincerely,
 
 ---
 
-## Fields still preventing use of this letter
+## Preparation status
 
 | Field | Current state |
 |---|---|
 | Completed empirical contribution and final claims | BLOCKED |
-| Human-origin condition and qualifying authorship | Problem framing and validation requirements supported by contemporaneous records; full conditions remain unresolved |
-| Proposed author list, profile, quota, and consent | One proposed author recorded; active profile, usable quota, and exact final consent remain unverified or unrecorded |
-| Independent annotation and final scientific review | NOT RECORDED |
+| Author details, submission account, and approval | Single-author details recorded privately; account preparation and final approval pending |
+| Scientific evaluation and final manuscript review | In preparation |
 | Related publication/submission/preprint declaration | User reports none; reconcile with actual artifacts before submission |
 | Funding, related interests, ethics, and release rights | User reports no funding or related interests; applicable ethics, private COI, and release rights still require review |
 | Complete anonymous study artifact and final hashes | NOT CREATED as a submission-ready artifact |
 | Submission action or editorial communication | NOT PERFORMED |
 
-The format-preparation work does not resolve the outstanding fields. Supplied identity and declaration facts are retained in the historical intake snapshot `../artifacts/native-supplement-02/author-account-status.json`; do not request them again or infer intellectual work from those facts alone. The later contribution assessment is recorded in [CONTRIBUTION_EVIDENCE.md](../CONTRIBUTION_EVIDENCE.md) and [the contribution-status record](../artifacts/contribution-evidence-01/author-contribution-status.json). The source requirements and current preparation status are recorded in `../SUBMISSION_PACKAGE.md`; the human evidence worksheet is `../CONTRIBUTIONS.md`.
+Supporting author records are retained privately. Source requirements and the current preparation status are recorded in `../SUBMISSION_PACKAGE.md`.
 

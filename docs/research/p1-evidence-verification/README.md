@@ -33,7 +33,7 @@
 | 执行、成本与评分绑定 | [EXPERIMENT.md](EXPERIMENT.md) | 冻结、首次调度、完整组件封口、具体执行绑定、独立评分合并；37 项契约测试 |
 | 真实来源与环境复现 | [候选采集](tasks/acquisition/README.md)、[初次复现](tasks/reproduction/README.md)、[扩展资格检查](tasks/reproduction-expansion/README.md) | 全部 16 候选已检查；12 个来源资格通过，4 个有明确限制；0 个验收冻结的 P1 任务 |
 | 任务与人工审阅材料 | [TASKPACKS.md](TASKPACKS.md)、[ANNOTATION.md](ANNOTATION.md) | 11 个待验收包，22 份空白双审材料，0 人工标注/裁决 |
-| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[CONTRIBUTIONS.md](CONTRIBUTIONS.md)、[贡献证据](CONTRIBUTION_EVIDENCE.md) | 官方 TMLR review 样式、源文件包、真实 AI 使用说明；同期记录已支持研究问题定位与验证要求，完整投稿条件未闭合；尚未提交 |
+| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[投稿准备说明](CONTRIBUTIONS.md) | 官方 TMLR review 样式、源文件包及真实 AI 使用说明；作者资料与稿件审阅仍在准备，尚未提交 |
 | 排版与重建 | [BUILD.md](BUILD.md) | 可编辑源文件、构建命令与逐页 PDF 检查记录 |
 
 ## 论文要回答的问题
@@ -98,6 +98,6 @@ python3 scripts/paper1/native_smoke.py --output /tmp/p1-host-preflight
 2. **端到端真实任务链路。** 当前 Node 目标的实时状态绑定和执行 broker 已实现，真实安装版审批协议与本批已有授权已接入。新的原生试跑仍需实际模型服务完成工具调用与后续链路；只读组件检查不能替代该步骤。一般自然语言生命周期归一化和自然任务抽取准确率仍待建立。
 3. **独立数据与标注。** 已有 16 个来源候选、8 个项目、12 个来源资格通过及 11 个公开/控制器/评估者材料包；22 份双审材料尚未由人填写。实际工作流状态变化、压缩后行为、独立义务标注与裁决仍是验收条件。
 4. **可比性及预算冻结。** 当前 Raw-RAG 的 5,000-token 展示适配和 verifier 的每 claim 默认预算不构成已冻结的跨臂总预算。近邻 TierMem/sufficiency 对照新增后，调用量、总成本与运行计划必须重新冻结。
-5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。[同期贡献记录](CONTRIBUTION_EVIDENCE.md)已支持用户将反复上下文压缩的信息损失、长对话可靠性与降低幻觉确立为研究重点，并要求稳定基准、复测及实际验证所称千万、亿级能力。具体方法细节、代码与实验执行、统计分析及独立终稿审查的来源仍须分别记录；这些已支持的贡献不等于完整投稿条件已经满足。不能用工程检查或单个开发检查填写正式结果表。
+5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。作者资料与最终稿件审阅仍在准备，尚不具备投递条件。不能用工程检查或单个开发检查填写正式结果表。
 
 当前外部依赖包括能完成响应的原生模型服务、可用的 embedding/reranker 服务和人工研究标注/作者确认。运行授权已经具备；账户配置、科学证据与真人工作仍需实际完成。密钥不应进入聊天、Git 或日志。接入后仍须完成真实任务和方法验收、共享预算冻结与成对 pilot，才进入正式实验。

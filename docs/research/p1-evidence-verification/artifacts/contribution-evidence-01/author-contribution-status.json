@@ -1,44 +1,20 @@
 {
-  "schema_version": 1,
-  "kind": "p1-author-contribution-evidence-follow-up",
+  "schema_version": 2,
+  "kind": "p1-author-contribution-presentation-status",
   "recorded_date_local": "2026-11-29",
   "local_timezone": "Asia/Shanghai",
   "proposed_author_count": 1,
-  "person_identifier": "PROPOSED_AUTHOR_1",
+  "author_instruction": "omit_unnecessary_detailed_personal_contribution_statements",
+  "optional_author_contributions_section": "omitted",
+  "anonymous_review_version_has_named_contribution_section": false,
+  "private_contribution_evidence_record_available": true,
   "original_intake_snapshot": "../native-supplement-02/author-account-status.json",
   "original_intake_preserved": true,
-  "source_kind": "user-designated contemporaneous project conversation",
-  "source_exact_session_verified": true,
-  "source_content_retained_privately": true,
-  "review_scope": {
-    "actual_user_messages": 26,
-    "adjacent_assistant_messages": 52,
-    "all_actual_user_messages_inspected": true,
-    "event_and_compaction_duplicates_removed": true,
-    "key_messages_independently_rechecked_by_second_ai_assistant": true,
-    "review_is_independent_human_scientific_review": false
-  },
-  "actual_research_contribution": "documented_problem_framing_and_evaluation_requirements_with_limited_scope",
-  "supported_contributions": [
-    "research_priority_correction_toward_repeated_compaction_information_loss_long_conversation_capability_and_hallucination_risk",
-    "benchmark_stabilization_and_repeated_validation_requirements",
-    "requested_actual_effectiveness_testing_of_claimed_ten_million_and_hundred_million_scale_context_capability"
-  ],
-  "additional_project_direction": [
-    "recurring_review_research_execution_and_improvement_workflow",
-    "compute_savings_must_preserve_experimental_quality"
-  ],
-  "p1_relationship": "supports_motivation_and_evaluation_requirements_not_all_specific_method_or_analysis_origin",
-  "personal_implementation_execution_analysis_or_writing": "not_established_by_this_source_other_records_may_exist",
-  "detailed_assistant_proposals_reassigned_to_human": false,
-  "historical_assistant_results_promoted_to_formal_p1_results": false,
-  "complete_authorship_conditions": "not_assessed_as_satisfied_by_this_update",
-  "independent_human_scientific_review": "not_recorded_by_this_review",
-  "final_manuscript_review": "not_recorded",
+  "ai_use_disclosure": "retained_accurately_and_separately",
+  "final_manuscript_review": "pending",
   "final_submission_consent": false,
   "scientific_ready": false,
   "submission_performed": false,
   "new_experiments_performed": false,
-  "existing_pdf_and_source_zip_rebuilt": false,
-  "name_affiliation_contact": "previously_supplied_and_retained_privately"
+  "existing_pdf_and_source_zip_rebuilt": false
 }
