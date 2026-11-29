@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import stat
 import time
 import uuid
@@ -40,6 +41,17 @@ EVENT_LIMITS = {'native': {'generation_start': 5, 'compaction_start': 2,
                            'test_execution': 6, 'public_tool_call': 20},
                 'method': {'public_tool_call': 64, 'source_open': 32},
                 'diagnostic': {'provider_request': 1}}
+# Native-permit validation can supply the already hash-verified policy bytes'
+# namespace. Ordinary execution loads the adjacent manifest-bound policy.
+PREPARATION = globals().get('_VERIFIED_PREPARATION_POLICY') or runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+S2_REQUIRED_IMPLEMENTATION_FILES = tuple('scripts/paper1/' + name for name in (
+    'batch_limits.py', 'runtime_controller.py', 'preparation_policy.py',
+    'deepseek_native_relay.py', 'reader_profile.py', 'native_backend.py', 'public_workspace.py',
+    'paired_runtime.py', 'native_driver.py', 'development_driver.py', 'native_permit.py', 'run_native_supplement2.py',
+    'deepseek-reader-profile.json', 'deepseek-native-preparation-s2-profile.json')) + (
+    'docs/research/p1-evidence-verification/INPUTS_AND_APPROVALS.md',
+    'docs/research/p1-evidence-verification/artifacts/native-supplement-02/user-approval.json',
+    'docs/research/p1-evidence-verification/artifacts/native-supplement-02/deepseek-price-basis.json')
 
 
 class LimitError(ValueError):
@@ -289,6 +301,89 @@ def validate_native_supplement(value, authorization, authorization_sha256):
     return value
 
 
+def validate_native_supplement2(value, authorization, authorization_sha256):
+    """The exact S2 grant is independent of the historical S1 allowance."""
+    fields(value, {'schema_version', 'kind', 'supplement_id', 'proposal_id', 'batch_id', 'approval',
+        'authorization', 'source_plan', 'ledger_relative_path', 'prior_journal',
+        'additional_native_attempts', 'parent_limits', 'preparation_revision', 'native_scope_limits',
+        'phase_limits', 'scope_cash_upper_bound_cny', 'proposal_evidence', 'budget_review_evidence',
+        'implementation_evidence', 'grants'})
+    if (type(value['schema_version']) is not int or value['schema_version'] != 2
+            or value['kind'] != 'p1-native-preparation-supplement2'
+            or value['supplement_id'] != PREPARATION['SUPPLEMENT_ID']
+            or value['proposal_id'] != PREPARATION['PROPOSAL_ID'] or value['batch_id'] != BATCH_ID):
+        raise LimitError('unsupported_native_supplement2')
+    if value['approval'] != {'date': '2026-11-29', 'timezone': 'Asia/Shanghai', 'user_quote': '同意 P1-S2'}:
+        raise LimitError('native_supplement2_approval_mismatch')
+    if (value['authorization'] != {'relative_path': AUTH_RELATIVE, 'sha256': authorization_sha256}
+            or value['source_plan'] != authorization['source_plan']
+            or value['ledger_relative_path'] != LEDGER_RELATIVE):
+        raise LimitError('native_supplement2_original_binding_mismatch')
+    if (type(value['additional_native_attempts']) is not int or value['additional_native_attempts'] != 4
+            or canonical(value['parent_limits']) != canonical(authorization['limits'])
+            or value['preparation_revision'] != PREPARATION['REVISION']
+            or canonical(value['native_scope_limits']) != canonical(PREPARATION['NATIVE_LIMITS'])
+            or canonical(value['phase_limits']) != canonical(PREPARATION['PHASE_LIMITS'])
+            or value['scope_cash_upper_bound_cny'] != '4.00'):
+        raise LimitError('native_supplement2_limits_mismatch')
+    anchor = value['prior_journal']
+    fields(anchor, {'events', 'head_sha256', 'sha256'})
+    if (type(anchor['events']) is not int or anchor['events'] != 50
+            or any(not isinstance(anchor[k], str) or not HEX.fullmatch(anchor[k])
+                   for k in ('head_sha256', 'sha256'))):
+        raise LimitError('native_supplement2_prior_journal_required')
+    for key in ('proposal_evidence', 'budget_review_evidence', 'implementation_evidence'):
+        fields(value[key], {'ref', 'sha256'})
+        ref = value[key]['ref']
+        if (not isinstance(ref, str) or not ref or Path(ref).is_absolute() or '..' in Path(ref).parts
+                or not isinstance(value[key]['sha256'], str) or not HEX.fullmatch(value[key]['sha256'])):
+            raise LimitError('s2_hashed_execution_evidence_required')
+    if not isinstance(value['grants'], list) or len(value['grants']) != 4:
+        raise LimitError('exact_four_native_grants_required')
+    for grant, (task, replicate) in zip(value['grants'], PREPARATION['BLOCK_ORDER']):
+        fields(grant, {'scope_id', 'task_id', 'project_id', 'replicate', 'public_sha256', 'taskpack_public_sha256'})
+        validate_native_binding({k: grant[k] for k in ('task_id', 'project_id', 'replicate', 'public_sha256')}, authorization)
+        approved = next(u for u in authorization['units'] if u['task_id'] == task)
+        if (grant['task_id'] != task or grant['replicate'] != replicate
+                or grant['taskpack_public_sha256'] != approved['taskpack_public_sha256']
+                or grant['scope_id'] != PREPARATION['native_scope_id'](grant, replicate)):
+            raise LimitError('s2_ordered_source_bound_grants_required')
+    return value
+
+
+def build_native_supplement2_candidate(ledger, *, proposal_evidence, budget_review_evidence, implementation_evidence):
+    """Read-only construction after final reviewed source hashes are available.
+
+    The caller explicitly writes/reviews this returned document and activates
+    its exact file hash separately. This function never writes or activates.
+    """
+    with ledger._lock():
+        events = ledger._read()
+        if len(events) != 50:
+            raise LimitError('native_supplement2_prior_journal_required')
+        ledger._state(events)
+        grants = []
+        for task, replicate in PREPARATION['BLOCK_ORDER']:
+            unit = next(u for u in ledger.auth['units'] if u['task_id'] == task and u['replicate'] == replicate)
+            grant = {k: unit[k] for k in ('task_id', 'project_id', 'public_sha256', 'taskpack_public_sha256', 'replicate')}
+            grants.append({**grant, 'scope_id': PREPARATION['native_scope_id'](unit, replicate)})
+        value = {'schema_version': 2, 'kind': 'p1-native-preparation-supplement2',
+            'supplement_id': PREPARATION['SUPPLEMENT_ID'], 'proposal_id': PREPARATION['PROPOSAL_ID'], 'batch_id': BATCH_ID,
+            'approval': {'date': '2026-11-29', 'timezone': 'Asia/Shanghai', 'user_quote': '同意 P1-S2'},
+            'authorization': {'relative_path': AUTH_RELATIVE, 'sha256': ledger.auth_sha256},
+            'source_plan': ledger.auth['source_plan'], 'ledger_relative_path': LEDGER_RELATIVE,
+            'prior_journal': {'events': len(events), 'head_sha256': events[-1]['sha256'],
+                              'sha256': hashlib.sha256(regular_bytes(ledger.journal)).hexdigest()},
+            'additional_native_attempts': 4, 'parent_limits': ledger.auth['limits'],
+            'preparation_revision': PREPARATION['REVISION'], 'native_scope_limits': PREPARATION['NATIVE_LIMITS'],
+            'phase_limits': PREPARATION['PHASE_LIMITS'], 'scope_cash_upper_bound_cny': '4.00',
+            'proposal_evidence': proposal_evidence, 'budget_review_evidence': budget_review_evidence,
+            'implementation_evidence': implementation_evidence, 'grants': grants}
+        for item in (proposal_evidence, budget_review_evidence, implementation_evidence):
+            ledger._evidence(item)
+        return validate_native_supplement2(strict_json(canonical(value)), ledger.auth, ledger.auth_sha256)
+
+
 class BatchLedger:
     def __init__(self, auth_path, state_dir=None, repo_root=None):
         self.auth_path = Path(os.path.abspath(auth_path))
@@ -425,6 +520,49 @@ class BatchLedger:
         self._source_plan_binding()
         return value
 
+    def _load_native_supplement2(self, expected_sha256, *, current=False):
+        if not isinstance(expected_sha256, str) or not HEX.fullmatch(expected_sha256):
+            raise LimitError('native_supplement_expected_hash_required')
+        raw = regular_bytes(self.repo_root / PREPARATION['SUPPLEMENT_RELATIVE'])
+        if hashlib.sha256(raw).hexdigest() != expected_sha256:
+            raise LimitError('native_supplement2_hash_mismatch')
+        value = validate_native_supplement2(strict_json(raw.decode('utf-8')), self.auth, self.auth_sha256)
+        self._source_plan_binding()
+        # The saved evidence remains immutable. Current source bytes are checked
+        # at admission, not during historical replay, so later edits cannot erase history.
+        for name in ('proposal_evidence', 'budget_review_evidence', 'implementation_evidence'):
+            self._evidence(value[name])
+        manifest = read_json(self.repo_root / value['implementation_evidence']['ref'])
+        fields(manifest, {'schema_version', 'kind', 'preparation_revision', 'profile_sha256', 'files'})
+        if (type(manifest['schema_version']) is not int or manifest['schema_version'] != 1
+                or manifest['kind'] != 'p1-s2-execution-binding'
+                or manifest['preparation_revision'] != PREPARATION['REVISION']
+                or not isinstance(manifest['profile_sha256'], str) or not HEX.fullmatch(manifest['profile_sha256'])
+                or not isinstance(manifest['files'], list)):
+            raise LimitError('s2_execution_manifest_required')
+        refs = set()
+        for row in manifest['files']:
+            fields(row, {'ref', 'sha256'})
+            ref = row['ref']
+            if (not isinstance(ref, str) or not ref or Path(ref).is_absolute() or '..' in Path(ref).parts
+                    or ref in refs or not isinstance(row['sha256'], str) or not HEX.fullmatch(row['sha256'])):
+                raise LimitError('s2_execution_manifest_file_binding')
+            refs.add(ref)
+            if current:
+                self._evidence(row)
+        if not set(S2_REQUIRED_IMPLEMENTATION_FILES) <= refs:
+            raise LimitError('s2_execution_manifest_incomplete')
+        if current:
+            common = read_json(self.repo_root / 'scripts/paper1/deepseek-reader-profile.json')
+            native = read_json(self.repo_root / 'scripts/paper1/deepseek-native-preparation-s2-profile.json')
+            try:
+                PREPARATION['validate_profile'](native, common)
+            except ValueError as exc:
+                raise LimitError('s2_execution_profile_mismatch') from exc
+            if digest(native) != manifest['profile_sha256']:
+                raise LimitError('s2_execution_profile_mismatch')
+        return value
+
     def _check_supplement_anchor(self, value, prior_events):
         anchor = value['prior_journal']
         if (len(prior_events) != anchor['events']
@@ -442,6 +580,82 @@ class BatchLedger:
         if len(rows) > 1:
             raise LimitError('duplicate_native_supplement_activation')
         return rows[0] if rows else None
+
+    @staticmethod
+    def _activation2(events):
+        rows = [event for event in events if event['event'] == PREPARATION['SUPPLEMENT_EVENT']]
+        if len(rows) > 1:
+            raise LimitError('duplicate_native_supplement2_activation')
+        return rows[0] if rows else None
+
+    @staticmethod
+    def _check_s2_order(value, attempts, scope_id):
+        for grant in value['grants']:
+            if grant['scope_id'] == scope_id:
+                return
+            prior = attempts.get(grant['scope_id'])
+            if (prior is None or prior['state'] != 'completed'
+                    or prior.get('preparation_confirmation', {}).get('confirmed') is not True):
+                raise LimitError('s2_prior_preparation_not_confirmed')
+        raise LimitError('native_scope_outside_supplemental_grants')
+
+    def activate_native_supplement2(self, *, expected_sha256, run=False):
+        """Explicitly activate S2 against the exact fifty-event historical prefix."""
+        if type(run) is not bool:
+            raise LimitError('run_must_be_boolean')
+        if not all(path.exists() for path in (self.journal, self.head_path, self.lock_path)):
+            raise LimitError('native_supplement_requires_existing_journal')
+        with self._lock(write=run):
+            events = self._read()
+            attempts, units, _, breach = self._state(events)
+            if self._activation2(events) is not None:
+                raise LimitError('native_supplement2_already_activated')
+            if breach:
+                raise LimitError('previous_budget_breach_blocks_dispatch')
+            value = self._load_native_supplement2(expected_sha256, current=True)
+            self._check_supplement_anchor(value, events)
+            old = [a for a in attempts.values() if a['kind'] == 'native']
+            if (len(old) != 6 or sum(a.get('native_supplement_id') == NATIVE_SUPPLEMENT_ID for a in old) != 4
+                    or any(a['state'] == 'reserved' for a in old) or units):
+                raise LimitError('s2_requires_six_closed_prior_attempts_and_unspent_methods')
+            if any(grant['scope_id'] in attempts for grant in value['grants']):
+                raise LimitError('native_grant_scope_already_used')
+            for grant in value['grants']:
+                self._public_binding(f"{grant['task_id']}:A:{grant['replicate']}")
+            data = {'supplement_id': PREPARATION['SUPPLEMENT_ID'],
+                'supplement_relative_path': PREPARATION['SUPPLEMENT_RELATIVE'],
+                'supplement_sha256': expected_sha256, 'prior_journal': dict(value['prior_journal'])}
+            if not run:
+                return {'dry_run': True, 'activation_performed': False, 'dispatch_allowed': False,
+                        'activation_would_fit': True, 'proposed': data, 'status': self._status(events)}
+            event = self._append(events, PREPARATION['SUPPLEMENT_EVENT'], data)
+            return {'dry_run': False, 'activation_performed': True, 'dispatch_allowed': False,
+                    'event': event, 'status': self._status(events)}
+
+    def confirm_native_preparation(self, scope_id, *, checkpoint_sha256,
+                                   sealed_checkpoint_sha256, controller_confirmation_sha256):
+        """Append a controller-verified seal binding; a completed flag is insufficient.
+
+        This is an internal trusted-controller interface, not a claim that journal
+        hashing authenticates filesystem-owner supplied native evidence.
+        """
+        hashes = {'checkpoint_sha256': checkpoint_sha256, 'sealed_checkpoint_sha256': sealed_checkpoint_sha256,
+                  'controller_confirmation_sha256': controller_confirmation_sha256}
+        if any(not isinstance(v, str) or not HEX.fullmatch(v) for v in hashes.values()):
+            raise LimitError('s2_preparation_confirmation_hashes_required')
+        with self._lock(write=True):
+            events = self._read()
+            attempts, _, _, breach = self._state(events)
+            a = attempts.get(scope_id)
+            if (breach or not a or a.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']
+                    or a['state'] != 'completed'):
+                raise LimitError('s2_completed_preparation_required')
+            if a.get('preparation_confirmation') is not None:
+                raise LimitError('s2_preparation_confirmation_duplicate')
+            self._load_native_supplement2(a['native_supplement_sha256'], current=True)
+            event = self._append(events, PREPARATION['CONFIRM_EVENT'],
+                {'attempt_id': scope_id, 'confirmed': True, **hashes})
+            return {'event': event, 'status': self._status(events)}
 
     def activate_native_supplement(self, *, expected_sha256, run=False):
         """Explicitly append the one approved supplement; never reserve a run.
@@ -482,6 +696,7 @@ class BatchLedger:
     def _state(self, events):
         attempts, used_units, diagnostic_dispatches = {}, set(), set()
         original_native, native_grants, supplement = 0, {}, None
+        s2_grants, supplement2, supplement2_value = {}, None, None
         for ordinal, event in enumerate(events):
             d = event['data']
             if event['event'] == NATIVE_SUPPLEMENT_EVENT:
@@ -497,6 +712,22 @@ class BatchLedger:
                 if set(native_grants) & set(attempts):
                     raise LimitError('native_grant_scope_already_used')
                 supplement = d
+            elif event['event'] == PREPARATION['SUPPLEMENT_EVENT']:
+                fields(d, {'supplement_id', 'supplement_relative_path', 'supplement_sha256', 'prior_journal'})
+                if (supplement2 is not None or supplement is None
+                        or d['supplement_id'] != PREPARATION['SUPPLEMENT_ID']
+                        or d['supplement_relative_path'] != PREPARATION['SUPPLEMENT_RELATIVE']):
+                    raise LimitError('invalid_native_supplement2_activation_history')
+                value = self._load_native_supplement2(d['supplement_sha256'])
+                old = [a for a in attempts.values() if a['kind'] == 'native']
+                if (d['prior_journal'] != value['prior_journal'] or original_native != 2 or len(old) != 6
+                        or any(a['state'] == 'reserved' for a in old) or used_units):
+                    raise LimitError('invalid_native_supplement2_activation_history')
+                self._check_supplement_anchor(value, events[:ordinal])
+                s2_grants = {grant['scope_id']: grant for grant in value['grants']}
+                if set(s2_grants) & set(attempts):
+                    raise LimitError('native_grant_scope_already_used')
+                supplement2, supplement2_value = d, value
             elif event['event'] == 'reserved':
                 if d['attempt_id'] in attempts or d['kind'] not in ('native', 'method', 'diagnostic'):
                     raise LimitError('invalid_reservation_history')
@@ -505,15 +736,21 @@ class BatchLedger:
                         fields(d, {'attempt_id', 'kind', 'unit_key', 'public_sha256', 'upper_bound_fen',
                                    'billing_basis', 'wall_seconds', 'native_binding',
                                    'native_supplement_id', 'native_supplement_sha256'})
-                        grant = native_grants.get(d['attempt_id'])
+                        is_s2 = d['native_supplement_id'] == PREPARATION['SUPPLEMENT_ID']
+                        grant = (s2_grants if is_s2 else native_grants).get(d['attempt_id'])
+                        active_supplement = supplement2 if is_s2 else supplement
                         binding = validate_native_binding(d['native_binding'], self.auth)
-                        if (supplement is None or grant is None or d['unit_key'] is not None
-                                or d['native_supplement_id'] != NATIVE_SUPPLEMENT_ID
-                                or d['native_supplement_sha256'] != supplement['supplement_sha256']
+                        if (active_supplement is None or grant is None or d['unit_key'] is not None
+                                or d['native_supplement_id'] != (PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID)
+                                or d['native_supplement_sha256'] != active_supplement['supplement_sha256']
                                 or binding != {k: grant[k] for k in binding}
                                 or d['public_sha256'] != binding['public_sha256']
-                                or type(d['wall_seconds']) is not int or d['wall_seconds'] != 600):
+                                or type(d['wall_seconds']) is not int or d['wall_seconds'] != (1200 if is_s2 else 600)):
                             raise LimitError('invalid_supplemental_native_reservation_history')
+                        if is_s2:
+                            if type(d['upper_bound_fen']) is not int or d['upper_bound_fen'] != PREPARATION['SCOPE_CASH_FEN']:
+                                raise LimitError('invalid_s2_cash_reservation_history')
+                            self._check_s2_order(supplement2_value, attempts, d['attempt_id'])
                     else:
                         if original_native >= 2 or any(k.startswith('native_') for k in d):
                             raise LimitError('invalid_original_native_reservation_history')
@@ -548,6 +785,10 @@ class BatchLedger:
                     raise LimitError('invalid_diagnostic_operation_history')
                 a['operations'].append(d['operation_id'])
                 a['counters'][d['kind']] = a['counters'].get(d['kind'], 0) + 1
+                if a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID']:
+                    if (d['kind'] not in EVENT_LIMITS['native']
+                            or a['counters'][d['kind']] > PREPARATION['NATIVE_LIMITS'][d['kind']]):
+                        raise LimitError('invalid_s2_operation_history')
             elif event['event'] in ('finished', 'cost_settled'):
                 a = attempts.get(d['attempt_id'])
                 if not a or (event['event'] == 'finished' and a['state'] != 'reserved'):
@@ -559,6 +800,17 @@ class BatchLedger:
                 elif a['state'] == 'reserved' or d['actual_added_cost_fen'] is None:
                     raise LimitError('invalid_cost_settlement')
                 a['actual_added_cost_fen'] = d['actual_added_cost_fen']
+            elif event['event'] == PREPARATION['CONFIRM_EVENT']:
+                fields(d, {'attempt_id', 'confirmed', 'checkpoint_sha256', 'sealed_checkpoint_sha256',
+                           'controller_confirmation_sha256'})
+                a = attempts.get(d['attempt_id'])
+                if (not a or a.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']
+                        or a['state'] != 'completed' or a.get('preparation_confirmation') is not None
+                        or d['confirmed'] is not True
+                        or any(not isinstance(d[k], str) or not HEX.fullmatch(d[k]) for k in
+                               ('checkpoint_sha256', 'sealed_checkpoint_sha256', 'controller_confirmation_sha256'))):
+                    raise LimitError('invalid_s2_preparation_confirmation_history')
+                a['preparation_confirmation'] = dict(d)
             else:
                 raise LimitError('unknown_ledger_event')
         held = sum(a['upper_bound_fen'] if a['actual_added_cost_fen'] is None else a['actual_added_cost_fen']
@@ -571,16 +823,20 @@ class BatchLedger:
         attempts, units, held, breach = self._state(events)
         native = sum(a['kind'] == 'native' for a in attempts.values())
         supplemental = sum(a.get('native_supplement_id') == NATIVE_SUPPLEMENT_ID for a in attempts.values())
-        original = native - supplemental
+        s2_count = sum(a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID'] for a in attempts.values())
+        original = native - supplemental - s2_count
         activation = self._activation(events)
         additional = 4 if activation is not None else 0
         supplement = self._load_native_supplement(activation['data']['supplement_sha256']) if activation else None
+        activation2 = self._activation2(events)
+        supplement2 = self._load_native_supplement2(activation2['data']['supplement_sha256']) if activation2 else None
+        s2_remaining = (4 if activation2 else 0) - s2_count
         unknown = [k for k, a in attempts.items() if a['actual_added_cost_fen'] is None]
         return {'schema_version': 1, 'batch_id': BATCH_ID, 'authorization_sha256': self.auth_sha256,
                 'permissions_recorded': True, 'host_approval_attested': False,
                 'scientific_ready': False, 'formal_runs': 0,
                 'native_attempts_reserved': native,
-                'native_attempts_remaining': max(0, 2 - original) + additional - supplemental,
+                'native_attempts_remaining': max(0, 2 - original) + additional - supplemental + s2_remaining,
                 'native_original_attempts_reserved': original, 'native_original_attempts_remaining': max(0, 2 - original),
                 'native_supplemental_attempts_reserved': supplemental,
                 'native_supplemental_attempts_remaining': additional - supplemental,
@@ -589,6 +845,13 @@ class BatchLedger:
                 'native_supplement_sha256': activation['data']['supplement_sha256'] if activation else None,
                 'native_available_grants': [grant for grant in supplement['grants'] if grant['scope_id'] not in attempts]
                                            if supplement else [],
+                'native_supplement2_active': activation2 is not None,
+                'native_supplement2_id': PREPARATION['SUPPLEMENT_ID'] if activation2 else None,
+                'native_supplement2_sha256': activation2['data']['supplement_sha256'] if activation2 else None,
+                'native_supplement2_attempts_reserved': s2_count,
+                'native_supplement2_attempts_remaining': s2_remaining,
+                'native_supplement2_available_grants': [g for g in supplement2['grants'] if g['scope_id'] not in attempts]
+                                                     if supplement2 else [],
                 'method_units_reserved': len(units), 'method_units_remaining': max(0, 16 - len(units)),
                 'diagnostic_attempts_reserved': sum(a['kind'] == 'diagnostic' for a in attempts.values()),
                 'added_cash_currency': 'CNY', 'added_cash_cap': '100.00',
@@ -655,19 +918,28 @@ class BatchLedger:
                 raise LimitError('previous_budget_breach_blocks_dispatch')
             if attempt_id in attempts:
                 raise LimitError('attempt_already_reserved_do_not_redispatch')
-            supplemental = None
+            supplemental, supplemental_id = None, None
             if kind == 'native':
                 original_used = sum(a['kind'] == 'native' and 'native_supplement_id' not in a
                                     for a in attempts.values())
                 if original_used >= 2:
-                    activation = self._activation(events)
+                    is_s2 = attempt_id.startswith('p1-native-s2-')
+                    activation = self._activation2(events) if is_s2 else self._activation(events)
                     if activation is None or native_binding is None:
                         raise LimitError('native_attempt_budget_exhausted')
                     supplemental = activation['data']
-                    supplement = self._load_native_supplement(supplemental['supplement_sha256'])
+                    supplement = (self._load_native_supplement2(supplemental['supplement_sha256'], current=True)
+                                  if is_s2 else self._load_native_supplement(supplemental['supplement_sha256']))
+                    supplemental_id = PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID
                     grant = next((row for row in supplement['grants'] if row['scope_id'] == attempt_id), None)
                     if grant is None or native_binding != {k: grant[k] for k in native_binding}:
                         raise LimitError('native_scope_outside_supplemental_grants')
+                    if is_s2:
+                        if upper != PREPARATION['SCOPE_CASH_FEN']:
+                            raise LimitError('s2_exact_scope_cash_reservation_required')
+                        self._check_s2_order(supplement, attempts, attempt_id)
+                elif attempt_id.startswith('p1-native-s2-'):
+                    raise LimitError('s2_activation_required')
                 if native_binding is not None:
                     actual = self._public_binding(f"{native_binding['task_id']}:A:{native_binding['replicate']}")
                     if actual != native_binding['public_sha256']:
@@ -682,8 +954,10 @@ class BatchLedger:
                       'wall_seconds': 600 if kind == 'native' else 300}
             if supplemental is not None:
                 record.update(native_binding=dict(native_binding), public_sha256=native_binding['public_sha256'],
-                              native_supplement_id=NATIVE_SUPPLEMENT_ID,
+                              native_supplement_id=supplemental_id,
                               native_supplement_sha256=supplemental['supplement_sha256'])
+                if supplemental_id == PREPARATION['SUPPLEMENT_ID']:
+                    record['wall_seconds'] = PREPARATION['NATIVE_LIMITS']['wall_seconds']
             if not run:
                 return {'dry_run': True, 'dispatch_allowed': False, 'reservation_would_fit': True,
                         'proposed': record, 'status': self._status(events)}
@@ -754,6 +1028,9 @@ class BatchLedger:
             if elapsed < 0 or elapsed >= a['wall_seconds']:
                 raise LimitError('attempt_wall_budget_exhausted_or_clock_regressed')
             limits = EVENT_LIMITS[a['kind']]
+            if a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID']:
+                self._load_native_supplement2(a['native_supplement_sha256'], current=True)
+                limits = {k: PREPARATION['NATIVE_LIMITS'][k] for k in EVENT_LIMITS['native']}
             if kind not in limits:
                 raise LimitError('unsupported_counted_operation')
             if a['kind'] == 'diagnostic' and operation_id != a['binding']['dispatch_id']:
@@ -810,6 +1087,9 @@ def main():
     activate = sub.add_parser('activate-native-supplement', help='Explicit one-time activation of the fixed four-scope supplement')
     activate.add_argument('--expected-sha256', required=True, help='Reviewed SHA-256 of the exact supplement file bytes')
     activate.add_argument('--run', action='store_true')
+    activate2 = sub.add_parser('activate-native-supplement2', help='Activate the exact approved four-scope P1-S2 envelope')
+    activate2.add_argument('--expected-sha256', required=True)
+    activate2.add_argument('--run', action='store_true')
     reserve = sub.add_parser('reserve')
     reserve.add_argument('--kind', choices=('native', 'method'), required=True)
     reserve.add_argument('--attempt-id', required=True)
@@ -845,6 +1125,8 @@ def main():
             result = ledger.status()
         elif args.command == 'activate-native-supplement':
             result = ledger.activate_native_supplement(expected_sha256=args.expected_sha256, run=args.run)
+        elif args.command == 'activate-native-supplement2':
+            result = ledger.activate_native_supplement2(expected_sha256=args.expected_sha256, run=args.run)
         elif args.command == 'reserve':
             result = ledger.reserve(kind=args.kind, attempt_id=args.attempt_id,
                                     upper_bound_cny=args.upper_bound_cny,

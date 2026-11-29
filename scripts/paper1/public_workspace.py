@@ -329,19 +329,28 @@ raise SystemExit(0 if all(checks.values()) else 3)
 
 class PublicWorkspace:
     def __init__(self, public_path, workdir, controller_root, *, authorize_operation, limits=None,
-                 sandbox=None, python=None, source_snapshot=None, expected_snapshot_sha256=None):
+                 sandbox=None, python=None, source_snapshot=None, expected_snapshot_sha256=None,
+                 preparation_revision=None):
         if not callable(authorize_operation):
             raise WorkspaceError('tool_admission_callback_required')
+        # A separate controller-bound native development revision may extend
+        # only its prelude wall clock. The method/default budget stays fixed.
+        maxima = dict(DEFAULT_LIMITS)
+        if preparation_revision is not None:
+            policy = runpy.run_path(str(HERE / 'preparation_policy.py'))
+            if preparation_revision != policy['REVISION']:
+                raise WorkspaceError('unsupported_preparation_revision')
+            maxima['max_wall_seconds'] = policy['PHASE_LIMITS']['prelude']['wall_seconds']
         self.public = path(public_path)
         self.recipe = WORKFLOW['profile'](self.public)
         self.workdir, self.controller_root = path(workdir, exists=False), path(controller_root, exists=False)
         disjoint(self.public, self.workdir, self.controller_root)
         if self.workdir.exists() or self.controller_root.exists():
             raise WorkspaceError('fresh_public_workspace_session_required')
-        self.limits = dict(DEFAULT_LIMITS)
+        self.limits = dict(maxima)
         if limits is not None:
             if not isinstance(limits, dict) or set(limits) - set(DEFAULT_LIMITS) or any(
-                    type(v) is not int or not 0 < v <= DEFAULT_LIMITS[k] for k, v in limits.items()):
+                    type(v) is not int or not 0 < v <= maxima[k] for k, v in limits.items()):
                 raise WorkspaceError('workspace_limits_exceed_public_budget')
             self.limits.update(limits)
         if self.limits['max_source_open_bytes_per_call'] > self.limits['max_source_open_bytes_total']:
@@ -367,6 +376,7 @@ class PublicWorkspace:
         save(self.controller_root / 'session.json', {'schema_version': 1, 'session_id': self.session_id,
              'task_id': self.recipe['task_id'], 'public_sha256': self.recipe['public_sha256'],
              'initial_workspace_sha256': original_digest, 'limits': self.limits,
+             'preparation_revision': preparation_revision,
              'model_requests': 0, 'scientific_ready': False})
 
     @property

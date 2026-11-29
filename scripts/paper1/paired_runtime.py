@@ -24,6 +24,7 @@ from typing import Protocol
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import preparation_policy as preparation
 TASKPACK = runpy.run_path(str(HERE / 'taskpack.py'))
 EXPERIMENT = runpy.run_path(str(HERE / 'experiment.py'))
 LIMITS_API = runpy.run_path(str(HERE / 'batch_limits.py'))
@@ -326,12 +327,16 @@ def _admission(receipt, intent):
 
 class _Scope:
     """Single process forward-only journal. A started operation is never replayed."""
-    def __init__(self, task, replicate, arm, run_id, kind, output, controller, backend, timeout, checkpoint=None):
+    def __init__(self, task, replicate, arm, run_id, kind, output, controller, backend, timeout, checkpoint=None,
+                 preparation_revision=None):
         self.task, self.replicate, self.arm = task, replicate, arm
         self.run_id, self.kind, self.output = run_id, kind, output
-        self.scope_id = native_scope_id(task, replicate) if kind == 'native' else run_id
+        self.preparation_revision = preparation_revision
+        self.scope_id = ((preparation.native_scope_id(task, replicate) if preparation_revision else native_scope_id(task, replicate))
+                         if kind == 'native' else run_id)
         self.controller, self.backend, self.checkpoint = controller, backend, checkpoint
         self.deadline = time.monotonic() + timeout
+        self.phase_deadline, self.preparation_phase = None, None
         self.journal = EXPERIMENT['Journal'](output / 'operations.jsonl')
         self.index, self.usages, self.endings = 0, [], []
         self.admitted = False
@@ -348,8 +353,25 @@ class _Scope:
         return {**value, 'intent_sha256': digest(value)}
 
     def check_deadline(self):
-        if time.monotonic() >= self.deadline:
+        now = time.monotonic()
+        if now >= self.deadline:
             raise RuntimeContractError('runtime_deadline_exhausted')
+        if self.phase_deadline is not None and now >= self.phase_deadline:
+            raise RuntimeContractError('preparation_phase_deadline_exhausted')
+
+    def start_preparation_phase(self, phase):
+        self.check_deadline()
+        order = ('prelude', 'extraction', 'compaction', 'seal')
+        previous = -1 if self.preparation_phase is None else order.index(self.preparation_phase)
+        if phase not in order or order.index(phase) != previous + 1:
+            raise RuntimeContractError('preparation_phase_order_invalid')
+        self.preparation_phase = phase
+        self.phase_deadline = min(self.deadline, time.monotonic() + preparation.PHASE_LIMITS[phase]['wall_seconds'])
+
+    def begin_preparation_seal(self):
+        self.start_preparation_phase('seal')
+        self.controller.begin_preparation_seal(self.scope_id)
+        self.check_deadline()
 
     def admit(self):
         self.check_deadline()
@@ -399,6 +421,8 @@ class _Scope:
 
     def operation(self, name, context):
         self.check_deadline()
+        if self.preparation_revision is not None:
+            self.start_preparation_phase(preparation.OPERATION_PHASE.get(name))
         self.index += 1
         folder = self.output / 'operations' / f'{self.index:02d}-{name}'
         folder.mkdir(parents=True)
@@ -411,7 +435,8 @@ class _Scope:
         self.journal.append({'event': 'operation_admitted', 'operation': name, 'dispatch_id': intent['dispatch_id']})
         self.check_deadline()
         try:
-            response = getattr(self.backend, name)(copy.deepcopy(context), output=folder, deadline=self.deadline)
+            response = getattr(self.backend, name)(copy.deepcopy(context), output=folder,
+                deadline=self.phase_deadline if self.phase_deadline is not None else self.deadline)
         except Exception:
             # A failed host/baseline may still have incurred measured usage.
             # This optional hook reads only artifacts already durably captured;
@@ -520,7 +545,8 @@ def _checkpoint_fields():
         'native_compaction_turn_id', 'extraction_sha256', 'd_prime_sha256', 'artifacts', 'checkpoint_sha256', 'sealed_checkpoint_sha256'}
 
 
-def load_checkpoint(checkpoint_path, *, expected_task=None, replicate=None, _candidate=False):
+def load_checkpoint(checkpoint_path, *, expected_task=None, replicate=None, _candidate=False,
+                    _awaiting_controller_confirmation=False):
     checkpoint_path = plain_path(checkpoint_path)
     # Imports and per-unit materialization copy ancillary evidence too. Reject
     # every non-regular/symlink entry before copytree can follow an unreferenced
@@ -534,13 +560,44 @@ def load_checkpoint(checkpoint_path, *, expected_task=None, replicate=None, _can
         if terminal_error or terminal.get('status') != 'completed':
             raise RuntimeContractError('checkpoint_preparation_not_completed')
     value, root = read_json(checkpoint_path), checkpoint_path.parent
-    exact(value, _checkpoint_fields(), 'invalid_task_bound_checkpoint_schema')
+    has_preparation = isinstance(value, dict) and 'preparation_revision' in value
+    fields = _checkpoint_fields() | ({'preparation_revision', 'preparation_scope_id'} if has_preparation else set())
+    exact(value, fields, 'invalid_task_bound_checkpoint_schema')
     if value['schema_version'] != 'p1-task-native-checkpoint-1' or value['evidence_origin'] not in ('native_host', 'contract_fixture'):
         raise RuntimeContractError('invalid_task_bound_checkpoint_schema')
     if digest({k: v for k, v in value.items() if k != 'sealed_checkpoint_sha256'}) != value['sealed_checkpoint_sha256']:
         raise RuntimeContractError('checkpoint_seal_mismatch')
     if digest({k: value[k] for k in CHECKPOINT_IDENTITY_FIELDS}) != value['checkpoint_sha256']:
         raise RuntimeContractError('checkpoint_identity_mismatch')
+    if has_preparation:
+        if (value['preparation_revision'] != preparation.REVISION
+                or value['preparation_scope_id'] != preparation.native_scope_id(value['task'], value['replicate'])):
+            raise RuntimeContractError('checkpoint_preparation_binding_mismatch')
+        # The revision and scope are sealed into the checkpoint. Removing a
+        # sidecar cannot make an S2 checkpoint look like an older checkpoint.
+        # Only the trusted controller may read a completed candidate in order
+        # to issue the durable confirmation that the default loader requires.
+        if not _candidate and not _awaiting_controller_confirmation:
+            try:
+                confirmation = read_json(root / 'preparation-confirmation.json')
+            except (OSError, ValueError):
+                raise RuntimeContractError('checkpoint_preparation_confirmation_missing') from None
+            if (not isinstance(confirmation, dict) or confirmation.get('confirmed') is not True
+                    or confirmation.get('scope_id') != value['preparation_scope_id']
+                    or any(confirmation.get(key) != value[key]
+                           for key in ('checkpoint_sha256', 'sealed_checkpoint_sha256'))):
+                raise RuntimeContractError('checkpoint_preparation_confirmation_mismatch')
+            try:
+                outcome = read_json(root / 'preparation-outcome.json')
+            except (OSError, ValueError):
+                raise RuntimeContractError('checkpoint_preparation_outcome_missing') from None
+            if (not isinstance(outcome, dict) or outcome.get('confirmed') is not True
+                    or outcome.get('status') != 'completed'
+                    or outcome.get('preparation_revision') != value['preparation_revision']
+                    or outcome.get('scope_id') != value['preparation_scope_id']
+                    or any(outcome.get(key) != value[key]
+                           for key in ('checkpoint_sha256', 'sealed_checkpoint_sha256'))):
+                raise RuntimeContractError('checkpoint_preparation_outcome_mismatch')
     validate_task(value['task'], value['replicate'])
     if (expected_task is not None and value['task'] != expected_task) or (replicate is not None and value['replicate'] != replicate):
         raise RuntimeContractError('checkpoint_task_binding_mismatch')
@@ -577,7 +634,8 @@ def load_checkpoint(checkpoint_path, *, expected_task=None, replicate=None, _can
     return value
 
 
-def prepare_block(task, replicate, backend, controller, output, *, timeout_seconds=600, execution_mode='live'):
+def prepare_block(task, replicate, backend, controller, output, *, timeout_seconds=600, execution_mode='live',
+                  preparation_revision=None):
     """Capture, prime and compact once. Controller must reserve a native attempt.
 
     Existing consumed native slots remain consumed. This cannot use a method
@@ -585,11 +643,18 @@ def prepare_block(task, replicate, backend, controller, output, *, timeout_secon
     """
     limits = validate_task(task, replicate)
     validate_origin(backend, execution_mode)
-    if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 600:
+    if preparation_revision not in (None, preparation.REVISION):
+        raise RuntimeContractError('unapproved_preparation_revision')
+    maximum = preparation.NATIVE_LIMITS['wall_seconds'] if preparation_revision else 600
+    if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= maximum:
         raise RuntimeContractError('native_wall_limit_exceeds_approval')
     output = _new_output(output, task['public_path'])
-    scope = _Scope(task, replicate, None, native_scope_id(task, replicate), 'native', output, controller, backend, timeout_seconds)
+    native_id = preparation.native_scope_id(task, replicate) if preparation_revision else native_scope_id(task, replicate)
+    scope = _Scope(task, replicate, None, native_id, 'native', output, controller, backend, timeout_seconds,
+                   preparation_revision=preparation_revision)
     context = {'task': task, 'replicate': replicate, 'original_request': (Path(task['public_path']) / 'request.txt').read_text(), 'limits': limits}
+    if preparation_revision is not None:
+        context.update(preparation_scope_id=native_id, preparation_revision=preparation_revision)
     checkpoint = None
     try:
         scope.admit()
@@ -618,6 +683,8 @@ def prepare_block(task, replicate, backend, controller, output, *, timeout_secon
         context['prime'] = {'extraction_path': str(extraction), 'receipts_path': str(prime),
                             'extraction_sha256': file_sha(extraction), 'd_prime_sha256': file_sha(prime)}
         compacted, compact_folder = scope.operation('compact_parent', context)
+        if preparation_revision is not None:
+            scope.begin_preparation_seal()
         exact(compacted, ('native_parent_thread_id', 'turn_id', 'item_id', 'native_capture_path'), 'invalid_compaction_result')
         if compacted['native_parent_thread_id'] != parent['native_parent_thread_id']:
             raise RuntimeContractError('compaction_parent_mismatch')
@@ -639,6 +706,8 @@ def prepare_block(task, replicate, backend, controller, output, *, timeout_secon
             'artifacts': {name: artifact_record(output, path) for name, path in
                 [('workspace', workspace), ('source_archive', archive), ('native_capture', events), ('native_prelude', prelude_snapshot),
                  ('extraction', extraction), ('d_prime', prime)]}}
+        if preparation_revision is not None:
+            checkpoint.update(preparation_revision=preparation_revision, preparation_scope_id=scope.scope_id)
         checkpoint['checkpoint_sha256'] = digest({key: checkpoint[key] for key in CHECKPOINT_IDENTITY_FIELDS})
         checkpoint['sealed_checkpoint_sha256'] = digest(checkpoint)
         # Validate a private candidate before publishing the immutable checkpoint.
@@ -651,6 +720,33 @@ def prepare_block(task, replicate, backend, controller, output, *, timeout_secon
     result = scope.finish(result)
     if result['status'] == 'completed':
         write_json(output / 'checkpoint.json', checkpoint)
+        if preparation_revision is not None:
+            try:
+                scope.check_deadline()
+                confirmed = controller.confirm_preparation(scope.scope_id, output / 'checkpoint.json')
+                scope.check_deadline()
+                if (not isinstance(confirmed, dict) or confirmed.get('confirmed') is not True
+                        or confirmed.get('scope_id') != scope.scope_id
+                        or confirmed.get('checkpoint_sha256') != checkpoint['checkpoint_sha256']
+                        or confirmed.get('sealed_checkpoint_sha256') != checkpoint['sealed_checkpoint_sha256']):
+                    raise RuntimeContractError('preparation_confirmation_binding_mismatch')
+                write_json(output / 'preparation-confirmation.json', confirmed)
+            except Exception:
+                failure = {'status': 'unconfirmed', 'scope_id': scope.scope_id,
+                           'reason': 'controller_preparation_confirmation_unconfirmed', 'scientific_ready': False}
+                if not (output / 'preparation-confirmation.json').exists():
+                    write_json(output / 'preparation-confirmation.json', failure)
+                result = {'status': 'capture_incomplete', 'failure_reason': failure['reason'],
+                          'trace_ref': 'preparation-confirmation.json'}
+    if preparation_revision is not None:
+        write_json(output / 'preparation-outcome.json', {
+            'schema_version': 1, 'kind': 'p1-s2-preparation-outcome',
+            'preparation_revision': preparation_revision, 'scope_id': scope.scope_id,
+            **result, 'confirmed': result['status'] == 'completed', 'scientific_ready': False,
+            'checkpoint_sha256': checkpoint['checkpoint_sha256'] if checkpoint else None,
+            'sealed_checkpoint_sha256': checkpoint['sealed_checkpoint_sha256'] if checkpoint else None,
+            'preconfirmation_terminal_ref': 'result.json',
+            'confirmation_ref': 'preparation-confirmation.json' if (output / 'preparation-confirmation.json').is_file() else None})
     return {**result, 'scientific_ready': False,
         'checkpoint_sha256': checkpoint['checkpoint_sha256'] if result['status'] == 'completed' else None,
         'sealed_checkpoint_sha256': checkpoint['sealed_checkpoint_sha256'] if result['status'] == 'completed' else None}
@@ -808,7 +904,8 @@ def import_checkpoint(checkpoint_path, task, replicate, output):
             'scientific_ready': False, 'copied_attempt_registry': (output / 'unit-state').exists()}
 
 
-def run_paired_block(task, replicate, backend, controller, output, *, order=ARMS, execution_mode='live'):
+def run_paired_block(task, replicate, backend, controller, output, *, order=ARMS, execution_mode='live',
+                     preparation_revision=None):
     """Convenience orchestration; experiment.py must call run_unit only once.
 
     A native preparation scope and four separate method scopes are required.
@@ -817,7 +914,10 @@ def run_paired_block(task, replicate, backend, controller, output, *, order=ARMS
     if not isinstance(order, (list, tuple)) or len(order) != 4 or set(order) != set(ARMS):
         raise RuntimeContractError('exact_four_arm_order_required')
     output = _new_output(output, task['public_path'])
-    prepared = prepare_block(task, replicate, backend, controller, output / 'block', execution_mode=execution_mode)
+    preparation_options = ({'preparation_revision': preparation_revision,
+        'timeout_seconds': preparation.NATIVE_LIMITS['wall_seconds']} if preparation_revision is not None else {})
+    prepared = prepare_block(task, replicate, backend, controller, output / 'block',
+                             execution_mode=execution_mode, **preparation_options)
     result = {'kind': 'paired_runtime_component_execution', 'preparation': prepared, 'arms': {}, 'scientific_ready': False}
     if prepared['status'] != 'completed':
         return result

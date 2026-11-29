@@ -53,6 +53,10 @@ RAWRAG_CONFIG = BATCH['read_json'](HERE / 'rawrag-config.json')
 RAWRAG_CONFIG_SHA256 = digest(RAWRAG_CONFIG)
 DEEPSEEK_PROFILE = BATCH['read_json'](HERE / 'deepseek-reader-profile.json')
 DEEPSEEK_PROFILE_SHA256 = digest(DEEPSEEK_PROFILE)
+PREPARATION = BATCH['PREPARATION']
+S2_PROFILE = PREPARATION['native_profile'](DEEPSEEK_PROFILE)
+S2_PROFILE_SHA256 = digest(S2_PROFILE)
+PROFILE_BY_HASH = {DEEPSEEK_PROFILE_SHA256: DEEPSEEK_PROFILE, S2_PROFILE_SHA256: S2_PROFILE}
 # Known prefix at official peak CNY 2/M input + 8/M output, plus one final
 # unknown/overshooting request covered by the separately checked CNY 3 bound.
 # This is a reservation proof, never an actual spend or billing settlement.
@@ -79,10 +83,29 @@ def current_utc_date():
     return datetime.now(timezone.utc).date().isoformat()
 
 
+def load_preparation_checkpoint(path, *, awaiting_confirmation=True):
+    return runpy.run_path(str(HERE / 'paired_runtime.py'))['load_checkpoint'](
+        path, _awaiting_controller_confirmation=awaiting_confirmation)
+
+
 def _guarded_provider(intent):
     return (intent.get('provider') == 'deepseek' and intent.get('model') == 'deepseek-flash'
             and intent.get('endpoint') == 'https://api.deepseek.com/responses'
-            and intent.get('config_sha256') == DEEPSEEK_PROFILE_SHA256)
+            and intent.get('config_sha256') in PROFILE_BY_HASH)
+
+
+def _current_profile_matches(config_sha256):
+    common = BATCH['read_json'](HERE / 'deepseek-reader-profile.json')
+    if digest(common) != digest(DEEPSEEK_PROFILE):
+        return False
+    if config_sha256 == S2_PROFILE_SHA256:
+        native = BATCH['read_json'](HERE / 'deepseek-native-preparation-s2-profile.json')
+        try:
+            PREPARATION['validate_profile'](native, common)
+        except ValueError:
+            return False
+        return digest(native) == config_sha256
+    return config_sha256 == digest(common)
 
 
 def _private_artifact(path, *, directory=False):
@@ -260,6 +283,12 @@ class CanonicalPairedController:
         self.ledger._evidence(spec['billing_basis']['evidence'])
         if not isinstance(spec['providers'], list) or not spec['providers']:
             raise ControllerError('provider_envelope_required')
+        is_s2 = any(item.get('config_sha256') == S2_PROFILE_SHA256 for item in spec['providers'] if isinstance(item, dict))
+        if is_s2 or name.startswith('p1-native-s2-'):
+            allowed = {PREPARATION['native_scope_id'](unit, unit['replicate']) for unit in self.ledger.auth['units']}
+            if (not is_s2 or spec['kind'] != 'native' or name not in allowed or len(spec['providers']) != 1
+                    or spec['max_http_dispatches'] != 20 or spec['upper_bound_cny'] != '4.00'):
+                raise ControllerError('s2_native_profile_scope_mismatch')
         seen, per_request_bounds, retrieval_bounds, envelope = set(), [], [], None
         for item in spec['providers']:
             if (not isinstance(item, dict) or not PROVIDER_SPEC_KEYS <= set(item)
@@ -286,21 +315,30 @@ class CanonicalPairedController:
                     'relay_source_sha256': relay_source_sha256(), 'max_input_tokens': 65536,
                     'max_output_tokens': 8192, 'max_http_dispatches': 8,
                     'scope_upper_bound_cny': BATCH['money'](DEEPSEEK_SCOPE_FEN)}
+                if is_s2:
+                    expected = PREPARATION['scope_usage_envelope'](relay_source_sha256())
                 if (not _guarded_provider(item) or item['scope_usage_envelope'] != expected or per_request != 300
-                        or digest(BATCH['read_json'](HERE / 'deepseek-reader-profile.json')) != DEEPSEEK_PROFILE_SHA256
+                        or not _current_profile_matches(item['config_sha256'])
                         or envelope is not None):
                     raise ControllerError('invalid_deepseek_scope_usage_envelope')
                 facts = BATCH['read_json'](self.root / item['checked_upper_bound_evidence']['ref'])
                 price_fields = {'schema_version': 1, 'kind': 'p1-deepseek-public-price-basis',
-                    'provider': 'deepseek', 'model': 'deepseek-flash', 'checked_date': DEEPSEEK_PROFILE.get('checked_date'),
+                    'provider': 'deepseek', 'model': 'deepseek-flash',
                     'currency': 'CNY', 'peak_input_cny_per_million': '2.00', 'peak_output_cny_per_million': '8.00',
                     'context_token_upper_bound': 1048576, 'max_output_tokens': 8192,
                     'source_url': 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/'}
                 if (not isinstance(facts, dict) or type(facts.get('schema_version')) is not int
                         or any(facts.get(key) != value for key, value in price_fields.items())
-                        or facts.get('actual_added_cash_cny') is not None):
+                        or facts.get('actual_added_cash_cny') is not None
+                        or not isinstance(facts.get('checked_date'), str)
+                        or len(facts['checked_date']) != 10
+                        or facts['checked_date'] < DEEPSEEK_PROFILE['checked_date']):
                     raise ControllerError('deepseek_scope_price_basis_mismatch')
-                if enforce_fresh and DEEPSEEK_PROFILE.get('checked_date') != current_utc_date():
+                try:
+                    datetime.strptime(facts['checked_date'], '%Y-%m-%d')
+                except ValueError:
+                    raise ControllerError('deepseek_scope_price_basis_mismatch') from None
+                if enforce_fresh and facts['checked_date'] != current_utc_date():
                     raise ControllerError('deepseek_scope_price_verification_expired')
                 envelope = expected
             seen.add(key)
@@ -310,9 +348,11 @@ class CanonicalPairedController:
             # non-DeepSeek dispatch bound, independently of the 8 reader calls.
             if sum(item['provider'] == 'deepseek' for item in spec['providers']) != 1:
                 raise ControllerError('ambiguous_deepseek_scope_envelope')
-            floor = DEEPSEEK_SCOPE_FEN + (RAWRAG_CONFIG['limits']['max_http_dispatches'] * max(retrieval_bounds)
+            floor = (PREPARATION['SCOPE_CASH_FEN'] if is_s2 else DEEPSEEK_SCOPE_FEN) + (RAWRAG_CONFIG['limits']['max_http_dispatches'] * max(retrieval_bounds)
                                         if retrieval_bounds else 0)
         else:
+            if is_s2:
+                raise ControllerError('s2_serial_usage_envelope_required')
             floor = spec['max_http_dispatches'] * max(per_request_bounds)
         if BATCH['fen'](spec['upper_bound_cny']) < floor:
             raise ControllerError('scope_cash_bound_insufficient')
@@ -373,9 +413,9 @@ class CanonicalPairedController:
                 or type(registration.get('schema_version')) is not int or registration['schema_version'] != 1
                 or registration['kind'] != 'p1-deepseek-relay-registration'
                 or not _label(registration['transport_id'])
-                or registration['config_sha256'] != DEEPSEEK_PROFILE_SHA256
+                or registration['config_sha256'] not in PROFILE_BY_HASH
                 or registration['relay_source_sha256'] != relay_source_sha256()
-                or digest(BATCH['read_json'](HERE / 'deepseek-reader-profile.json')) != DEEPSEEK_PROFILE_SHA256):
+                or not _current_profile_matches(registration['config_sha256'])):
             raise ControllerError('invalid_relay_transport_registration')
         root = _private_artifact(registration['audit_root'], directory=True)
         protected = [self.ledger.state_dir]
@@ -397,6 +437,9 @@ class CanonicalPairedController:
                 raise ControllerError('transport_requires_reserved_scope')
             for scope_id in active:
                 self._active(journal, scope_id)
+            if (registration['config_sha256'] == S2_PROFILE_SHA256
+                    and not any(self._is_s2_scope(scope_id) for scope_id in active)):
+                raise ControllerError('s2_transport_requires_native_scope')
             matches = [r for r in journal.records if r['event'] == 'transport_registered'
                        and r['registration']['transport_id'] == registration['transport_id']]
             if matches:
@@ -426,7 +469,7 @@ class CanonicalPairedController:
                 key: item for key, item in value.items() if key != 'evidence'}:
             raise ControllerError('transport_registration_evidence_mismatch')
         if current and (value['relay_source_sha256'] != relay_source_sha256()
-                        or value['config_sha256'] != digest(BATCH['read_json'](HERE / 'deepseek-reader-profile.json'))):
+                        or not _current_profile_matches(value['config_sha256'])):
             raise ControllerError('registered_transport_source_or_profile_changed')
         return value
 
@@ -461,9 +504,18 @@ class CanonicalPairedController:
                       and r['scope_id'] == scope_id and _guarded_provider(r['intent'])]
         state = {'input_tokens': 0, 'cached_input_tokens': 0, 'output_tokens': 0,
                  'reference_input_tokens': sum(r['intent']['reference_input_tokens'] for r in admissions),
-                 'dispatches': len(admissions), 'pending': [], 'blocked': False, 'usage_complete': True}
+                 'dispatches': len(admissions), 'pending': [], 'blocked': any(
+                     r['event'] == 'preparation_blocked' and r['scope_id'] == scope_id for r in journal.records),
+                 'usage_complete': True}
+        is_s2 = self._is_s2_scope(scope_id)
+        phases = {phase: {'input_tokens': 0, 'output_tokens': 0, 'reference_input_tokens': 0,
+                         'dispatches': 0, 'completions': 0} for phase in PREPARATION['PHASE_LIMITS']}
         for admitted in admissions:
             intent = admitted['intent']
+            phase = phases.get(intent['component']) if is_s2 else None
+            if phase is not None:
+                phase['dispatches'] += 1
+                phase['reference_input_tokens'] += intent['reference_input_tokens']
             endings = [r for r in journal.records if r['event'] == 'provider_completed'
                        and r['scope_id'] == scope_id and r['completion']['dispatch_id'] == intent['dispatch_id']]
             if not endings:
@@ -485,16 +537,56 @@ class CanonicalPairedController:
             if valid:
                 for key in ('input_tokens', 'cached_input_tokens', 'output_tokens'):
                     state[key] += usage[key]
+                if phase is not None:
+                    phase['input_tokens'] += usage['input_tokens']
+                    phase['output_tokens'] += usage['output_tokens']
+                    phase['completions'] += 1
             else:
                 state['usage_complete'] = False
             if (not valid or ended['blocked'] or record['status'] != 'completed'
                     or record['terminal_event'] != 'response.completed'
                     or valid and usage['output_tokens'] > intent['max_output_tokens']):
                 state['blocked'] = True
-        if (state['input_tokens'] > DEEPSEEK_PROFILE['max_model_input_tokens']
-                or state['output_tokens'] > DEEPSEEK_PROFILE['max_model_output_tokens']):
+        profile = S2_PROFILE if is_s2 else DEEPSEEK_PROFILE
+        if (state['input_tokens'] > profile['max_model_input_tokens']
+                or state['output_tokens'] > profile['max_model_output_tokens']):
             state['blocked'] = True
+        if is_s2:
+            for name, phase in phases.items():
+                limits = PREPARATION['PHASE_LIMITS'][name]
+                if (phase['input_tokens'] > limits['known_input_tokens'] or phase['output_tokens'] > limits['output_tokens']
+                        or phase['reference_input_tokens'] > limits['reference_input_tokens'] or phase['dispatches'] > limits['http']):
+                    state['blocked'] = True
+            state['phases'] = phases
         return state
+
+    def _is_s2_scope(self, scope_id):
+        spec = self.specs.get(scope_id, {})
+        return any(item.get('config_sha256') == S2_PROFILE_SHA256 for item in spec.get('providers', []))
+
+    def _block_s2(self, journal, scope_id, reason):
+        if not any(r['event'] == 'preparation_blocked' and r['scope_id'] == scope_id for r in journal.records):
+            self._append(journal, {'event': 'preparation_blocked', 'scope_id': scope_id,
+                                  'reason': reason, 'at_unix_ns': time.time_ns()})
+        raise ControllerError(reason)
+
+    def _phase_state(self, journal, scope_id, *, enforce_deadline=True):
+        rows = [r for r in journal.records if r['scope_id'] == scope_id and
+                r['event'] in {'operation_admitted', 'preparation_seal_started'}]
+        if not rows:
+            raise ControllerError('s2_preparation_phase_sequence')
+        row = rows[-1]
+        phase = 'seal' if row['event'] == 'preparation_seal_started' else PREPARATION['OPERATION_PHASE'].get(row['intent']['operation'])
+        if phase is None or type(row.get('admitted_at_unix_ns')) is not int:
+            raise ControllerError('s2_preparation_phase_sequence')
+        elapsed = (time.time_ns() - row['admitted_at_unix_ns']) / 1e9
+        limit = PREPARATION['PHASE_LIMITS'][phase]
+        if enforce_deadline and not 0 <= elapsed < limit['wall_seconds']:
+            self._block_s2(journal, scope_id, 's2_phase_deadline_exhausted')
+        state = self._guard_state(journal, scope_id)['phases'][phase]
+        state['tool_calls'] = sum(r['event'] == 'action_admitted' and r['scope_id'] == scope_id
+            and r.get('phase') == phase and r['kind'] == 'public_tool_call' for r in journal.records)
+        return phase, state, limit, limit['wall_seconds'] - elapsed
 
     def _require_guard_clear(self, journal, scope_id):
         state = self._guard_state(journal, scope_id)
@@ -538,18 +630,34 @@ class CanonicalPairedController:
                     or not 0 <= (time.time_ns() - attempt['reserved_at_unix_ns']) / 1e9 < attempt['wall_seconds']
                     or not 0 <= (time.time_ns() - rows[0]['admitted_at_unix_ns']) / 1e6 <= intent['timeout_ms'])
             drifted = (intent['relay_source_sha256'] != relay_source_sha256()
-                       or intent['config_sha256'] != digest(BATCH['read_json'](HERE / 'deepseek-reader-profile.json')))
+                       or not _current_profile_matches(intent['config_sha256']))
             if any('scope_usage_envelope' in provider for provider in self.specs[scope_id]['providers']):
-                drifted = drifted or DEEPSEEK_PROFILE.get('checked_date') != current_utc_date()
+                for provider in self.specs[scope_id]['providers']:
+                    if 'scope_usage_envelope' in provider:
+                        evidence = provider['checked_upper_bound_evidence']
+                        try:
+                            self.ledger._evidence(evidence)
+                            facts = BATCH['read_json'](self.root / evidence['ref'])
+                            drifted = drifted or facts.get('checked_date') != current_utc_date()
+                        except (ValueError, OSError):
+                            drifted = True
             valid = (value['provider_dispatch_started'] is True and value['usage_complete'] is True
                      and _valid_provider_usage(value['usage']))
             totals = {key: prior[key] + (value['usage'][key] if valid else 0)
                       for key in ('input_tokens', 'cached_input_tokens', 'output_tokens')}
-            blocked = (prior['blocked'] or late or drifted or not valid or value['status'] != 'completed'
+            profile = PROFILE_BY_HASH[intent['config_sha256']]
+            phase_exceeded = False
+            if self._is_s2_scope(scope_id):
+                phase, prior_phase, limits, phase_remaining = self._phase_state(journal, scope_id, enforce_deadline=False)
+                phase_exceeded = (phase != intent['component'] or not 0 < phase_remaining <= limits['wall_seconds']
+                    or valid and (prior_phase['input_tokens'] + value['usage']['input_tokens'] > limits['known_input_tokens']
+                                  or prior_phase['output_tokens'] + value['usage']['output_tokens'] > limits['output_tokens']))
+                late = late or not 0 < phase_remaining <= limits['wall_seconds']
+            blocked = (prior['blocked'] or late or drifted or phase_exceeded or not valid or value['status'] != 'completed'
                 or value['terminal_event'] != 'response.completed' or value['response_sha256'] is None
                 or value['response_bytes'] is None or value['response_bytes'] > intent['max_response_bytes']
-                or totals['input_tokens'] > DEEPSEEK_PROFILE['max_model_input_tokens']
-                or totals['output_tokens'] > DEEPSEEK_PROFILE['max_model_output_tokens']
+                or totals['input_tokens'] > profile['max_model_input_tokens']
+                or totals['output_tokens'] > profile['max_model_output_tokens']
                 or valid and value['usage']['output_tokens'] > intent['max_output_tokens'])
             admission = self._append(journal, {'event': 'provider_completed', 'scope_id': scope_id,
                 'completion': copy.deepcopy(completion), 'record': value, 'record_path': path,
@@ -576,6 +684,10 @@ class CanonicalPairedController:
                 or intent['project_id'] != BATCH['PROJECTS'][intent['task_id']]
                 or type(intent['replicate']) is not int or intent['replicate'] not in (1, 2)):
             raise ControllerError('unapproved_task_binding')
+        if self._is_s2_scope(intent['scope_id']):
+            unit = next(u for u in self.ledger.auth['units'] if u['task_id'] == intent['task_id'])
+            if intent['scope_id'] != PREPARATION['native_scope_id'](unit, intent['replicate']):
+                raise ControllerError('s2_native_identity_mismatch')
         return spec
 
     def _active(self, journal, scope_id, *, enforce_deadline=True):
@@ -592,19 +704,167 @@ class CanonicalPairedController:
         if (status['budget_breach_observed'] or not attempt or attempt['state'] != 'reserved'
                 or attempt['kind'] != spec['kind']):
             raise ControllerError('active_batch_reservation_required')
+        if self._is_s2_scope(scope_id):
+            if attempt.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']:
+                raise ControllerError('s2_activated_grant_required')
+            if enforce_deadline:
+                self.ledger._load_native_supplement2(attempt['native_supplement_sha256'], current=True)
         elapsed = (time.time_ns() - attempt['reserved_at_unix_ns']) / 1e9
         if enforce_deadline and (elapsed < 0 or elapsed >= attempt['wall_seconds']):
             raise ControllerError('scope_deadline_exhausted')
         return record, spec, attempt, attempt['wall_seconds'] - elapsed
 
-    def native_binding(self, *, task_id, project_id, replicate):
+    def native_binding(self, *, task_id, project_id, replicate, preparation_revision=None):
         """Bind a named native grant to the unchanged, present public source."""
         if (task_id not in BATCH['PROJECTS'] or project_id != BATCH['PROJECTS'][task_id]
                 or type(replicate) is not int or replicate not in (1, 2)):
             raise ControllerError('unapproved_task_binding')
+        if preparation_revision not in (None, PREPARATION['REVISION']):
+            raise ControllerError('unsupported_preparation_revision')
         public_sha256 = self.ledger._public_binding(f'{task_id}:A:{replicate}')
         return BATCH['validate_native_binding']({'task_id': task_id, 'project_id': project_id,
             'replicate': replicate, 'public_sha256': public_sha256}, self.ledger.auth)
+
+    def _require_confirmed_parent(self, journal, intent):
+        status = self.ledger.status()
+        if not status['native_supplement2_active']:
+            return
+        unit = next(u for u in self.ledger.auth['units'] if u['task_id'] == intent['task_id'])
+        scope_id = PREPARATION['native_scope_id'](unit, intent['replicate'])
+        parent = status['attempts'].get(scope_id, {})
+        proof = parent.get('preparation_confirmation', {})
+        rows = [r for r in journal.records if r['event'] == 'preparation_verified' and r['scope_id'] == scope_id]
+        if (parent.get('state') != 'completed' or proof.get('confirmed') is not True or len(rows) != 1
+                or any(proof.get(key) != intent[key] for key in ('checkpoint_sha256', 'sealed_checkpoint_sha256'))
+                or digest(rows[0]['confirmation']) != proof.get('controller_confirmation_sha256')):
+            raise ControllerError('s2_confirmed_parent_required')
+        self._require_published_preparation(rows[0], proof)
+
+    def _require_published_preparation(self, row, proof):
+        """Root publication must succeed after controller confirmation returns.
+
+        A late return or failed publication can leave a historical core proof.
+        That proof alone cannot authorize methods or the next preparation.
+        """
+        try:
+            path = Path(row['checkpoint_path'])
+            checkpoint = load_preparation_checkpoint(path, awaiting_confirmation=False)
+            outcome = BATCH['read_json'](path.parent / 'preparation-outcome.json')
+            if (hashlib.sha256(BATCH['regular_bytes'](path)).hexdigest() != row['confirmation']['checkpoint_file_sha256']
+                    or digest(row['confirmation']) != proof['controller_confirmation_sha256']
+                    or outcome.get('confirmed') is not True or outcome.get('status') != 'completed'
+                    or outcome.get('scope_id') != row['scope_id']
+                    or any(checkpoint.get(k) != proof[k] or outcome.get(k) != proof[k]
+                           for k in ('checkpoint_sha256', 'sealed_checkpoint_sha256'))):
+                raise ControllerError('s2_published_confirmation_required')
+        except (ValueError, OSError, KeyError, TypeError):
+            raise ControllerError('s2_published_confirmation_required') from None
+
+    def _require_prior_s2_publications(self, journal, scope_id):
+        status = self.ledger.status()
+        if not status['native_supplement2_active']:
+            raise ControllerError('s2_activated_grant_required')
+        value = self.ledger._load_native_supplement2(status['native_supplement2_sha256'], current=True)
+        for grant in value['grants']:
+            if grant['scope_id'] == scope_id:
+                return
+            parent = status['attempts'].get(grant['scope_id'], {})
+            proof = parent.get('preparation_confirmation', {})
+            rows = [r for r in journal.records if r['event'] == 'preparation_verified' and r['scope_id'] == grant['scope_id']]
+            if parent.get('state') != 'completed' or proof.get('confirmed') is not True or len(rows) != 1:
+                raise ControllerError('s2_prior_preparation_not_confirmed')
+            self._require_published_preparation(rows[0], proof)
+        raise ControllerError('s2_native_identity_mismatch')
+
+    def begin_preparation_seal(self, scope_id):
+        """Start the non-borrowable 30-second seal stage after real compaction."""
+        with self._locked() as journal:
+            if not self._is_s2_scope(scope_id):
+                raise ControllerError('s2_native_scope_required')
+            self._active(journal, scope_id)
+            guard = self._require_guard_clear(journal, scope_id)
+            operations = [r['intent']['operation'] for r in journal.records
+                          if r['event'] == 'operation_admitted' and r['scope_id'] == scope_id]
+            if (operations != list(PREPARATION['OPERATION_PHASE'])
+                    or any(r['event'] == 'preparation_seal_started' and r['scope_id'] == scope_id for r in journal.records)):
+                self._block_s2(journal, scope_id, 's2_preparation_phase_sequence')
+            phase, _, _, _ = self._phase_state(journal, scope_id)
+            if phase != 'compaction' or any(guard['phases'][p]['completions'] < 1 for p in PREPARATION['OPERATION_PHASE'].values()):
+                self._block_s2(journal, scope_id, 's2_phase_completion_required')
+            admission = self._append(journal, {'event': 'preparation_seal_started', 'scope_id': scope_id,
+                'admitted_at_unix_ns': time.time_ns(), 'usage_sha256': digest(guard)})
+            return {'scope_id': scope_id, 'phase': 'seal', 'wall_seconds': 30, 'admission_id': admission}
+
+    def confirm_preparation(self, scope_id, checkpoint_path):
+        """Bind actual published native artifacts after protocol/usage/seal checks.
+
+        No correctness score, passing test, positive result, or human-study
+        status participates in this development-only gate.
+        """
+        with self._locked() as journal:
+            if not self._is_s2_scope(scope_id):
+                raise ControllerError('s2_native_scope_required')
+            rows = [r for r in journal.records if r['event'] == 'scope_admitted' and r['scope_id'] == scope_id]
+            endings = [r for r in journal.records if r['event'] == 'scope_finished' and r['scope_id'] == scope_id]
+            if (len(rows) != 1 or len(endings) != 1 or endings[0]['status'] != 'completed'
+                    or any(r['event'] == 'preparation_verified' and r['scope_id'] == scope_id for r in journal.records)):
+                raise ControllerError('s2_completed_preparation_required')
+            admitted = rows[0]['intent']
+            spec = self.specs[scope_id]
+            if digest(spec) != rows[0]['spec_sha256']:
+                raise ControllerError('scope_spec_changed')
+            self._validate_spec(scope_id, spec)
+            status = self.ledger.status()
+            attempt = status['attempts'].get(scope_id, {})
+            if (status['budget_breach_observed'] or attempt.get('state') != 'completed'
+                    or attempt.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']):
+                raise ControllerError('s2_completed_preparation_required')
+            self.ledger._load_native_supplement2(attempt['native_supplement_sha256'], current=True)
+            guard = self._require_guard_clear(journal, scope_id)
+            if (not guard['usage_complete'] or any(guard['phases'][p]['completions'] < 1
+                                                  for p in PREPARATION['OPERATION_PHASE'].values())):
+                raise ControllerError('s2_phase_completion_required')
+            phase, _, _, _ = self._phase_state(journal, scope_id)
+            if phase != 'seal':
+                raise ControllerError('s2_preparation_phase_sequence')
+            checkpoint_path = Path(checkpoint_path).absolute()
+            checkpoint = load_preparation_checkpoint(checkpoint_path)
+            approved = next(u for u in self.ledger.auth['units'] if u['task_id'] == admitted['task_id'])
+            if (checkpoint.get('evidence_origin') != 'native_host'
+                    or checkpoint.get('preparation_revision') != PREPARATION['REVISION']
+                    or checkpoint.get('preparation_scope_id') != scope_id
+                    or any(checkpoint.get(k) != admitted[k] for k in ('task_id', 'project_id', 'replicate'))
+                    or checkpoint.get('public_sha256') != approved['public_sha256']
+                    or checkpoint.get('task', {}).get('taskpack_public_sha256') != approved['taskpack_public_sha256']
+                    or checkpoint.get('shared_reader_config_sha256') != digest(DEEPSEEK_PROFILE)
+                    or PREPARATION['native_scope_id'](checkpoint.get('task'), checkpoint.get('replicate')) != scope_id):
+                raise ControllerError('s2_preparation_checkpoint_binding_mismatch')
+            raw = BATCH['regular_bytes'](checkpoint_path)
+            if BATCH['strict_json'](raw.decode('utf-8')) != checkpoint:
+                raise ControllerError('s2_checkpoint_changed_during_validation')
+            raw_hash = hashlib.sha256(raw).hexdigest()
+            # Artifact and native-event validation can be costly. Recheck both
+            # clocks after it and immediately before the irreversible confirmation.
+            self._phase_state(journal, scope_id)
+            elapsed = (time.time_ns() - attempt['reserved_at_unix_ns']) / 1e9
+            if not 0 <= elapsed < PREPARATION['NATIVE_LIMITS']['wall_seconds']:
+                self._block_s2(journal, scope_id, 's2_confirmation_scope_deadline_exhausted')
+            confirmation = {'schema_version': 1, 'kind': 'p1-s2-preparation-confirmation', 'confirmed': True,
+                'scope_id': scope_id, 'preparation_revision': PREPARATION['REVISION'],
+                'checkpoint_sha256': checkpoint['checkpoint_sha256'],
+                'sealed_checkpoint_sha256': checkpoint['sealed_checkpoint_sha256'],
+                'checkpoint_file_sha256': raw_hash, 'usage_sha256': digest(guard),
+                'scientific_ready': False, 'actual_added_cost_cny': None}
+            proof_sha = digest(confirmation)
+            admission = self._append(journal, {'event': 'preparation_verified', 'scope_id': scope_id,
+                'confirmation': confirmation, 'checkpoint_path': str(checkpoint_path)})
+            self._phase_state(journal, scope_id)
+            if not 0 <= (time.time_ns() - attempt['reserved_at_unix_ns']) / 1e9 < PREPARATION['NATIVE_LIMITS']['wall_seconds']:
+                self._block_s2(journal, scope_id, 's2_confirmation_scope_deadline_exhausted')
+            event = self.ledger.confirm_native_preparation(scope_id,
+                checkpoint_sha256=checkpoint['checkpoint_sha256'], sealed_checkpoint_sha256=checkpoint['sealed_checkpoint_sha256'],
+                controller_confirmation_sha256=proof_sha)['event']
+            return {**confirmation, 'admission_id': admission, 'batch_confirmation_sha256': event['sha256']}
 
     def inspect_scope(self, intent):
         intent = _intent(intent)
@@ -623,6 +883,11 @@ class CanonicalPairedController:
         with self._locked() as journal:
             if any(r['scope_id'] == intent['scope_id'] for r in journal.records):
                 raise ControllerError('scope_already_seen_no_replay')
+            self._validate_spec(intent['scope_id'], spec)
+            if spec['kind'] == 'method':
+                self._require_confirmed_parent(journal, intent)
+            elif self._is_s2_scope(intent['scope_id']):
+                self._require_prior_s2_publications(journal, intent['scope_id'])
             result = self.ledger.reserve(kind=spec['kind'], attempt_id=intent['scope_id'],
                 upper_bound_cny=spec['upper_bound_cny'], billing_basis=spec['billing_basis'],
                 unit=spec['unit'], public_path=spec['public_path'],
@@ -649,7 +914,18 @@ class CanonicalPairedController:
                 raise ControllerError('operation_binding_mismatch')
             if any(r.get('intent', {}).get('dispatch_id') == intent['dispatch_id'] for r in journal.records):
                 raise ControllerError('operation_already_admitted_no_replay')
-            admission = self._append(journal, {'event': 'operation_admitted', 'scope_id': intent['scope_id'], 'intent': intent})
+            if self._is_s2_scope(intent['scope_id']):
+                previous = [r for r in journal.records if r['event'] == 'operation_admitted' and r['scope_id'] == intent['scope_id']]
+                expected = tuple(PREPARATION['OPERATION_PHASE'])
+                if (len(previous) >= len(expected) or intent['operation'] != expected[len(previous)]
+                        or any(r['event'] == 'preparation_seal_started' and r['scope_id'] == intent['scope_id'] for r in journal.records)):
+                    self._block_s2(journal, intent['scope_id'], 's2_preparation_phase_sequence')
+                if previous:
+                    _, phase, _, _ = self._phase_state(journal, intent['scope_id'])
+                    if phase['completions'] < 1:
+                        self._block_s2(journal, intent['scope_id'], 's2_phase_completion_required')
+            admission = self._append(journal, {'event': 'operation_admitted', 'scope_id': intent['scope_id'],
+                'intent': intent, 'admitted_at_unix_ns': time.time_ns()})
             return _receipt(intent, admission)
 
     def record_action(self, scope_id, kind, operation_id):
@@ -659,9 +935,22 @@ class CanonicalPairedController:
         with self._locked() as journal:
             self._active(journal, scope_id)
             self._require_guard_clear(journal, scope_id)
-            event = self.ledger.record_event(scope_id, kind, operation_id)['reservation']
+            phase = None
+            if self._is_s2_scope(scope_id):
+                phase, state, limits, _ = self._phase_state(journal, scope_id)
+                # Provider HTTP and actual non-provider tools have separate
+                # reserved phase allocations: unused provider slots are not tools.
+                if phase == 'seal' or (kind == 'public_tool_call'
+                        and state['tool_calls'] >= limits['public_tool_call'] - limits['http']):
+                    self._block_s2(journal, scope_id, 's2_phase_tool_budget')
+            try:
+                event = self.ledger.record_event(scope_id, kind, operation_id)['reservation']
+            except BATCH['LimitError'] as error:
+                if self._is_s2_scope(scope_id):
+                    self._block_s2(journal, scope_id, str(error))
+                raise
             self._append(journal, {'event': 'action_admitted', 'scope_id': scope_id,
-                'kind': kind, 'operation_id': operation_id, 'batch_event_sha256': event['sha256']})
+                'kind': kind, 'operation_id': operation_id, 'batch_event_sha256': event['sha256'], 'phase': phase})
             return event
 
     def authorize_dispatch(self, intent, *, scope_id):
@@ -693,6 +982,8 @@ class CanonicalPairedController:
                 raise ControllerError('provider_component_provider_mismatch')
             if intent['provider'] == 'deepseek':
                 bounds = DEEPSEEK_BOUNDS
+                if self._is_s2_scope(scope_id):
+                    bounds = {**bounds, 'reference_input_tokens': 262144}
                 if intent['kind'] not in {'p1-deepseek-native-intent', 'p1-deepseek-extraction-intent'} or intent['max_output_tokens'] < 1:
                     raise ControllerError('provider_request_envelope_exceeded')
                 if _guarded_provider(intent):
@@ -700,13 +991,30 @@ class CanonicalPairedController:
                     if (intent.get('relay_source_sha256') != transport['relay_source_sha256']
                             or intent['config_sha256'] != transport['config_sha256']):
                         raise ControllerError('provider_transport_binding_mismatch')
-                    if (guarded_state['dispatches'] >= DEEPSEEK_PROFILE['max_http_dispatches']
+                    profile = PROFILE_BY_HASH[intent['config_sha256']]
+                    if (guarded_state['dispatches'] >= profile['max_http_dispatches']
                             or guarded_state['reference_input_tokens'] + intent['reference_input_tokens']
-                               > DEEPSEEK_PROFILE['reference_input_token_limit']
-                            or guarded_state['input_tokens'] >= DEEPSEEK_PROFILE['max_model_input_tokens']):
+                               > profile['reference_input_token_limit']
+                            or guarded_state['input_tokens'] >= profile['max_model_input_tokens']):
+                        if self._is_s2_scope(scope_id):
+                            self._block_s2(journal, scope_id, 'deepseek_cumulative_dispatch_or_input_budget')
                         raise ControllerError('deepseek_cumulative_dispatch_or_input_budget')
-                    if intent['max_output_tokens'] > DEEPSEEK_PROFILE['max_model_output_tokens'] - guarded_state['output_tokens']:
+                    if intent['max_output_tokens'] > profile['max_model_output_tokens'] - guarded_state['output_tokens']:
+                        if self._is_s2_scope(scope_id):
+                            self._block_s2(journal, scope_id, 'deepseek_remaining_output_budget')
                         raise ControllerError('deepseek_remaining_output_budget')
+                    if self._is_s2_scope(scope_id):
+                        phase, phase_state, limits, phase_remaining = self._phase_state(journal, scope_id)
+                        if phase != intent['component']:
+                            self._block_s2(journal, scope_id, 's2_preparation_phase_sequence')
+                        if (phase_state['dispatches'] >= limits['http']
+                                or phase_state['reference_input_tokens'] + intent['reference_input_tokens'] > limits['reference_input_tokens']
+                                or phase_state['input_tokens'] >= limits['known_input_tokens']):
+                            self._block_s2(journal, scope_id, 's2_phase_dispatch_or_input_budget')
+                        if intent['max_output_tokens'] > limits['output_tokens'] - phase_state['output_tokens']:
+                            self._block_s2(journal, scope_id, 's2_phase_remaining_output_budget')
+                        if intent['timeout_ms'] > int(phase_remaining * 1000):
+                            self._block_s2(journal, scope_id, 's2_phase_request_timeout_exceeded')
             else:
                 bounds = {'request_bytes': RAWRAG_WIRE_MAX_BYTES,
                           'reference_input_tokens': RAWRAG_CONFIG['limits']['max_processed_input_tokens'],
@@ -716,6 +1024,8 @@ class CanonicalPairedController:
                     raise ControllerError('provider_request_envelope_exceeded')
             if (any(intent[name] > maximum for name, maximum in bounds.items())
                     or any(intent[name] <= 0 for name in ('request_bytes', 'max_response_bytes', 'timeout_ms'))):
+                if self._is_s2_scope(scope_id):
+                    self._block_s2(journal, scope_id, 'provider_request_envelope_exceeded')
                 raise ControllerError('provider_request_envelope_exceeded')
             if intent['timeout_ms'] > int(remaining * 1000):
                 raise ControllerError('provider_timeout_exceeds_remaining_scope')

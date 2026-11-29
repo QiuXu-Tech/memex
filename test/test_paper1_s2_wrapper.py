@@ -1,0 +1,253 @@
+"""Offline S2 wrapper contracts; fake controller/driver, real raw-byte exports."""
+from contextlib import ExitStack, nullcontext
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+PATH = ROOT / 'scripts/paper1/run_native_supplement2.py'
+
+
+class SupplementWrapperTests(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+        spec = importlib.util.spec_from_file_location('s2_wrapper_fixture', PATH)
+        self.m = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.m)
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name); self.runtime = self.root / 'canonical'; self.runtime.mkdir()
+        self.run_root = self.root / 'new-run'
+        self.settings = self.root / 'settings.json'; self.settings.write_text('{"fixture_only":true}\n')
+        self.specs = self.root / 'scope-specs.json'; self.specs.write_text('{"fixture_only":true}\n')
+        self.grant = self.runtime / self.m.policy.SUPPLEMENT_RELATIVE
+        self.grant.parent.mkdir(parents=True)
+        grants=[]
+        for task, rep in self.m.policy.BLOCK_ORDER:
+            value={'task_id':task,'replicate':rep,'project_id':self.m.native.paired.PROJECTS[task],
+                'public_sha256':'a'*64,'taskpack_public_sha256':'b'*64}
+            value['scope_id']=self.m.policy.native_scope_id(value,rep); grants.append(value)
+        self.grant.write_text(json.dumps({'grants':grants}))
+        self.kwargs=dict(runtime_root=self.runtime,settings_path=self.settings,
+            settings_sha256=self.sha(self.settings),scope_specs_path=self.specs,
+            scope_specs_sha256=self.sha(self.specs),grant_sha256=self.sha(self.grant),run_root=self.run_root)
+        self.ledger_dir=self.runtime/'ledger'; self.ledger_dir.mkdir()
+        self.raw=b'{"nanosecond":1795968000000000001,"text":"retain spacing"}\n'
+        (self.ledger_dir/'events.jsonl').write_bytes(self.raw)
+        (self.ledger_dir/'HEAD.json').write_bytes(b'{"seq": 50, "sha256":"fixture"}\n')
+        self.status={'native_supplement2_active':True,'native_supplement2_sha256':self.sha(self.grant),
+            'native_supplement2_attempts_reserved':0,'native_supplement2_attempts_remaining':4,
+            'native_supplement2_available_grants':grants,'method_units_reserved':0,
+            'budget_breach_observed':False,'journal_events':50,'journal_head_sha256':'c'*64,
+            'committed_cash_upper_bound':'15.80','actual_added_cash_total':None}
+        self.ledger=mock.Mock(state_dir=self.ledger_dir,journal=self.ledger_dir/'events.jsonl',
+            head_path=self.ledger_dir/'HEAD.json')
+        self.ledger.status.side_effect=lambda:dict(self.status)
+        self.ledger._lock=mock.Mock(side_effect=lambda **kw:nullcontext())
+        self.ledger.activate_native_supplement2.return_value={'activation_would_fit':True,
+            'activation_performed':False,'status':dict(self.status)}
+        self.calls=[]
+        self.stack=ExitStack(); self.addCleanup(self.stack.close)
+        self.stack.enter_context(mock.patch.object(self.m,'ROOT',self.runtime))
+        self.stack.enter_context(mock.patch.object(self.m,'_new_ledger',return_value=self.ledger))
+        self.driver=self.stack.enter_context(mock.patch.object(self.m.driver,'run_selected',side_effect=self.run_selected))
+
+    def sha(self,path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    def run_selected(self, *, run, **kwargs):
+        if not run:
+            return {'dispatch_ready':True,'blockers':[]}
+        task,rep=kwargs['task_id'],kwargs['replicate']; self.calls.append((task,rep))
+        state=Path(kwargs['state_root']); state.mkdir()
+        relays=[]
+        for name,profile in [('native-relay',self.m.native.reader.load_preparation_profile()),
+                             ('relay',self.m.native.reader.load_profile())]:
+            folder=state/name; folder.mkdir()
+            (folder/'relay-state.json').write_text(json.dumps({'closed':True,'records':[],
+                'config_sha256':self.m.native.paired.digest(profile)}))
+            (folder/'immutable-proof.json').write_bytes(self.raw)
+            relays.append(SimpleNamespace(output=folder,profile=profile,records=[]))
+        output=Path(kwargs['output']); (output/'block').mkdir(parents=True)
+        preparation={'status':'completed','checkpoint_sha256':'d'*64,'sealed_checkpoint_sha256':'e'*64}
+        confirmation={**preparation,'confirmed':True,'scope_id':self.status['native_supplement2_available_grants'][len(self.calls)-1]['scope_id']}
+        (output/'block/preparation-confirmation.json').write_text(json.dumps(confirmation))
+        (output/'block/preparation-outcome.json').write_text(json.dumps(confirmation))
+        result={'status':'selected_components_completed','selected_execution_complete':True,
+            'backend_closed':True,'execution':{'preparation':preparation,
+                'arms':{arm:{'status':'completed','task_tests_passed':False,'quality_score':0} for arm in ('A','C','D')}}}
+        result['execution']['arms']['B']={'status':'not_dispatched_dependency_blocked',
+            'attempt_created':False,'scope_reserved':False,'model_requests':0}
+        try:
+            kwargs['on_backend_closed'](SimpleNamespace(state_root=state,all_relays=tuple(relays)))
+        except Exception:
+            result.update(status='failed',artifact_error='backend_evidence_export_failed')
+        (output/'development-selection-result.json').write_text(json.dumps(result))
+        return result
+
+    def test_default_check_is_read_only_and_does_not_activate_or_run(self):
+        report=self.m.run_batch(**self.kwargs)
+        self.assertTrue(report['dispatch_ready'])
+        self.assertFalse(self.run_root.exists())
+        self.assertEqual(self.calls,[])
+        self.ledger.activate_native_supplement2.assert_not_called()
+        self.assertNotIn(str(self.root),json.dumps(report))
+
+    def test_unactivated_check_only_previews_explicit_activation(self):
+        self.status.update(native_supplement2_active=False,native_supplement2_sha256=None,
+            native_supplement2_attempts_remaining=0,native_supplement2_available_grants=[])
+        report=self.m.run_batch(**self.kwargs)
+        self.assertFalse(report['dispatch_ready'])
+        self.assertTrue(report['activation_ready'])
+        self.ledger.activate_native_supplement2.assert_called_once_with(
+            expected_sha256=self.kwargs['grant_sha256'],run=False)
+        self.assertFalse(self.run_root.exists())
+
+    def test_input_hash_drift_stops_before_ledger_or_driver(self):
+        self.settings.write_text('{"changed":true}')
+        with self.assertRaisesRegex(ValueError,'reviewed_settings_changed'):
+            self.m.run_batch(run=True,**self.kwargs)
+        self.driver.assert_not_called(); self.ledger.status.assert_not_called()
+        self.assertFalse(self.run_root.exists())
+
+    def test_explicit_activation_never_executes_a_block_or_creates_run_outputs(self):
+        self.status.update(native_supplement2_active=False,native_supplement2_sha256=None,
+            native_supplement2_attempts_remaining=0,native_supplement2_available_grants=[])
+        self.ledger.activate_native_supplement2.side_effect=lambda **kwargs:{
+            'activation_would_fit':True,'activation_performed':kwargs['run'],'status':dict(self.status)}
+        report=self.m.activate_batch(**self.kwargs)
+        self.assertTrue(report['activation_performed'])
+        self.assertEqual(self.ledger.activate_native_supplement2.call_args_list,[
+            mock.call(expected_sha256=self.kwargs['grant_sha256'],run=False),
+            mock.call(expected_sha256=self.kwargs['grant_sha256'],run=True)])
+        self.driver.assert_not_called()
+        self.assertFalse(self.run_root.exists())
+
+    def test_controller_journal_and_large_integer_are_copied_as_original_bytes(self):
+        source=self.ledger_dir/'runtime-controller'; source.mkdir()
+        (source/'controller.lock').write_bytes(b'')
+        (source/'events.jsonl').write_bytes(self.raw)
+        head=b'{"seq": 9007199254740993, "sha256": "fixture"}\n'
+        (source/'HEAD.json').write_bytes(head)
+        destination=self.root/'ledger-export'
+        self.m._snapshot_ledger(self.ledger,destination)
+        self.assertEqual((destination/'runtime-controller/events.jsonl').read_bytes(),self.raw)
+        self.assertEqual((destination/'runtime-controller/HEAD.json').read_bytes(),head)
+        self.assertFalse((destination/'runtime-controller/controller.lock').exists())
+
+    def test_unconfirmed_preparation_blocks_successor_even_when_driver_says_completed(self):
+        original=self.run_selected
+        def missing(*,run,**kwargs):
+            result=original(run=run,**kwargs)
+            if run:(Path(kwargs['output'])/'block/preparation-confirmation.json').unlink()
+            return result
+        self.driver.side_effect=missing
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'preparation_confirmation_unavailable')
+
+    def test_exact_four_blocks_run_once_and_quality_does_not_select_successors(self):
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,list(self.m.policy.BLOCK_ORDER))
+        self.assertEqual(report['status'],'selected_execution_completed')
+        self.assertFalse(report['scientific_ready'])
+        self.assertNotIn(str(self.root),json.dumps(report))
+        manifest=json.loads((self.run_root/'export-manifest.json').read_text())
+        self.assertEqual(len(manifest['transports']),8)
+        self.assertEqual({p['role'] for p in manifest['transports']},{'native-preparation','method-reader'})
+        for row in manifest['files']:
+            self.assertEqual(self.sha(self.run_root/row['path']),row['sha256'])
+        self.assertEqual((self.run_root/'evidence/ledger/00-before/events.jsonl').read_bytes(),self.raw)
+        self.assertEqual((self.run_root/'evidence/w-101-r1/backend/native-relay/immutable-proof.json').read_bytes(),self.raw)
+        with self.assertRaisesRegex(ValueError,'fresh_s2_run_root_required'):
+            self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(len(self.calls),4)
+
+    def test_first_preparation_failure_stops_all_later_blocks(self):
+        def fail(*,run,**kwargs):
+            if not run:return {'dispatch_ready':True,'blockers':[]}
+            self.calls.append((kwargs['task_id'],kwargs['replicate']))
+            return {'status':'selected_components_incomplete','backend_closed':True,
+                'execution':{'preparation':{'status':'budget_exhausted'},'arms':{}}}
+        self.driver.side_effect=fail
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'preparation_incomplete')
+        self.assertEqual(report['remaining_blocks_not_dispatched'],3)
+
+    def test_export_failure_stops_later_blocks(self):
+        with mock.patch.object(self.m,'_export_backend',side_effect=RuntimeError('/private/fixture')):
+            report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'backend_evidence_export_failed')
+        self.assertNotIn('/private/',json.dumps(report))
+
+    def test_ledger_export_failure_preserves_attempt_and_refreshes_summary(self):
+        original=self.m._snapshot_ledger
+        def snapshot(ledger,target):
+            if target.name.startswith('01-after'):
+                self.status['journal_events']=99
+                raise OSError('forced_export_failure')
+            return original(ledger,target)
+        with mock.patch.object(self.m,'_snapshot_ledger',side_effect=snapshot):
+            report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['remaining_blocks_not_dispatched'],3)
+        self.assertEqual(report['blocks'][0]['preparation_status'],'completed')
+        self.assertEqual(report['blocks'][0]['dispatch_attempted'],True)
+        self.assertEqual(report['blocks'][0]['evidence_export_status'],'pending_or_failed')
+        self.assertEqual(report['ledger']['journal_events'],99)
+
+    def test_preset_method_budget_failure_does_not_select_successor_blocks(self):
+        original=self.run_selected
+        def exhausted(*,run,**kwargs):
+            result=original(run=run,**kwargs)
+            if run:
+                result['execution']['arms']['A']={'status':'budget_exhausted',
+                    'failure_reason':'scope_output_budget_exhausted'}
+                result['selected_execution_complete']=False
+            return result
+        self.driver.side_effect=exhausted
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,list(self.m.policy.BLOCK_ORDER))
+        self.assertEqual(report['status'],'selected_execution_completed')
+
+    def test_used_grant_cannot_be_resumed_under_a_new_output_identity(self):
+        self.status.update(native_supplement2_attempts_reserved=1,native_supplement2_attempts_remaining=3)
+        with self.assertRaisesRegex(ValueError,'fresh_complete_s2_grant_required'):
+            self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[])
+        self.assertFalse(self.run_root.exists())
+
+    def test_raw_export_rejects_symlink_without_reading_target(self):
+        source=self.root/'source'; source.mkdir()
+        (source/'private-link').symlink_to(self.settings)
+        with self.assertRaisesRegex(ValueError,'export_symlink_forbidden'):
+            self.m._copy_tree(source,self.root/'export')
+
+    def test_raw_export_rejects_hardlinks_without_copying_aliased_file(self):
+        source=self.root/'source'; source.mkdir()
+        os.link(self.settings,source/'aliased-input')
+        with self.assertRaisesRegex(ValueError,'export_hardlink_forbidden'):
+            self.m._copy_tree(source,self.root/'export')
+        self.assertFalse((self.root/'export/aliased-input').exists())
+
+    def test_export_gate_reads_usage_and_completion_before_accepting_closed_transport(self):
+        state=self.root/'unsafe-state'; state.mkdir()
+        folder=state/'relay'; folder.mkdir()
+        profile=self.m.native.reader.load_profile()
+        records=[{'provider_dispatch_started':True,'usage_complete':False,'usage':None,
+            'status':'provider_request_started','completion_receipt':None}]
+        (folder/'relay-state.json').write_text(json.dumps({'closed':True,'records':records,'scopes':{},
+            'config_sha256':self.m.native.paired.digest(profile)}))
+        instance=SimpleNamespace(state_root=state,all_relays=(SimpleNamespace(output=folder,
+            profile=profile,records=records),))
+        with self.assertRaisesRegex(ValueError,'relay_provider_accounting_unconfirmed'):
+            self.m._export_backend(instance,self.root/'unsafe-export')
+
+
+if __name__=='__main__':unittest.main()

@@ -115,11 +115,14 @@ def _fresh_paths(state_root, output, protected):
     return state_root, output
 
 
-def _required_scopes(task, replicate, profile_hash, *, arms=paired.ARMS):
+def _required_scopes(task, replicate, profile_hash, *, arms=paired.ARMS, preparation_profile=None):
     deepseek = {'provider': 'deepseek', 'model': 'deepseek-flash',
         'endpoint': 'https://api.deepseek.com/responses', 'config_sha256': profile_hash}
-    native = paired.native_scope_id(task, replicate)
-    result = {native: {'kind': 'native', 'unit': None, 'public_path': None, 'providers': [deepseek]}}
+    native = (paired.preparation.native_scope_id(task, replicate) if preparation_profile is not None
+              else paired.native_scope_id(task, replicate))
+    native_provider = ({**deepseek, 'config_sha256': paired.digest(preparation_profile)}
+                       if preparation_profile is not None else deepseek)
+    result = {native: {'kind': 'native', 'unit': None, 'public_path': None, 'providers': [native_provider]}}
     for arm in arms:
         name = 'p1-method-' + paired.digest({'task': task, 'replicate': replicate, 'arm': arm})[:24]
         providers = [deepseek]
@@ -228,7 +231,7 @@ def _device(settings, tasks, profile, report, *, arms=paired.ARMS):
 
 def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, output=None,
              task_id='w-101', replicate=1, order=paired.ARMS, profile_path=reader.PROFILE,
-             development_selection=None):
+             development_selection=None, preparation_profile_path=None):
     report = {'schema_version': 1, 'kind': 'p1-native-driver-preflight', 'mode': 'check',
         'status': 'blocked', 'dispatch_ready': False, 'scientific_ready': False,
         'model_requests': 0, 'network_requests': 0, 'source_executions': 0,
@@ -246,6 +249,7 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
     base = ROOT / 'docs/research/p1-evidence-verification'
     auth_path = ROOT / controller_api.BATCH['AUTH_RELATIVE']
     ledger, status, relocation, task, profile = None, None, None, None, None
+    preparation_profile = None
     if task_id not in paired.PROJECTS or type(replicate) is not int or replicate not in (1, 2):
         report['blockers'].append('unapproved_task_or_replicate')
     arms = paired.ARMS
@@ -275,7 +279,10 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
             'budget_breach_observed', 'journal_events', 'journal_head_sha256',
             'native_original_attempts_reserved', 'native_original_attempts_remaining',
             'native_supplemental_attempts_reserved', 'native_supplemental_attempts_remaining',
-            'native_supplement_active', 'native_supplement_id', 'native_supplement_sha256', 'native_available_grants')
+            'native_supplement_active', 'native_supplement_id', 'native_supplement_sha256', 'native_available_grants',
+            'native_supplement2_active', 'native_supplement2_id', 'native_supplement2_sha256',
+            'native_supplement2_attempts_reserved', 'native_supplement2_attempts_remaining',
+            'native_supplement2_available_grants')
         checks['ledger'] = {key: status[key] for key in fields}
         if status['native_attempts_remaining'] < 1:
             report['blockers'].append('native_attempt_budget_exhausted')
@@ -298,12 +305,26 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
                             'formal_study_frozen': False, 'host_runtime_executed': False}
     except (OSError, ValueError, KeyError) as error:
         report['blockers'].append(_code(error, 'reader_profile_invalid'))
+    if preparation_profile_path is not None:
+        try:
+            preparation_profile_path = paired.plain_path(preparation_profile_path)
+            if profile is None:
+                raise DriverError('common_reader_profile_required_for_preparation')
+            preparation_profile = reader.load_preparation_profile(preparation_profile_path, common_profile=profile)
+            inputs[str(preparation_profile_path)] = paired.file_sha(preparation_profile_path)
+            checks['preparation'] = {'status': 'configuration_verified',
+                'revision': paired.preparation.REVISION,
+                'profile_sha256': paired.digest(preparation_profile),
+                'common_reader_profile_unchanged': True, 'new_authorization_created': False}
+        except (OSError, ValueError, KeyError) as error:
+            report['blockers'].append(_code(error, 'preparation_profile_invalid'))
     if relocation and profile and task_id in paired.PROJECTS and type(replicate) is int and replicate in (1, 2):
         source = next(row for row in relocation['tasks'] if row['task_id'] == task_id)
         task = {key: source[key] for key in ('task_id', 'project_id', 'public_path', 'public_sha256', 'taskpack_public_sha256')}
         task.update(original_request_sha256=paired.file_sha(Path(source['public_path']) / 'request.txt'),
                     shared_reader_config_sha256=paired.digest(profile))
-        report['required_scope_bindings'] = _required_scopes(task, replicate, paired.digest(profile), arms=arms)
+        report['required_scope_bindings'] = _required_scopes(task, replicate, paired.digest(profile), arms=arms,
+                                                            preparation_profile=preparation_profile)
     settings = _load_local(settings_path, 'settings', report, inputs)
     if settings is not None:
         try:
@@ -347,6 +368,8 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
     context = {'task': task, 'replicate': replicate, 'order': tuple(order) if isinstance(order, (tuple, list)) else (), 'settings': settings,
         'scope_specs': specs, 'state_root': state_root, 'output': output, 'profile_path': profile_path,
         'input_files': inputs, 'relocation': relocation}
+    if preparation_profile is not None:
+        context.update(preparation_profile_path=preparation_profile_path, preparation_revision=paired.preparation.REVISION)
     return report, context
 
 
@@ -383,10 +406,14 @@ def run_block(*, run=False, **kwargs):
             if paired.file_sha(path) != expected:
                 raise DriverError('input_changed_after_preflight')
         controller = controller_api.CanonicalPairedController(context['scope_specs'], repo_root=ROOT, run=True)
+        overlay = ({'preparation_profile': context['preparation_profile_path']}
+                   if context.get('preparation_profile_path') is not None else {})
         backend = _new_backend(controller=controller, settings=context['settings'],
-            state_root=context['state_root'], profile=context['profile_path'])
+            state_root=context['state_root'], profile=context['profile_path'], **overlay)
+        preparation_options = ({'preparation_revision': context['preparation_revision']}
+                               if overlay else {})
         observed = paired.run_paired_block(context['task'], context['replicate'], backend, controller,
-            context['output'], order=context['order'], execution_mode='live')
+            context['output'], order=context['order'], execution_mode='live', **preparation_options)
         result['execution'] = observed
         complete = (observed.get('preparation', {}).get('status') == 'completed'
             and set(observed.get('arms', {})) == set(paired.ARMS)
@@ -411,6 +438,8 @@ def main(argv=None):
     parser.add_argument('--settings', type=Path)
     parser.add_argument('--scope-specs', type=Path)
     parser.add_argument('--profile', type=Path, default=reader.PROFILE)
+    parser.add_argument('--preparation-profile', type=Path,
+        help='Explicit S2 native-only overlay; requires the independently activated supplemental grant')
     parser.add_argument('--state-root', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--task', choices=tuple(paired.PROJECTS), default='w-101')
@@ -421,7 +450,8 @@ def main(argv=None):
     try:
         result = run_block(run=args.run, settings_path=args.settings, scope_specs_path=args.scope_specs,
             profile_path=args.profile, state_root=args.state_root, output=args.output,
-            task_id=args.task, replicate=args.replicate, order=tuple(args.order.split(',')))
+            task_id=args.task, replicate=args.replicate, order=tuple(args.order.split(',')),
+            preparation_profile_path=args.preparation_profile)
         print(paired.canonical(result))
         return 0 if not args.run or result.get('execution_complete') is True else 2
     except (OSError, ValueError, TypeError, KeyError):

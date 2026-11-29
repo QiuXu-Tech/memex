@@ -15,6 +15,7 @@ import runpy
 HERE = Path(__file__).resolve().parent
 BATCH = runpy.run_path(str(HERE / 'batch_limits.py'))
 PROFILE = HERE / 'deepseek-reader-profile.json'
+PREPARATION_PROFILE = HERE / 'deepseek-native-preparation-s2-profile.json'
 PROVIDER_ID = 'memex_deepseek_p1'
 
 
@@ -44,6 +45,18 @@ def load_profile(path=PROFILE):
     budget_path = HERE.parents[1] / 'docs/research/p1-evidence-verification/tasks/workflows/shared-budget.json'
     if hashlib.sha256(BATCH['regular_bytes'](budget_path)).hexdigest() != value.get('shared_budget_sha256'):
         raise ProfileError('original_shared_budget_drift')
+    return value
+
+
+def load_preparation_profile(path=PREPARATION_PROFILE, *, common_profile=None):
+    """Load only the exact S2 overlay; it never enlarges the common reader."""
+    import preparation_policy
+    common = load_profile() if common_profile is None else common_profile
+    value = BATCH['read_json'](path)
+    try:
+        preparation_policy.validate_profile(value, common)
+    except (ValueError, TypeError):
+        raise ProfileError('invalid_s2_preparation_profile') from None
     return value
 
 

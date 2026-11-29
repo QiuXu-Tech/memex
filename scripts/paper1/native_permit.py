@@ -31,7 +31,7 @@ MANDATORY = frozenset({
     'package.json', 'scripts/codex-retention-host.py',
     'scripts/paper1/native_live.py', 'scripts/paper1/native_smoke.py',
     'scripts/paper1/approvals.py', 'scripts/paper1/native_permit.py',
-    'scripts/paper1/batch_limits.py', 'scripts/paper1/live_mcp.py',
+    'scripts/paper1/batch_limits.py', 'scripts/paper1/preparation_policy.py', 'scripts/paper1/live_mcp.py',
     'scripts/paper1/live-broker.mjs', 'scripts/paper1/live-state.mjs',
     'scripts/paper1/normalize-node.mjs', 'scripts/paper1/archive.mjs',
     'scripts/paper1/claims.mjs', 'scripts/paper1/verification.mjs',
@@ -277,13 +277,17 @@ def admit_permit(path, expected_sha256, *, output, model, wall_seconds, source_r
             raise PermitError('runtime_byte_limit')
         if hashlib.sha256(content).hexdigest() != expected:
             raise PermitError('runtime_hash_mismatch')
-        if relative == 'scripts/paper1/batch_limits.py':
+        if relative in {'scripts/paper1/batch_limits.py', 'scripts/paper1/preparation_policy.py'}:
             verified[relative] = content
     # Execute only the already hash-verified local validator. Its __main__ does
     # not run; no journal, provider or credential operation occurs here.
     name = 'scripts/paper1/batch_limits.py'
     namespace = {'__file__': str(root / name), '__name__': '_p1_permit_authorization_validator'}
     try:
+        policy_name = 'scripts/paper1/preparation_policy.py'
+        policy = {'__file__': str(root / policy_name), '__name__': '_p1_permit_verified_preparation_policy'}
+        exec(compile(verified[policy_name], str(root / policy_name), 'exec'), policy)
+        namespace['_VERIFIED_PREPARATION_POLICY'] = policy
         exec(compile(verified[name], str(root / name), 'exec'), namespace)
         namespace['validate_authorization'](strict_json(auth_raw))
     except Exception as exc:

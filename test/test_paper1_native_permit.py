@@ -36,7 +36,8 @@ class NativePermitTests(unittest.TestCase):
             p = self.root / relative
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text('controlled fixture, never executed: ' + relative)
-        for relative in ('scripts/paper1/batch_limits.py', 'scripts/paper1/native_permit.py'):
+        for relative in ('scripts/paper1/batch_limits.py', 'scripts/paper1/native_permit.py',
+                         'scripts/paper1/preparation_policy.py'):
             (self.root / relative).write_bytes((ROOT / relative).read_bytes())
         extra = self.root / 'packages/memex-core/lib/engine.js'
         extra.parent.mkdir(parents=True)
@@ -185,6 +186,26 @@ class NativePermitTests(unittest.TestCase):
     def test_runtime_mutation_is_detected_before_consumption(self):
         (self.root/'scripts/paper1/live_mcp.py').write_text('mutated')
         self.assert_rejected_without_write('runtime_hash_mismatch')
+
+    def test_preparation_policy_is_a_required_verified_validator_dependency(self):
+        self.assertIn('scripts/paper1/preparation_policy.py', M.MANDATORY)
+        (self.root/'scripts/paper1/preparation_policy.py').write_text('raise RuntimeError("fixture drift")\n')
+        self.assert_rejected_without_write('runtime_hash_mismatch')
+
+    def test_validator_executes_verified_policy_bytes_not_a_later_path_read(self):
+        target = self.root/'scripts/paper1/preparation_policy.py'
+        original = M._regular_bytes
+        observed = []
+        def read(path):
+            raw = original(path)
+            if Path(path) == target:
+                observed.append(True)
+                target.write_text('raise RuntimeError("unverified replacement must never execute")\n')
+            return raw
+        with patch.object(M, '_regular_bytes', side_effect=read):
+            result = self.admit()
+        self.assertEqual(observed, [True])
+        self.assertEqual(result['attempt_id'], 'native-01')
 
     def test_manifest_requires_every_mandatory_and_present_core_file(self):
         del self.permit['runtime_sha256']['scripts/paper1/native_live.py']

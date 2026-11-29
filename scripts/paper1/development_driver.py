@@ -44,13 +44,17 @@ def _unstarted(status):
 
 
 def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_root=None,
-                 output=None, task_id='w-101', replicate=1, profile_path=native.reader.PROFILE):
+                 output=None, task_id='w-101', replicate=1, profile_path=native.reader.PROFILE,
+                 preparation_profile_path=None, on_backend_closed=None):
     """Execute first attempts only; no retry, checkpoint import, or B reservation."""
     if type(run) is not bool:
         raise native.DriverError('explicit_run_boolean_required')
+    if on_backend_closed is not None and not callable(on_backend_closed):
+        raise native.DriverError('backend_closed_callback_required')
     report, context = native._inspect(settings_path=settings_path, scope_specs_path=scope_specs_path,
         state_root=state_root, output=output, task_id=task_id, replicate=replicate,
-        profile_path=profile_path, order=SELECTED_ARMS, development_selection=SELECTED_ARMS)
+        profile_path=profile_path, order=SELECTED_ARMS, development_selection=SELECTED_ARMS,
+        preparation_profile_path=preparation_profile_path)
     report = {**report, **_metadata(), 'kind': 'p1-development-selection-preflight', 'mode': 'check',
         'deferred_arms': {'B': _deferred_baseline()}}
     if not run:
@@ -69,11 +73,15 @@ def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_
             if paired.file_sha(path) != expected:
                 raise native.DriverError('input_changed_after_preflight')
         controller = native.controller_api.CanonicalPairedController(context['scope_specs'], repo_root=native.ROOT, run=True)
+        overlay = ({'preparation_profile': context['preparation_profile_path']}
+                   if context.get('preparation_profile_path') is not None else {})
         backend = native._new_backend(controller=controller, settings=context['settings'],
-            state_root=context['state_root'], profile=context['profile_path'])
+            state_root=context['state_root'], profile=context['profile_path'], **overlay)
         output_root = paired._new_output(context['output'], context['task']['public_path'])
+        preparation_options = ({'preparation_revision': context['preparation_revision'],
+            'timeout_seconds': paired.preparation.NATIVE_LIMITS['wall_seconds']} if overlay else {})
         prepared = paired.prepare_block(context['task'], context['replicate'], backend, controller,
-            output_root / 'block', execution_mode='live')
+            output_root / 'block', execution_mode='live', **preparation_options)
         result['execution']['preparation'] = prepared
         if prepared.get('status') == 'completed':
             # Retain the original checkpoint and its first-attempt registry.
@@ -109,6 +117,12 @@ def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_
             except Exception:
                 result.update(status='failed', selected_execution_complete=False, backend_closed=False,
                               cleanup_error='backend_close_failed')
+            if result.get('backend_closed') is True and on_backend_closed is not None:
+                try:
+                    on_backend_closed(backend)
+                except Exception:
+                    result.update(status='failed', selected_execution_complete=False,
+                                  artifact_error='backend_evidence_export_failed')
     if output_root is not None:
         try:
             paired.write_json(output_root / 'development-selection-result.json', result)
@@ -123,6 +137,8 @@ def main(argv=None):
     parser.add_argument('--settings', type=Path)
     parser.add_argument('--scope-specs', type=Path)
     parser.add_argument('--profile', type=Path, default=native.reader.PROFILE)
+    parser.add_argument('--preparation-profile', type=Path,
+        help='Explicit S2 native-only overlay; leaves common method reader and planned units unchanged')
     parser.add_argument('--state-root', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--task', choices=tuple(paired.PROJECTS), default='w-101')
@@ -133,7 +149,7 @@ def main(argv=None):
     try:
         result = run_selected(run=args.run, settings_path=args.settings, scope_specs_path=args.scope_specs,
             profile_path=args.profile, state_root=args.state_root, output=args.output,
-            task_id=args.task, replicate=args.replicate)
+            task_id=args.task, replicate=args.replicate, preparation_profile_path=args.preparation_profile)
         print(paired.canonical(result))
         return 0 if not args.run or result.get('selected_execution_complete') is True else 2
     except (OSError, ValueError, TypeError, KeyError):

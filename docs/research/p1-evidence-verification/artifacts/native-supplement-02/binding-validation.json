@@ -1,0 +1,14 @@
+{
+  "activation_performed": false,
+  "activation_preview_fits": true,
+  "grant_sha256": "6d3afa6328b62fc3c65126650728f29bbed1887c464572113adb6dfb9f81b78b",
+  "ledger_unchanged": true,
+  "manifest_sha256": "6d6dc75254e41f2b9c65265b7cdcf79bcb37a1e646bb4c1ea6b7765b052bd948",
+  "native_scopes": 4,
+  "original_method_ids_unchanged": true,
+  "private_specs_constructor_validated": true,
+  "private_specs_sha256": "74d23d08e0c99d8b71df61c118b80eb43bf0a931a79fdfd4fe18624508e97f39",
+  "profile_sha256": "615a5c1e11bea9fa01da6810ab10d066705d4003ee17eb3bf971ab0d4940757c",
+  "required_files": 17,
+  "selected_method_scopes": 12
+}

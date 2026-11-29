@@ -20,6 +20,7 @@ import math
 import os
 from pathlib import Path
 import re
+import runpy
 import secrets
 import threading
 import time
@@ -49,6 +50,8 @@ LOCAL_REJECTION_CODES = {
     "unsupported_text_format", "scope_output_budget_exhausted", "scope_dispatch_budget_exhausted",
     "reference_token_measurement_failed", "invalid_reference_token_measurement",
     "scope_reference_input_budget_exhausted", "scope_input_budget_exhausted",
+    "phase_dispatch_budget_exhausted", "phase_reference_input_budget_exhausted",
+    "phase_input_budget_exhausted", "phase_output_budget_exhausted",
 }
 TERMINAL = {"response.completed": "completed", "response.incomplete": "incomplete", "response.failed": "failed"}
 EVENTS = set(TERMINAL) | {"response.created", "response.in_progress", "response.output_item.added",
@@ -94,6 +97,15 @@ def strict_json(raw):
 
 
 def validate_profile(profile):
+    if isinstance(profile, dict) and (profile.get('kind') == 'p1-deepseek-native-preparation-profile'
+            or 'preparation_revision' in profile or 'phase_limits' in profile):
+        policy = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+        common = strict_json(Path(__file__).with_name('deepseek-reader-profile.json').read_text(encoding='utf-8'))
+        try:
+            policy['validate_profile'](profile, common)
+        except (ValueError, TypeError):
+            raise RelayError('invalid_s2_preparation_profile') from None
+        return strict_json(canonical(profile))
     required = {"schema_version", "kind", "provider", "model", "endpoint", "max_request_bytes",
         "max_response_bytes", "timeout_seconds", "max_output_tokens", "max_model_input_tokens",
         "max_model_output_tokens", "max_http_dispatches", "reference_input_token_limit",
@@ -480,6 +492,7 @@ class _Server(ThreadingHTTPServer):
 class DeepSeekRelay:
     def __init__(self, *, profile, output, credential_provider, authorize_dispatch, complete_dispatch, token_counter):
         self.profile = validate_profile(profile)
+        self.phase_limits = copy.deepcopy(self.profile.get('phase_limits', {}))
         if not all(callable(fn) for fn in (credential_provider, authorize_dispatch, complete_dispatch, token_counter)):
             raise RelayError("relay_callbacks_required")
         self.credential_provider, self.authorize_dispatch, self.token_counter = credential_provider, authorize_dispatch, token_counter
@@ -720,6 +733,9 @@ class DeepSeekRelay:
                 or component == "reader" and checkpoint_sha256 is None
                 or type(deadline) not in (int, float) or not math.isfinite(deadline) or deadline <= time.monotonic()):
             raise RelayError("invalid_relay_activation")
+        if self.phase_limits and (component not in ('prelude', 'extraction', 'compaction')
+                                  or checkpoint_sha256 is not None):
+            raise RelayError('preparation_only_relay_required')
         with self._lock:
             if self._closed:
                 raise RelayError("relay_closed")
@@ -734,6 +750,22 @@ class DeepSeekRelay:
                 raise RelayError("scope_blocked")
             if state["checkpoint_sha256"] != checkpoint_sha256:
                 raise RelayError("scope_checkpoint_changed")
+            if self.phase_limits:
+                order = ('prelude', 'extraction', 'compaction')
+                index = order.index(component)
+                previous = state.get('phase_index', -1)
+                if index not in (previous, previous + 1) or previous == -1 and index != 0:
+                    raise RelayError('preparation_phase_order_invalid')
+                phases = state.setdefault('phases', {})
+                started = time.monotonic()
+                scope_deadline = state.setdefault('deadline', started + 1200)
+                phase = phases.setdefault(component, {'dispatches': 0, 'reference_input_tokens': 0,
+                    'input_tokens': 0, 'cached_input_tokens': 0, 'output_tokens': 0,
+                    'deadline': min(deadline, scope_deadline, started + self.phase_limits[component]['wall_seconds'])})
+                deadline = min(deadline, scope_deadline, phase['deadline'])
+                if deadline <= started:
+                    raise RelayError('relay_deadline_exhausted')
+                state['phase_index'] = index
             self._epoch += 1
             self._token = secrets.token_urlsafe(32)
             self._active = {"scope_id": scope_id, "component": component, "checkpoint_sha256": checkpoint_sha256,
@@ -837,10 +869,27 @@ class DeepSeekRelay:
         self._ensure_active(lease)
         with self._lock:
             state = self._scopes[lease["scope_id"]]
+            phase = state['phases'][lease['component']] if self.phase_limits else None
+            limits = self.phase_limits.get(lease['component'])
+            def deny(code):
+                # S2 is a single serial preparation. Rejected phase accounting
+                # cannot be evaded by activating another phase or host lease.
+                if self.phase_limits:
+                    state.update(blocked=True, block_reason=code)
+                    self._persist()
+                raise RelayError(code)
             if state["dispatches"] >= self.profile["max_http_dispatches"]:
-                raise RelayError("scope_dispatch_budget_exhausted")
-            forwarded, encoded, names = prepare_request(raw, self.profile,
-                self.profile["max_model_output_tokens"] - state["output_tokens"])
+                deny("scope_dispatch_budget_exhausted")
+            remaining_output = self.profile['max_model_output_tokens'] - state['output_tokens']
+            if phase is not None:
+                if phase['dispatches'] >= limits['http']:
+                    deny('phase_dispatch_budget_exhausted')
+                if phase['input_tokens'] >= limits['known_input_tokens']:
+                    deny('phase_input_budget_exhausted')
+                if phase['output_tokens'] >= limits['output_tokens']:
+                    deny('phase_output_budget_exhausted')
+                remaining_output = min(remaining_output, limits['output_tokens'] - phase['output_tokens'])
+            forwarded, encoded, names = prepare_request(raw, self.profile, remaining_output)
             try:
                 reference = self.token_counter(encoded.decode("utf-8"))
             except Exception:
@@ -848,9 +897,11 @@ class DeepSeekRelay:
             if type(reference) is not int or reference < 0:
                 raise RelayError("invalid_reference_token_measurement")
             if state["reference_input_tokens"] + reference > self.profile["reference_input_token_limit"]:
-                raise RelayError("scope_reference_input_budget_exhausted")
+                deny("scope_reference_input_budget_exhausted")
+            if phase is not None and phase['reference_input_tokens'] + reference > limits['reference_input_tokens']:
+                deny('phase_reference_input_budget_exhausted')
             if state["input_tokens"] >= self.profile["max_model_input_tokens"]:
-                raise RelayError("scope_input_budget_exhausted")
+                deny("scope_input_budget_exhausted")
             operation = "native-relay-" + secrets.token_hex(20)
             timeout_ms = max(1, int(min(self.profile["timeout_seconds"], self._remaining(lease)) * 1000))
             intent = {"schema_version": 1, "kind": "p1-deepseek-native-intent", "provider": "deepseek",
@@ -904,6 +955,9 @@ class DeepSeekRelay:
                 record.update(admission=copy.deepcopy(admission), provider_dispatch_started=True, status="provider_request_started")
                 state["dispatches"] += 1
                 state["reference_input_tokens"] += reference
+                if phase is not None:
+                    phase['dispatches'] += 1
+                    phase['reference_input_tokens'] += reference
                 self._persist()
             deadline = min(lease["deadline"], lease["request_deadline"])
             request = urllib.request.Request(ENDPOINT, data=encoded, method="POST",
@@ -924,10 +978,15 @@ class DeepSeekRelay:
                     raise RelayError("provider_usage_missing_or_invalid")
                 for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
                     state[key] += usage[key]
+                    if phase is not None:
+                        phase[key] += usage[key]
                 if (state["input_tokens"] > self.profile["max_model_input_tokens"]
                         or state["output_tokens"] > self.profile["max_model_output_tokens"]
                         or usage["output_tokens"] > forwarded["max_output_tokens"]):
                     raise RelayError("provider_usage_exceeds_scope_budget")
+                if phase is not None and (phase['input_tokens'] > limits['known_input_tokens']
+                        or phase['output_tokens'] > limits['output_tokens']):
+                    raise RelayError('provider_usage_exceeds_phase_budget')
                 if parsed["terminal_event"] != "response.completed":
                     raise RelayError("provider_response_not_completed")
                 record["status"] = "completed"

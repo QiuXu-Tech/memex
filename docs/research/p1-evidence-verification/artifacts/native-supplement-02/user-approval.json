@@ -1,0 +1,14 @@
+{
+  "approved_local_date": "2026-11-29",
+  "authorization_scope": "The exact reviewed P1-S2 preparation supplement and existing public research-branch work. No new method units or expenditure cap.",
+  "kind": "p1-s2-user-approval-record",
+  "local_timezone": "Asia/Shanghai",
+  "preparation_revision": "p1-native-preparation-s2",
+  "proposal_id": "P1-S2-20261129",
+  "proposal_ref": "docs/research/p1-evidence-verification/INPUTS_AND_APPROVALS.md",
+  "proposal_sha256": "3f4f9e850fda0bb8e51b4ba523d57bf39ba035e37daabf074d642558360dd8ed",
+  "schema_version": 1,
+  "scientific_ready": false,
+  "submission_approved": false,
+  "user_approval_quote": "同意 P1-S2"
+}

@@ -182,6 +182,25 @@ class DevelopmentExecutionTests(unittest.TestCase):
         self.assertEqual(result['cleanup_error'], 'backend_close_failed')
         self.assertNotIn('private-cleanup', json.dumps(result))
 
+    def test_closed_backend_callback_observes_same_lifetime_before_result_write(self):
+        self.boundaries()
+        def export(instance):
+            self.assertIs(instance, self.backend)
+            self.backend.close.assert_called_once_with()
+            self.assertFalse((self.output / 'development-selection-result.json').exists())
+        callback = Mock(side_effect=export)
+        result = self.mod.run_selected(run=True, on_backend_closed=callback)
+        callback.assert_called_once_with(self.backend)
+        self.assertTrue(result['selected_execution_complete'])
+
+    def test_failed_export_callback_blocks_completion_and_redacts_details(self):
+        self.boundaries()
+        result = self.mod.run_selected(run=True, on_backend_closed=Mock(
+            side_effect=RuntimeError('/private/credential-fixture')))
+        self.assertEqual(result['artifact_error'], 'backend_evidence_export_failed')
+        self.assertFalse(result['selected_execution_complete'])
+        self.assertNotIn('/private/', json.dumps(result))
+
     def test_run_boolean_is_explicit_and_selection_is_not_a_public_override(self):
         with self.assertRaisesRegex(ValueError, 'explicit_run_boolean_required'):
             self.mod.run_selected(run=1)

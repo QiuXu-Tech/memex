@@ -1,0 +1,112 @@
+...............................................................................................................................................................................................................................................................EFE..F........E.........................................................................................................ss.......sssssss................................................s.....................................................................................................................................................................................
+======================================================================
+ERROR: test_canonical_ancestor_alias_matches_mac_var_tmp_semantics (test_paper1_native_permit.NativePermitTests.test_canonical_ancestor_alias_matches_mac_var_tmp_semantics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 287, in admit_permit
+    exec(compile(verified[name], str(root / name), 'exec'), namespace)
+  File "/tmp/tmp1hnhepoi/source/scripts/paper1/batch_limits.py", line 44, in <module>
+    PREPARATION = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 254, in _get_code_from_file
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp1hnhepoi/source/scripts/paper1/preparation_policy.py'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 226, in test_canonical_ancestor_alias_matches_mac_var_tmp_semantics
+    result = M.admit_permit(aliased_root/'control/permit.json', self.expected,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 290, in admit_permit
+    raise PermitError('invalid_batch_authorization') from exc
+p1_native_permit_test.PermitError: invalid_batch_authorization
+
+======================================================================
+ERROR: test_consumption_is_one_use_and_does_not_attest_human_presence (test_paper1_native_permit.NativePermitTests.test_consumption_is_one_use_and_does_not_attest_human_presence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 287, in admit_permit
+    exec(compile(verified[name], str(root / name), 'exec'), namespace)
+  File "/tmp/tmp66fj25oc/source/scripts/paper1/batch_limits.py", line 44, in <module>
+    PREPARATION = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 254, in _get_code_from_file
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp66fj25oc/source/scripts/paper1/preparation_policy.py'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 101, in test_consumption_is_one_use_and_does_not_attest_human_presence
+    self.admit(consume=True)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 75, in admit
+    return M.admit_permit(self.path, self.expected, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 290, in admit_permit
+    raise PermitError('invalid_batch_authorization') from exc
+p1_native_permit_test.PermitError: invalid_batch_authorization
+
+======================================================================
+ERROR: test_valid_preflight_returns_only_references_and_writes_nothing (test_paper1_native_permit.NativePermitTests.test_valid_preflight_returns_only_references_and_writes_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 287, in admit_permit
+    exec(compile(verified[name], str(root / name), 'exec'), namespace)
+  File "/tmp/tmp8yg4wuxk/source/scripts/paper1/batch_limits.py", line 44, in <module>
+    PREPARATION = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 254, in _get_code_from_file
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp8yg4wuxk/source/scripts/paper1/preparation_policy.py'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 94, in test_valid_preflight_returns_only_references_and_writes_nothing
+    result = self.admit()
+             ^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 75, in admit
+    return M.admit_permit(self.path, self.expected, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 290, in admit_permit
+    raise PermitError('invalid_batch_authorization') from exc
+p1_native_permit_test.PermitError: invalid_batch_authorization
+
+======================================================================
+FAIL: test_concurrent_consumers_only_one_can_start (test_paper1_native_permit.NativePermitTests.test_concurrent_consumers_only_one_can_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 239, in test_concurrent_consumers_only_one_can_start
+    self.assertEqual(results.count('consumed'), 1, results)
+AssertionError: 0 != 1 : ['invalid_batch_authorization', 'invalid_batch_authorization', 'invalid_batch_authorization']
+
+======================================================================
+FAIL: test_fsync_failure_leaves_marker_and_cannot_replay (test_paper1_native_permit.NativePermitTests.test_fsync_failure_leaves_marker_and_cannot_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/native_permit.py", line 287, in admit_permit
+    exec(compile(verified[name], str(root / name), 'exec'), namespace)
+  File "/tmp/tmpitc2uxb7/source/scripts/paper1/batch_limits.py", line 44, in <module>
+    PREPARATION = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 254, in _get_code_from_file
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpitc2uxb7/source/scripts/paper1/preparation_policy.py'
+
+The above exception was the direct cause of the following exception:
+
+p1_native_permit_test.PermitError: invalid_batch_authorization
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 244, in test_fsync_failure_leaves_marker_and_cannot_replay
+    with self.assertRaisesRegex(M.PermitError, 'persistence_uncertain'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "persistence_uncertain" does not match "invalid_batch_authorization"
+
+----------------------------------------------------------------------
+Ran 621 tests in 32.272s
+
+FAILED (failures=2, errors=3, skipped=10)

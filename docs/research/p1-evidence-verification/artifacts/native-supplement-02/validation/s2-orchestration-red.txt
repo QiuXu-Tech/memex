@@ -1,0 +1,61 @@
+EE.EEE
+======================================================================
+ERROR: test_capture_cannot_borrow_the_later_stage_time (test_paper1_s2_orchestration.S2OrchestrationTests.test_capture_cannot_borrow_the_later_stage_time)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 117, in test_capture_cannot_borrow_the_later_stage_time
+    result = self.prepare()
+             ^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 88, in prepare
+    return API['prepare_block'](self.task, 1, self.backend, self.controller,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: prepare_block() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal (test_paper1_s2_orchestration.S2OrchestrationTests.test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 95, in test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal
+    result = self.prepare()
+             ^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 88, in prepare
+    return API['prepare_block'](self.task, 1, self.backend, self.controller,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: prepare_block() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_sealing_has_its_own_thirty_second_boundary (test_paper1_s2_orchestration.S2OrchestrationTests.test_sealing_has_its_own_thirty_second_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 125, in test_sealing_has_its_own_thirty_second_boundary
+    result = self.prepare()
+             ^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 88, in prepare
+    return API['prepare_block'](self.task, 1, self.backend, self.controller,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: prepare_block() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_unconfirmed_published_checkpoint_does_not_return_ready (test_paper1_s2_orchestration.S2OrchestrationTests.test_unconfirmed_published_checkpoint_does_not_return_ready)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 132, in test_unconfirmed_published_checkpoint_does_not_return_ready
+    result = self.prepare()
+             ^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 88, in prepare
+    return API['prepare_block'](self.task, 1, self.backend, self.controller,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: prepare_block() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_unknown_revision_rejected_before_output_or_admission (test_paper1_s2_orchestration.S2OrchestrationTests.test_unknown_revision_rejected_before_output_or_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 147, in test_unknown_revision_rejected_before_output_or_admission
+    API['prepare_block'](self.task, 1, self.backend, self.controller,
+TypeError: prepare_block() got an unexpected keyword argument 'preparation_revision'
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.506s
+
+FAILED (errors=5)
