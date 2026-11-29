@@ -2,11 +2,11 @@
 
 更新：2026-11-29（Asia/Taipei）。用户要求完成可可靠代办的研究准备和文稿工作；作者现已提供 ORCID 与 OpenReview Profile ID，按私有记录使用指定标识，正式提交前核对真实账户状态。
 
-**最新 P1-S2 在首个准备失败后停止；尚无有效 task-bound checkpoint，16 个方法单元均未派发或评分。** 首个 w-101/r1 完成 14 次 DeepSeek 请求后达到准备阶段累计参考输入边界；其余三个 block 未运行。累计现金预留上限 CNY 19.80，剩余可预留 CNY 80.20，实付未知。论文仍是 **When to Reopen the Source: Evidence Verification after Native Agent Compaction** 的方法与实验协议工作稿，尚未投稿。已验收研究任务、正式方法结果均为 **0**。11 包程序预审、37 条 AI 辅助草案与两套有限 oracle 的参考资格仍是开发材料，不是正式 gold 或方法结果。最新依据见 [S2 执行取证](artifacts/native-supplement-02/execution-report.md)；下文 S1 执行细节保留为历史范围。
+**最新 P1-S3 已批准、激活并结束。** w-101/r1 原生准备完成 13 次供应商请求、真实 compaction 和封存，取得一个控制器确认的可变工作流 checkpoint；准备阶段选定公开测试 60 项通过。A 随后完成 4 次请求，第 5 份请求在发送前因累计 reference-input 预算不足被拒绝，协议未完成、未评分；C/D 按首败规则未派发，B 仍未准入。原方法单元已消费 1 个、剩余 15 个。累计现金预留上界 ¥27.00，剩余准入容量 ¥73.00，实际费用仍为 null。正式已验收任务与正式方法结果仍为 0。[S3 执行报告](artifacts/native-supplement-03/execution-report.md) · [机器汇总](artifacts/native-supplement-03/execution-summary.json) 11 包程序预审、37 条 AI 辅助草案和有限 oracle 的参考资格继续保留为开发材料。下文 S1/S2 细节是历史范围，不代表本次没有产生 checkpoint。
 
 完整运行、用量、账本及导出边界分别见 [S1 历史证据](artifacts/native-supplement-01/README.md)与 [S2 执行报告](artifacts/native-supplement-02/execution-report.md)。作者身份、机构、联系信息及无资助、无相关利益、无相关发表/在投/预印本声明已私下提供；可选个人贡献专节省略。账户和最终稿件审阅与批准仍在准备。
 
-新的[读取与编辑修复](PREPARATION_REPAIR.md)及 [P1-S3 单块方案](NATIVE_SUPPLEMENT3.md)已整理为独立审阅材料。**S3 待批准、未激活、未运行**；候选保持 `approval=null`、`execution_authorized=false`，不恢复 S2、不产生新模型结果。当前账户及固定基线核验见 [接入记录](ACCOUNT_READINESS_20261129.md)。这里只更新当前准备状态，已封存 PDF 与源码 ZIP 不变。
+[S3 原方案](NATIVE_SUPPLEMENT3.md)的原始字节保留；真实用户批准、代码绑定、激活和本次执行已封存。当前账户与固定基线见[接入记录](ACCOUNT_READINESS_20261129.md)。两版 PDF 与源码 ZIP 已从同一稿源重建，当前尺寸与摘要见 [BUILD.md](BUILD.md)。
 
 ## 已完成的工作
 
@@ -25,12 +25,18 @@
 | 固定 B 源码与私有运行绑定 | Mac 上真实 Git detached checkout 的固定 commit、对象完整性、九个关键源码及 clean worktree 核验通过；独立私有配置已绑定它并设置经验证 Git 的启动优先级，原运行配置未改。无需用户处理 Xcode 许可或 PATH | [Git checkout 收据](artifacts/native-supplement-01/macos-rawrag-git-checkout.json)、[实际绑定收据](artifacts/native-supplement-01/macos-rawrag-private-binding.json)、[B 就绪重查](artifacts/native-supplement-01/fixed-baseline-readiness.json) |
 | 开发材料与标签草案 | 11 包程序预审、37 条明确标识的 nonblind AI-assisted 义务草案；旧 22 份真人 review 与 11 份裁决模板仍为空，原记录保留 | [ANNOTATION_V2.md](ANNOTATION_V2.md)、[实际程序报告](artifacts/remaining-completion-01/assisted-review-v2/programmatic/report.md) |
 | 有限行为 oracle 的参考资格 | Flask 原版、Requests 明确 URL 格式的 v2 各 5 个真实 pytest 用例；base、官方 fixed、错误实现及拒绝控制均有隔离观察。原 Requests 六项版在官方 fixed 上 5 通过、1 失败，原失败保留 | [资格验证](artifacts/remaining-completion-01/oracle-qualification-01/README.md)、[282 份发布记录的复算](artifacts/remaining-completion-01/oracle-qualification-01/verification.json) |
-| 文档和投稿包同步 | 本次同步正文开发记录、作者资料状态与真实 AI 披露，重建 27 页 canonical、28 页 TMLR 稿及 22 成员源码 ZIP；历史原始实验记录保持原样 | [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) |
+| 文档和投稿包同步 | 本次同步正文开发记录、作者资料状态与真实 AI 披露，重建 28 页 canonical、28 页 TMLR 稿及 22 成员源码 ZIP；历史原始实验记录保持原样 | [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) |
 | 集成审查与回归 | 原生状态继承、失败用量、source-open 身份、现金完成握手均有独立 AI 审查和回归；不冒充真人科学评审 | [NATIVE_INTEGRATION_REVIEW.md](NATIVE_INTEGRATION_REVIEW.md)、[本轮验证](artifacts/remaining-completion-01/README.md) |
 
 已有[零结果报告](artifacts/remaining-completion-01/reporting/report/report.md)和[设计分析](artifacts/remaining-completion-01/reporting/design-analysis/design-analysis.md)是补充执行前的真实快照，记录 **NOT MEASURED**。本轮实际运行另存为[补充观察](artifacts/native-supplement-01/observations.json)，没有方法臂结果可加入原报告；旧报告不改成看似当时已有结果的版本。未执行单元保持未测量，已启动的失败尝试单独保留，工程夹具不进入论文样本。
 
-## 已完成的验证范围与修正
+## 最新 S3 的实际完成与验证
+
+本次真实运行合计 17 个 provider 请求；A 的预算拒绝保留为协议未完成，所有方法未评分。完整导出 1,504 文件均经实际机器和独立归档复算检查。真实账本现为 152 事件，原 96 事件字节前缀不变，backend/helper 已关闭；不恢复 S2，也不自动重试或扩展 S3。
+
+本次批准记录修复的离线验证为 Python 742 项（733 通过、9 个既有跳过、0 失败/错误），P1 JavaScript 123 通过，主工程 197 通过、0 跳过。它们不是研究样本，也不与历史测试数相加。[验证摘要](artifacts/native-supplement-03/approval-validation-summary.json)
+
+## 历史已完成的验证范围与修正
 
 以下分别列出补充原生执行前的集成检查点、补充 v2 全量记录和最终 reader 修复后的 v3 Python 全量记录；不同代码版本与套件不混算。
 
@@ -98,16 +104,16 @@
 
 | 条件 | 当前事实 | 后续具体动作与责任 |
 |---|---|---|
-| 原生准备的预算与读取策略 | S1 四次失败；S2 首个 block 完成 14 请求后触及阶段累计输入边界，未形成检查点；[修复说明](PREPARATION_REPAIR.md)与 [S3 单块方案](NATIVE_SUPPLEMENT3.md)已整理，S3 尚未批准或执行 | 新运行须有对应批准及真实准入；离线实现检查不证明模型能完成准备，不重放已消费 scope 或自动续跑 S2 |
+| 原生准备与方法续跑预算 | S3 原生准备已完成并封存；A 四次请求累计 51,999 reference tokens，下一请求超过剩余 13,537 而在 provider 前被拒 | 保留成功准备和不完整 A；离线评估所有方法统一的预算反馈与完整请求成本，再形成新的具体执行计划，不能续用已消费 S3 scope |
 | 固定 B 的服务访问与计费证据 | `VECTORIZE_API_KEY`、`RERANK_API_KEY` 未配置；固定 `rerank-v3.5` 的账户可用性和计费单位/人民币上界未核实。Git checkout、私有配置绑定及启动 Git 优先级已准备 | 账户持有人私下提供现有凭据和适用账单/价格依据；将经核验计费证据接入原 B 准入。无需其改 PATH 或处理已解决的许可；不得用新模型价格或猜测 CNY 0.50/请求替代 |
-| 真实工作流和方法执行 | 可调用实现与环境已有，但本轮没有产生可用父检查点，16 个方法单元未派发；完整四臂比较未发生 | 先闭合准备设计的可执行性和实际运行依据；后续若有合法新运行，仍须观察真实相关状态变化、压缩、续跑、最终制品与测试，不能把未消费 method 额度当作 native 重试许可 |
+| 真实工作流和方法执行 | 一个真实可变工作流 checkpoint 已确认；A 已实际启动但协议未完成，C/D 未执行，B 未准入，完整四臂比较未发生 | 在固定 B 接入及共同 reader 可完成性明确后安排新的完整配对运行；已关闭 helper 的 checkpoint 不能被 JSON 重造为活跃会话 |
 | 独立标签与科学测量 | v2 已完成 11 包预审、37 条 AI 草案及两套各 5 项的参考源码 oracle 资格验证；方法最终制品行为、完整语义和复合终点仍未测量。22 份旧真人表不是开发运行前提 | 将已验证 oracle 独立绑定到真实封存方法制品，保留原 Requests 草案失败和 v2 范围缩小的时点；正式使用前补齐覆盖、误差与语义依据并冻结版本。程序和 AI 继续完成可靠部分，仅对无法可靠形式化的争议安排所需实质复核 |
 | 先导和正式研究 | 尚无支持正式效应、成本或样本量决定的完整研究数据 | 完成真实先导和适用成本记录，再冻结正式设计、样本量及分析；正式研究须有相应具体执行授权，不能把当前开发单元改名为确认样本 |
 | 作者资料与最终投稿 | 单一作者基本资料及无资助、无相关利益、无相关发表/在投/预印本声明已提供；论文主结果仍为 PENDING，账户与终稿审阅/批准未完成 | 账户持有人完成真实信息与验证；助手继续整理引用、分析、文稿、匿名和格式。研究完成后由作者实质审阅并批准确切最终版本 |
 
-作者资料和相关声明已提供。仍需作者本人完成账户所需的真实个人字段与验证，并在研究完成后实质审阅、批准确切最终版本和投递。账户私有凭据和适用计费证据也须来自真实账户持有人；可选个人贡献专节保持省略。S3 新方案的批准仍未提供，本文件没有代为批准或激活运行。
+作者资料和相关声明已提供。仍需作者本人完成账户所需的真实个人字段与验证，并在研究完成后实质审阅、批准确切最终版本和投递。账户私有凭据和适用计费证据也须来自真实账户持有人；可选个人贡献专节保持省略。S3 的真实批准与执行均已记录，无需再次批准同一单块；它已经结束，任何新增运行应使用明确的新范围和新身份。
 
-## 历史 S1 结论（不代表最新 S2 状态）
+## 历史 S1 结论（不代表最新 S3 状态）
 
 | 结论范围 | 已存依据及边界 |
 |---|---|
@@ -117,4 +123,4 @@
 | 工程验证 | 最终 reader 的 v3 Python 全量 560 通过、9 跳过；v2 Node 123 通过和主仓库 197 通过、4 跳过分别保留，未混称同次运行 |
 | 科学与投稿 | S1 记录时有限 oracle 的参考资格已验证，正式研究任务与方法结果仍为 0；当时 manuscript/PDF/ZIP 未改，尚未投稿；本次文稿重编见 BUILD.md |
 
-这些是 S1 当时已结束执行的结论，[旧离线预算设计诊断](NATIVE_NEXT_STEP.md)保留其时点。最新 S2 另有 14 个完成请求、259,536 参考输入、233,771 供应商输入（缓存 213,504）和 1,446 输出；17 份 backend 文件及整体 300 项导出完整性已核对。其首败停止、无检查点和无方法评分的状态以 [S2 报告](artifacts/native-supplement-02/execution-report.md)为准。本次从同步后的源稿重建文档，报告和散列见 [BUILD.md](BUILD.md)；文档重建不增加实验结果。
+这些是 S1 当时已结束执行的结论，[旧离线预算设计诊断](NATIVE_NEXT_STEP.md)保留其时点。历史 S2 另有 14 个完成请求、259,536 参考输入、233,771 供应商输入（缓存 213,504）和 1,446 输出；17 份 backend 文件及整体 300 项导出完整性已核对。S2 当时首败停止、无检查点和无方法评分的状态以 [S2 报告](artifacts/native-supplement-02/execution-report.md)为准；随后 S3 的成功准备及 A 停止以 [S3 报告](artifacts/native-supplement-03/execution-report.md)为准。本次从同步后的源稿重建文档，报告和散列见 [BUILD.md](BUILD.md)；文档重建不增加实验结果。

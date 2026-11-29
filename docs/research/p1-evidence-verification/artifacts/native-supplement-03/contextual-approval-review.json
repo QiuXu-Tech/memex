@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s3-contextual-approval-review",
+  "recorded_at": "2026-11-29T08:37:49.485644+00:00",
+  "user_quote": "同意\n你能不能一次性把这些全部弄完",
+  "approval_sha256": "2499fe909b3a9958af032cfc524fb2770f20de1a220438a5ea1960f43b8c0a6d",
+  "candidate_sha256": "ae024f06dfbb1cce4897fee7874e95d07e18819b0c92345b5da85623efeae7e4",
+  "implementation_manifest_sha256": "681d83b85bb58721c6d87f0bdffb963bab0c82eb9979ae9f7303355dd86ff68b",
+  "archive_sha256": "72a9f4e94a03ada911ee81d5774a3cdddfad145d2ee238f75dab66e5e27bc937",
+  "archive_bytes": 143384,
+  "file_count": 78,
+  "scope_unchanged": true,
+  "ledger_writes": 0,
+  "model_requests": 0,
+  "validation": "Actual source message retained without inventing a named quote; proposal/context must match. Existing limits and stop rules unchanged.",
+  "original_unapproved_candidate_sha256": "a5852cd5eb1507364ced633104e160b074ecb6ee11fec229b848260c7f85a5a9",
+  "transferred_file_count": 19,
+  "full_runtime_binding_file_count": 78
+}

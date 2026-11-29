@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "status": "REBUILT_DOCUMENT_SOURCE_ONLY_NOT_READY",
-  "checked_at_utc": "2026-11-29T07:21:14.332933+00:00",
-  "archive_sha256": "813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66",
+  "checked_at_utc": "2026-11-29T08:49:53.686453+00:00",
+  "archive_sha256": "f658e4217e6f805b89a710a92a5b723f346cbb155df382df44a40974a9d958b3",
   "extracted_members": 22,
   "outside_project_directory": true,
   "original_project_files_required": false,
@@ -64,8 +64,8 @@
       true
     ]
   },
-  "original_pdf_sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
-  "rebuilt_pdf_sha256": "669692678afc75d078606f901eb11a18a74173385401989f174ae74fb158fecf",
+  "original_pdf_sha256": "c904caea1bdf3f181f4baed65b1f9d43e84d5e76ab4417ce11149ff447af00ab",
+  "rebuilt_pdf_sha256": "10035680cd61f6e36369b338abd78e4524316502132bbc40d764dffe83dc35e6",
   "compiler_checks": {
     "undefined_citations": 0,
     "missing_characters": 0,

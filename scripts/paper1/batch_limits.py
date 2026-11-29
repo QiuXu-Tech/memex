@@ -54,6 +54,11 @@ S2_REQUIRED_IMPLEMENTATION_FILES = tuple('scripts/paper1/' + name for name in (
     'docs/research/p1-evidence-verification/artifacts/native-supplement-02/deepseek-price-basis.json')
 S3_SUPPLEMENT_ID = 'p1-20261129-native-preparation-supplement3'
 S3_SUPPLEMENT_EVENT = 'native_supplement3_activated'
+# Preserve the real user's words. The contextual reply is admissible only with
+# the separately hash-bound pending proposal and the unchanged single-block
+# interpretation checked below; this is not a natural-language approval parser.
+S3_NAMED_APPROVAL_QUOTE = '同意 P1-S3'
+S3_CONTEXTUAL_APPROVAL_QUOTE = '同意\n你能不能一次性把这些全部弄完'
 S3_REQUIRED_IMPLEMENTATION_FILES = tuple('scripts/paper1/' + name for name in (
     'batch_limits.py', 'runtime_controller.py', 'preparation_policy.py', 'preparation_policy_s3.py',
     'deepseek_native_relay.py', 'reader_profile.py', 'native_backend.py', 'public_workspace.py',
@@ -434,7 +439,8 @@ def validate_native_supplement3(value, authorization, authorization_sha256, *, r
             raise LimitError('s3_user_approval_required')
     else:
         fields(value['approval'], {'user_quote', 'record_evidence'})
-        if (value['execution_authorized'] is not True or value['approval']['user_quote'] != '同意 P1-S3'):
+        if (value['execution_authorized'] is not True or value['approval']['user_quote'] not in
+                (S3_NAMED_APPROVAL_QUOTE, S3_CONTEXTUAL_APPROVAL_QUOTE)):
             raise LimitError('s3_user_approval_required')
         row = value['approval']['record_evidence']
         fields(row, {'ref', 'sha256'})
@@ -703,7 +709,16 @@ class BatchLedger:
         approval = value['approval']['record_evidence']
         self._evidence(approval)
         record = read_json(self.repo_root / approval['ref'])
-        fields(record, {'type', 'proposal_id', 'user_quote', 'source', 'recorded_at'})
+        contextual = value['approval']['user_quote'] == S3_CONTEXTUAL_APPROVAL_QUOTE
+        record_fields = {'type', 'proposal_id', 'user_quote', 'source', 'recorded_at'}
+        fields(record, record_fields | ({'context'} if contextual else set()))
+        if contextual:
+            context = record['context']
+            fields(context, {'kind', 'proposal_evidence', 'scope_interpretation'})
+            if (context['kind'] != 'reply_to_pending_proposal'
+                    or context['proposal_evidence'] != value['proposal_evidence']
+                    or context['scope_interpretation'] != 'approve_existing_single_block_without_expansion'):
+                raise LimitError('s3_user_approval_context_required')
         source = record['source']
         fields(source, {'kind', 'reference'})
         try:
@@ -711,7 +726,7 @@ class BatchLedger:
         except (TypeError, ValueError):
             raise LimitError('s3_user_approval_record_required') from None
         if (record['type'] != 'user_approval' or record['proposal_id'] != p['PROPOSAL_ID']
-                or record['user_quote'] != '同意 P1-S3' or source['kind'] != 'user_message'
+                or record['user_quote'] != value['approval']['user_quote'] or source['kind'] != 'user_message'
                 or not isinstance(source['reference'], str) or not source['reference'].strip()
                 or recorded.tzinfo is None):
             raise LimitError('s3_user_approval_record_required')

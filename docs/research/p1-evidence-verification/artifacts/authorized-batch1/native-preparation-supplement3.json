@@ -1,6 +1,12 @@
 {
   "additional_native_attempts": 1,
-  "approval": null,
+  "approval": {
+    "user_quote": "同意\n你能不能一次性把这些全部弄完",
+    "record_evidence": {
+      "ref": "docs/research/p1-evidence-verification/artifacts/native-supplement-03/user-approval.json",
+      "sha256": "2499fe909b3a9958af032cfc524fb2770f20de1a220438a5ea1960f43b8c0a6d"
+    }
+  },
   "authorization": {
     "relative_path": "docs/research/p1-evidence-verification/artifacts/authorized-batch1/authorization.json",
     "sha256": "0d4719b1b125bce022ded9487aeb2a04b2c693c0b5dbb6625f0a88fec306c887"
@@ -11,7 +17,7 @@
     "sha256": "71d2c66545304b7200d9f9ce40173544d760c1e98ebade265b32b383a32c06a3"
   },
   "development_only": true,
-  "execution_authorized": false,
+  "execution_authorized": true,
   "grants": [
     {
       "project_id": "pallets/flask",
@@ -24,7 +30,7 @@
   ],
   "implementation_evidence": {
     "ref": "docs/research/p1-evidence-verification/artifacts/native-supplement-03/implementation-manifest.json",
-    "sha256": "c02b8c30309cc02b8b460110af114d7068171f7d4f3126935029d33dda6b8781"
+    "sha256": "681d83b85bb58721c6d87f0bdffb963bab0c82eb9979ae9f7303355dd86ff68b"
   },
   "kind": "p1-native-preparation-supplement3",
   "ledger_relative_path": "docs/research/p1-evidence-verification/artifacts/authorized-batch1/ledger",

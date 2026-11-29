@@ -1,6 +1,6 @@
 # P1：原生上下文压缩后的证据核验
 
-更新：**2026-11-29，Asia/Shanghai**。研究分支：`research/p1-evidence-verification`。基于 Memex `49e772bbf60532682771874b7ec96958f4a179e3`。
+更新：**2026-11-29，Asia/Taipei**。研究分支：`research/p1-evidence-verification`。基于 Memex `49e772bbf60532682771874b7ec96958f4a179e3`。
 
 用户已明确授权公开；[研究分支](https://github.com/QiuXu-Tech/memex/tree/research/p1-evidence-verification)和[草稿 PR #9](https://github.com/QiuXu-Tech/memex/pull/9)已建立。
 
@@ -14,11 +14,11 @@
 
 本轮完成事项、实际发现及剩余关卡见 [COMPLETION.md](COMPLETION.md)。
 
-最新 [P1-S2 执行与取证报告](artifacts/native-supplement-02/execution-report.md)：2026-11-29，首个 w-101/r1 准备任务完成 14 次供应商请求，随后因准备阶段累计参考输入上限在本地停止；未形成检查点，剩余三个 block 未运行，16 个方法单元均未派发或评分。累计现金预留上限为 ¥19.80、剩余可预留 ¥80.20，实际现金仍未核实。原始证据完整性已单独核对；顶层导出失败标签的次级分类问题另行说明。
+**最新 P1-S3 已批准、激活并结束。** w-101/r1 原生准备完成 13 次供应商请求、真实 compaction 和封存，取得一个控制器确认的可变工作流 checkpoint；准备阶段选定公开测试 60 项通过。A 随后完成 4 次请求，第 5 份请求在发送前因累计 reference-input 预算不足被拒绝，协议未完成、未评分；C/D 按首败规则未派发，B 仍未准入。原方法单元已消费 1 个、剩余 15 个。累计现金预留上界 ¥27.00，剩余准入容量 ¥73.00，实际费用仍为 null。正式已验收任务与正式方法结果仍为 0。[S3 执行报告](artifacts/native-supplement-03/execution-report.md) · [机器汇总](artifacts/native-supplement-03/execution-summary.json)
 
 早期 [授权批次记录](artifacts/authorized-batch1/README.md) 和原生 Node／只读链路的开发结果保留为历史证据。它们不提供本次真实 Python 方法比较的结果。已消耗的 P1-S2 scope 不得重跑，首个失败后停止的其余 block 不得自动恢复。
 
-后续[读取与编辑修复](PREPARATION_REPAIR.md)及 [P1-S3 单块方案](NATIVE_SUPPLEMENT3.md)已单独整理。**S3 待批准、未激活、未运行**；候选保持 `approval=null`、`execution_authorized=false`，不增加研究结果。账户和固定基线的本轮核验见 [接入记录](ACCOUNT_READINESS_20261129.md)。这些更新仅加入当前准备说明，已封存 PDF 与源码 ZIP 保持本轮重建版本。
+[读取与编辑修复](PREPARATION_REPAIR.md)已在本次真实准备中使用；[S3 原方案](NATIVE_SUPPLEMENT3.md)保留批准前字节，当前状态见执行报告。账户与固定基线见[接入记录](ACCOUNT_READINESS_20261129.md)。两版 PDF 和匿名源码 ZIP 已同步本次开发观察；完整研究与投稿仍未完成。
 
 | 内容 | 入口 | 状态 |
 |---|---|---|
@@ -35,7 +35,7 @@
 | 执行、成本与评分绑定 | [EXPERIMENT.md](EXPERIMENT.md) | 冻结、首次调度、完整组件封口、具体执行绑定、独立评分合并；37 项契约测试 |
 | 真实来源与环境复现 | [候选采集](tasks/acquisition/README.md)、[初次复现](tasks/reproduction/README.md)、[扩展资格检查](tasks/reproduction-expansion/README.md) | 全部 16 候选已检查；12 个来源资格通过，4 个有明确限制；0 个验收冻结的 P1 任务 |
 | 任务与人工审阅材料 | [TASKPACKS.md](TASKPACKS.md)、[ANNOTATION.md](ANNOTATION.md) | 11 个待验收包，22 份空白双审材料，0 人工标注/裁决 |
-| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[投稿准备说明](CONTRIBUTIONS.md) | 官方 TMLR review 样式、源文件包及真实 AI 使用说明；作者基本资料已提供，账户与最终稿件审阅仍在准备，尚未提交 |
+| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[投稿准备说明](CONTRIBUTIONS.md) | 官方 TMLR review 样式、源文件包及真实 AI 使用说明；作者资料、ORCID 与指定 OpenReview ID 已齐；基线接入与最终稿件审阅待完成，尚未提交 |
 | 排版与重建 | [BUILD.md](BUILD.md) | 可编辑源文件、构建命令与逐页 PDF 检查记录 |
 
 ## 论文要回答的问题
@@ -100,6 +100,6 @@ python3 scripts/paper1/native_smoke.py --output /tmp/p1-host-preflight
 2. **端到端真实任务链路。** 当前 Node 目标的实时状态绑定和执行 broker 已实现，真实安装版审批协议与本批已有授权已接入。新的原生试跑仍需实际模型服务完成工具调用与后续链路；只读组件检查不能替代该步骤。一般自然语言生命周期归一化和自然任务抽取准确率仍待建立。
 3. **独立数据与测量。** 已有 16 个来源候选、8 个项目、12 个来源资格通过及 11 个材料包；[v2 开发预审](ANNOTATION_V2.md)和有限参考 oracle 仍不构成正式 gold 或方法结果。需把独立标签及行为检查绑定到真实封存方法制品，补齐覆盖与误差依据，再冻结正式测量。22 份旧人工表不是开发运行前提。
 4. **可比性及预算冻结。** 当前 Raw-RAG 的 5,000-token 展示适配和 verifier 的每 claim 默认预算不构成已冻结的跨臂总预算。近邻 TierMem/sufficiency 对照新增后，调用量、总成本与运行计划必须重新冻结。
-5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。作者基本资料已提供，账户与最终稿件审阅仍在准备，尚不具备投递条件。不能用工程检查或单个开发检查填写正式结果表。
+5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。作者资料、ORCID 与指定 OpenReview ID 已齐；基线接入与最终稿件审阅待完成，尚不具备投递条件。不能用工程检查或单个开发检查填写正式结果表。
 
 当前外部依赖包括适用的模型服务、固定 embedding/reranker 服务，以及最终稿件的实质审阅与批准。原有授权按已记录范围保留，S3 新尝试尚未批准；账户配置与科学证据仍需补齐。密钥不应进入聊天、Git 或日志。接入后仍须完成真实任务和方法验收、共享预算冻结与成对 pilot，才进入正式实验。

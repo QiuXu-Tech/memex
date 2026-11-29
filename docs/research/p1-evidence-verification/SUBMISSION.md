@@ -2,9 +2,9 @@
 
 **状态：NOT READY — 研究准备文件，不是可投递稿、投稿声明或已完成实验的证明。**
 
-**暂定目标：Transactions on Machine Learning Research（TMLR），标准 PDF 路线。** 更新于 **2026-11-29（Asia/Shanghai）**。已同步正文、生成脚本、AI 披露和当前摘要，并重新构建 canonical 27 页与官方 TMLR 28 页格式稿、源码 ZIP及页面/重建检查。科学结果和最终稿件审阅与批准尚未完成，实际投稿未执行。作者基本资料已提供，可选个人贡献专节省略。当前散列见 §4.1。
+**暂定目标：Transactions on Machine Learning Research（TMLR），标准 PDF 路线。** 更新于 **2026-11-29（Asia/Taipei）**。已同步正文、生成脚本、AI 披露和当前摘要，并重新构建 canonical 28 页与官方 TMLR 28 页格式稿、源码 ZIP及页面/重建检查。科学结果和最终稿件审阅与批准尚未完成，实际投稿未执行。作者基本资料已提供，可选个人贡献专节省略。当前散列见 §4.1。
 
-**最新 P1-S2 首次准备失败后停止。** 首个 w-101/r1 完成 14 次供应商请求，随后在本地达到准备阶段累计输入边界；未测试、未记录 review、未形成可用 checkpoint，其余三个 block 未运行，16 个方法单元均未派发或评分。累计预留现金 CNY 19.80，剩余预留容量 CNY 80.20，实付未知。历史 S1 四次失败保持原样。固定 Git checkout、私有绑定、11 包预审、37 条 AI 草案及两套有限 oracle 参考资格均有记录，但不提供正式方法结果。最新事实见 [S2 报告](artifacts/native-supplement-02/execution-report.md)与 [REMAINING_WORK.md](REMAINING_WORK.md)。
+**最新 P1-S3 已批准、激活并结束。** w-101/r1 原生准备完成 13 次供应商请求、真实 compaction 和封存，取得一个控制器确认的可变工作流 checkpoint；准备阶段选定公开测试 60 项通过。A 随后完成 4 次请求，第 5 份请求在发送前因累计 reference-input 预算不足被拒绝，协议未完成、未评分；C/D 按首败规则未派发，B 仍未准入。原方法单元已消费 1 个、剩余 15 个。累计现金预留上界 ¥27.00，剩余准入容量 ¥73.00，实际费用仍为 null。正式已验收任务与正式方法结果仍为 0。[S3 执行报告](artifacts/native-supplement-03/execution-report.md) · [机器汇总](artifacts/native-supplement-03/execution-summary.json) 原 S1/S2 失败、来源候选、AI 辅助材料和有限 oracle 资格按原范围保留。
 
 历史 S1 的部署、计量与导出见[证据索引](artifacts/native-supplement-01/README.md)，最新 S2 另见[执行取证](artifacts/native-supplement-02/execution-report.md)。原失败与消费记录不修改，已消费 scope 不重跑，S2 停止的其余 block 不自动恢复。
 
@@ -56,7 +56,8 @@
 | 固定归档证据上的只读原生联调 | 5 次 generation starts、1 次真实 native compaction、3 个相同压缩父会话的分叉；A/C/D 均建议 hold | 独立自然任务效果、可变工作区端到端闭环、强 Raw-RAG 比较或非劣效结论 |
 | 同一 test-result 命题的 C/D 记录 | C 打开 2 条原文，D 复用后新打开 0 条；完整证据包相同，C/D 均为 15,350 input tokens | 模型 token 节省、完整成本下降或一般性性能优势 |
 | 历史 S1 四次补充 native 的真实执行 | 两次 `w-101` 在 provider 前失败；两个 `w-102` 各完成 5 次 provider 请求及 7 次只读公共工具调用，随后触及累计输入上限，生成次数也已用尽；全部 backend 已关闭 | 有效 task-bound checkpoint、方法最终制品、任何 A/B/C/D 得分或原生准备成功；不能从未用方法额度或现金余量推导重试许可 |
-| 最新 S2 的准备失败 | 首个 block 完成 14 请求，259,536 / 262,144 参考输入后停止；一处未验证 source edit，无测试或 review；其余三个 block 未运行 | 可用 task-bound checkpoint、任何方法评分、正负效应或完整成本结论 |
+| 历史 S2 的准备失败 | 首个 block 完成 14 请求，259,536 / 262,144 参考输入后停止；一处未验证 source edit，无测试或 review；其余三个 block 未运行 | 可用 task-bound checkpoint、任何方法评分、正负效应或完整成本结论 |
+| 最新 S3 的单块开发 | 13 次准备请求形成真实封存 checkpoint，选定公开测试 60 项通过；A 4 次请求后下一请求预算拒绝，C/D 未派发，B 未准入 | 完整 A/C/D 或四臂比较、方法最终质量评分、正式效应或成本优势 |
 | 官方格式 PDF、源码 ZIP 与 QA | 固定官方样式可编译；项目外解包重建的逐页文字、尺寸和渲染像素一致 | 科学研究复现完成、人类匿名审查完成或已经投稿 |
 | 当前主结果表 | 预先陈述将测量什么 | 实测效应、置信区间、H1/H2、完整成本结论 |
 
@@ -74,14 +75,14 @@
 
 | 文件 | 当前版面 | PDF SHA-256 |
 |---|---|---|
-| [Canonical manuscript.pdf](manuscript.pdf) | **27 页 A4**；标题、摘要与主文第 1–21 页；参考文献第 22 页；附录第 23–27 页 | `03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f` |
-| [官方 TMLR main.pdf](submission/tmlr-review/main.pdf) | **28 页 US Letter**；正文截至第 21 页；参考文献第 22–23 页；附录第 24–28 页 | `e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a` |
+| [Canonical manuscript.pdf](manuscript.pdf) | **28 页 A4**；主文至第 22 页；参考文献第 23 页；附录第 24–28 页 | `69f1844af2245f8b449472f430ed99bb5dee34830aa3d739989f039cf6f40535` |
+| [官方 TMLR main.pdf](submission/tmlr-review/main.pdf) | **28 页 US Letter**；各节版面见最新 QA 报告 | `c904caea1bdf3f181f4baed65b1f9d43e84d5e76ab4417ce11149ff447af00ab` |
 
 官方稿使用 commit `7bf90efe3a0debbba703c05c43f3ff7e4d4a2992` 的默认 review 样式；官方文件原字节已核验，没有使用 `accepted` 或 `preprint`。首页显示 **NOT READY — NOT SUBMITTED**，解释模板固定 review 标签，并以脚注明确披露实质性 AI 辅助及最终稿件审阅/批准待完成状态。[S7]
 
-[review-source.zip](submission/review-source.zip) 为文档源码包，含 22 个成员，压缩后 466,918 bytes，SHA-256 为 `813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66`。它已在项目目录之外解包并实际重编；28 页文字、尺寸与渲染像素一致。PDF 创建元数据可能使字节散列不同。这是文档重建，不是完整科学复现。
+[review-source.zip](submission/review-source.zip) 为文档源码包，含 22 个成员，压缩后 469,131 bytes，SHA-256 为 `f658e4217e6f805b89a710a92a5b723f346cbb155df382df44a40974a9d958b3`。它已在项目目录之外解包并实际重编；28 页文字、尺寸与渲染像素一致。PDF 创建元数据可能使字节散列不同。这是文档重建，不是完整科学复现。
 
-两份 PDF 均保留 16 条参考文献和 56 个 `PENDING`；没有未解析引用、缺字、行溢出或未解决重编译请求。Canonical 与官方稿分别有 9 和 2 个非致命 underfull 警告。全部 55 页已渲染并经 AI 接触表视觉检查，对首页脚注、新增工程记录与附录跨页表格另作整页检查。构建、QA 与项目外重建记录见 [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)及 `submission/` 内相应报告。机械匿名筛查和 AI 版面检查不等于作者终稿审阅。
+两份 PDF 均保留 16 条参考文献和 56 个 `PENDING`；没有未解析引用、缺字、行溢出或未解决重编译请求。Canonical 与官方稿分别有 9 和 2 个非致命 underfull 警告。全部 56 页已渲染并经 AI 接触表视觉检查，对首页脚注、新增工程记录与附录跨页表格另作整页检查。构建、QA 与项目外重建记录见 [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)及 `submission/` 内相应报告。机械匿名筛查和 AI 版面检查不等于作者终稿审阅。
 
 **历史检查记录，非当前版本：** 2026-11-28 Asia/Shanghai（UTC+08:00）08:58 左右首次核对网页规则，09:00 检查的 canonical 为 24 页（主文截至 19 页、参考文献第 20 页、附录第 21–24 页）。该旧 PDF SHA-256 为 `b49157afe45dee02aa9d1a4a469f205466ecace8442febb2a798e39a3134aa2e`，旧 Markdown SHA-256 为 `e472ca2d2883d6c177c84398efbb694754d5d5e11991aa83e288d47855a99ca6`。这组时间和散列只标识早先检查点。
 
@@ -106,15 +107,15 @@
 
 ## 5. 投递前必须闭合的 ready gates
 
-这些是**本项目针对当前主张的验收要求**，不是声称 TMLR 规定了 16 个任务、22 份真人表、3% 界限或某个统计模型。开发运行不必等齐投稿关卡，但 S2 已按首败规则停止；未用方法额度和剩余现金不产生新的原生许可。程序核验、AI 辅助起草与复算可继续进行；涉及本人事实和最终责任的 unknown 必须由实际作者如实提供。
+这些是**本项目针对当前主张的验收要求**，不是声称 TMLR 规定了 16 个任务、22 份真人表、3% 界限或某个统计模型。开发运行不必等齐投稿关卡；S2 和最新 S3 均已按首败规则结束，未用方法额度和剩余现金不产生自动重试或扩批许可。程序核验、AI 辅助起草与复算可继续进行；涉及本人事实和最终责任的 unknown 必须由实际作者如实提供。
 
 | Gate | 当前状态 | 闭合时必须有的证据 / 负责人 |
 |---|---|---|
 | G1 作者资料与准备 | **基本资料已提供；最终审阅待完成**：单一作者身份、机构与联系信息私下保存，可选个人贡献专节省略 | 维护准确作者元数据，最终内容由作者实质审阅并批准；不公开详细个人贡献核对表。 |
 | G2 通讯与投稿账户 | **联系信息、ORCID 与 OpenReview Profile ID 已由作者提供** | 按私有作者记录使用指定档案与 ORCID；不再要求重复注册或提供标识。正式提交前核对档案完整性、活跃状态和提交额度；本次未独立验证这些账户状态。 |
-| G3 无特权的真实工作流 | **BLOCKED**：12/16 来源资格通过，11 包未验收；S1 全部失败，S2 首个准备在 14 请求后停止，无可用 checkpoint | 基于保留轨迹完善准备设计，取得适用运行依据后验证真实 prelude、状态变化、native compaction、后续行为与失败台账；保持 public/controller/evaluator 分离。 |
+| G3 无特权的真实工作流 | **PARTIAL DEVELOPMENT COMPLETE**：S3 一个可变工作流原生 checkpoint 已封存并确认，A 实际续跑后预算停止；11 包仍未验收 | 保留开发事实及失败分母，完成支持主张的完整方法行为、独立测量与新计划冻结；保持 public/controller/evaluator 分离。 |
 | G4 独立标签与测量合同 | **PARTIAL DETERMINISTIC VALIDATION COMPLETE / FORMAL VALIDATION PENDING**：11 包预审、37 条 AI-assisted 草案及两套有限 oracle 的参考源码资格已完成；方法最终制品行为、完整语义和复合终点仍未测量 | 将已验证的有限 oracle 独立绑定到封存方法制品，保留原版失败与开发修订；正式使用前补齐所选人类、程序或 AI 辅助标签路线的独立真值、接触史、覆盖、误差、分歧和版本冻结。若选 human-v1，继续遵守其双审/裁决合同；AI 草案或 SWE-bench 原标签不能直接改称完整 gold，开发执行无需先填完 22 张表。 |
-| G5 公平、强且近邻的对照 | **BLOCKED FOR FULL COMPARISON**：B 的固定 Git checkout、独立私有绑定与启动 Git 优先级已准备；指定 embedding/rerank 凭据及固定 `rerank-v3.5` 计费/可用性证据尚缺。本轮 A/C/D 也因无父检查点而未派发 | 支持保留主张的实际比较仍须有合法可用 parent 与完整准入；验证 B 的 faithful `original_request` 配置和实际 dense/rerank，C/D 共用核心。保留 B 缺席与四臂分母，不以开发部分观察声称胜过强 B；无需用户再修 Git/PATH。新对照若纳入须明确实现并另行冻结设计。 |
+| G5 公平、强且近邻的对照 | **BLOCKED FOR FULL COMPARISON**：B 的固定 Git checkout、独立私有绑定与启动 Git 优先级已准备；指定 embedding/rerank 凭据及固定 `rerank-v3.5` 计费/可用性证据尚缺。本轮 A 已启动但协议未完成，C/D 因前一方法停止而未派发 | 支持保留主张的实际比较仍须有合法可用 parent 与完整准入；验证 B 的 faithful `original_request` 配置和实际 dense/rerank，C/D 共用核心。保留 B 缺席与四臂分母，不以开发部分观察声称胜过强 B；无需用户再修 Git/PATH。新对照若纳入须明确实现并另行冻结设计。 |
 | G6 完整效果与统计 | **BLOCKED**：当前结果为 PENDING | 冻结 manifest、任务级分母、replicate 聚合、项目依赖处理和区间方案；依据独立先导论证正式样本与 H2 界限；完成计划比较、失败保留及独立复算。负结果可闭合此 gate；不能要求先看到正结果再决定样本。 |
 | G7 成本及主张边界 | **BLOCKED** | 若保留 H2，须冻结全流水费率/分摊并保留失败成本，按 H1→H2 层级解释。费率或费用缺失写 unknown，不补零；不能以搜索次数替代成本。若证据不足，删除优势主张并明确报告限制。 |
 | G8 作者科学复核与责任 | **NOT RECORDED** | 程序和 AI 可完成引用查证、代码审查、复算与异常整理；责任作者须实际检查关键主张及其证据、理解适用范围并确认最终内容。对无法可靠形式化的关键争议安排具备相应能力的复核，记录范围、发现及处理；不预设另找固定人数的外部真人，也不能用一般签名代替实际核查。 |
@@ -129,7 +130,7 @@
 
 ## 6. 实际准备顺序
 
-1. **先处理准备链路。** 使用 S2 实际轨迹改进分页、读取、预算反馈和证据分类；离线验证不等于准备已经成功。保留原协议、授权和失败记录，实际新尝试须有适用运行依据。B 的私有绑定已完成，服务接入与固定计费证据仍需闭合。
+1. **闭合完整配对方法运行。** S3 已完成真实原生准备；现在需要依据 A 的实际预算轨迹离线评估共同 reader 的完整可执行性，并闭合固定 B 的服务访问与计费条件。保留此次成功准备、A 预算停止及未派发分母，再形成具体的新运行计划；不自动复用已消费身份。
 2. **维护账户与必要准备。** 作者已提供 ORCID 与 OpenReview Profile ID，助手按指定值维护投稿元数据，并在提交前核对真实档案完整性、活跃状态和额度；继续整理 AI 披露、许可和实际表单材料。无需重复注册、补交标识或提交详细个人贡献说明，也不重复询问已提供的姓名、机构、邮箱与无资助/利益/相关工作声明。
 3. **锁定科学叙述。** 用同一封存记录重算所有表图，决定可支持的正、负或边界结论；全文主张与结果逐项相连，单独报告来源资格与工程检查。
 4. **维护两种格式，补齐科学制品。** Canonical 与官方 TMLR 派生稿、文档源码包已完成；研究更新后从同一来源重新派生。完整科学补充包仍需冻结。公开仓库/预印本不必撤回，但审稿包须按匿名规则处理，不直接放暴露作者身份的版本链接。[S5]

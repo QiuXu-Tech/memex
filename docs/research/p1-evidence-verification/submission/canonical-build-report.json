@@ -1,12 +1,12 @@
 {
   "schema": 2,
   "status": "BUILT_WORKING_DRAFT",
-  "checked_at_utc": "2026-11-29T07:17:30.747007+00:00",
-  "canonical_source_sha256": "c92624f9eb039d588a8e4380c965d56762db4770aa531072dba116f41b6a85ab",
+  "checked_at_utc": "2026-11-29T08:46:16.525651+00:00",
+  "canonical_source_sha256": "df519f04af475bd3a0941e16b4719b13d8f96024d1be5d07724d34af8d683633",
   "bibliography_sha256": "77ccc281ef95fd7dd9a822ee9aa7bc5248935889ebabb8cfc10d4d27b1592ca7",
-  "tex_sha256": "3cbb5dce60bdd3eca45ae7dc3e08cc2e07dbf257ead8b79f1c38df6bbd3d64c6",
-  "pdf_sha256": "03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f",
-  "previous_pdf_sha256": "0f9a5b0807f50939025a9b2e73c9e4ba4f4c6ec629ef4aa272e0e82efd1e2c95",
+  "tex_sha256": "d509f9f74d822be965c9b9399555856b69e53158b1bf59258ea709de144494a8",
+  "pdf_sha256": "69f1844af2245f8b449472f430ed99bb5dee34830aa3d739989f039cf6f40535",
+  "previous_pdf_sha256": "03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f",
   "commands": [
     {
       "label": "pandoc",
@@ -64,6 +64,20 @@
         "manuscript.tex"
       ],
       "exit_code": 0
+    },
+    {
+      "label": "latex-3",
+      "argv": [
+        "xelatex",
+        "-fmt=<BUILD_DIR>/p1-xelatex.fmt",
+        "-no-shell-escape",
+        "-interaction=nonstopmode",
+        "-halt-on-error",
+        "-file-line-error",
+        "-output-directory=<BUILD_DIR>",
+        "manuscript.tex"
+      ],
+      "exit_code": 0
     }
   ],
   "checks": {
@@ -73,8 +87,8 @@
     "underfull_boxes": 9,
     "rerun_requests": 0
   },
-  "log": "build-logs/canonical-sync-20261129.txt",
-  "pages": 27,
+  "log": "build-logs/canonical-s3-20261129.txt",
+  "pages": 28,
   "visual_review": "REQUIRED_SEPARATELY",
   "scientific_readiness": "NOT_READY",
   "submitted": false

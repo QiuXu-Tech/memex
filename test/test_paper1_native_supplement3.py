@@ -76,6 +76,25 @@ class NativeSupplement3Tests(unittest.TestCase):
             'record_evidence': {'ref': self.P.APPROVAL_RELATIVE, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}})
         self.s3sha = self.write_s3()
 
+    def approve_contextual_fixture(self):
+        self.approve_fixture()
+        path = self.root / self.P.APPROVAL_RELATIVE
+        record = M.read_json(path)
+        record['user_quote'] = '同意\n你能不能一次性把这些全部弄完'
+        record['context'] = {'kind': 'reply_to_pending_proposal',
+            'proposal_evidence': copy.deepcopy(self.s3['proposal_evidence']),
+            'scope_interpretation': 'approve_existing_single_block_without_expansion'}
+        path.write_text(M.canonical(record)+'\n')
+        self.s3['approval']['user_quote'] = record['user_quote']
+        self.s3['approval']['record_evidence']['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.s3sha = self.write_s3()
+
+    def change_approval_record_fixture(self, record):
+        path = self.root / self.P.APPROVAL_RELATIVE
+        path.write_text(M.canonical(record)+'\n')
+        self.s3['approval']['record_evidence']['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.s3sha = self.write_s3()
+
     def activate3(self, *, run=True):
         return self.ledger.activate_native_supplement3(expected_sha256=self.s3sha, run=run)
 
@@ -144,6 +163,59 @@ class NativeSupplement3Tests(unittest.TestCase):
         self.assertEqual(status['added_cash_cap'], '100.00')
         self.reserve3()
         self.assertEqual(self.ledger.status()['committed_cash_upper_bound'], '23.80')
+
+    def test_contextual_reply_activates_only_bound_single_block_without_rewriting_quote(self):
+        self.approve_contextual_fixture()
+        try:
+            preview = self.activate3(run=False)
+        except M.LimitError as error:
+            self.fail(f'Explicit contextual approval for the bound proposal was rejected: {error}')
+        self.assertTrue(preview['activation_would_fit'])
+        self.assertEqual(self.ledger.journal.read_bytes(), self.prior3)
+        result = self.activate3()
+        self.assertEqual(result['event']['seq'], 97)
+        self.assertEqual(result['status']['native_supplement3_attempts_remaining'], 1)
+        self.assertEqual(result['status']['method_units_remaining'], 16)
+        self.assertEqual(result['status']['committed_cash_upper_bound'], '19.80')
+        self.assertTrue(self.ledger.journal.read_bytes().startswith(self.prior3))
+        self.assertEqual(M.read_json(self.root / self.P.APPROVAL_RELATIVE)['user_quote'],
+                         '同意\n你能不能一次性把这些全部弄完')
+        self.assertEqual(self.s3['approval']['user_quote'], '同意\n你能不能一次性把这些全部弄完')
+
+    def test_contextual_reply_requires_matching_proposal_context_before_any_ledger_write(self):
+        mutations = ('missing', 'wrong_kind', 'wrong_ref', 'wrong_hash', 'scope_expansion')
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                self.approve_contextual_fixture()
+                record = M.read_json(self.root / self.P.APPROVAL_RELATIVE)
+                if mutation == 'missing': record.pop('context')
+                elif mutation == 'wrong_kind': record['context']['kind'] = 'unrelated_conversation'
+                elif mutation == 'wrong_ref': record['context']['proposal_evidence']['ref'] = 'other-proposal.md'
+                elif mutation == 'wrong_hash': record['context']['proposal_evidence']['sha256'] = '0'*64
+                else: record['context']['scope_interpretation'] = 'approve_all_future_experiments'
+                self.change_approval_record_fixture(record)
+                for run in (False, True):
+                    with self.assertRaises(M.LimitError): self.activate3(run=run)
+                self.assertEqual(self.ledger.journal.read_bytes(), self.prior3)
+
+    def test_contextual_candidate_cannot_substitute_a_different_quote_in_bound_record(self):
+        self.approve_contextual_fixture()
+        record = M.read_json(self.root / self.P.APPROVAL_RELATIVE)
+        record['user_quote'] = '同意 P1-S3'
+        self.change_approval_record_fixture(record)
+        with self.assertRaises(M.LimitError): self.activate3()
+        self.assertEqual(self.ledger.journal.read_bytes(), self.prior3)
+
+    def test_missing_refused_or_unrecognized_reply_never_creates_contextual_authority(self):
+        for quote in ('', '同意', '不同意', '同意 P1-S2', '同意，增加到所有任务'):
+            with self.subTest(quote=quote):
+                self.approve_contextual_fixture()
+                record = M.read_json(self.root / self.P.APPROVAL_RELATIVE)
+                record['user_quote'] = quote
+                self.s3['approval']['user_quote'] = quote
+                self.change_approval_record_fixture(record)
+                with self.assertRaises(M.LimitError): self.activate3()
+                self.assertEqual(self.ledger.journal.read_bytes(), self.prior3)
 
     def test_old_ids_wrong_block_replay_and_second_activation_are_rejected(self):
         self.approve_fixture(); self.activate3(); self.reserve3()

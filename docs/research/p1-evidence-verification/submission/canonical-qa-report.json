@@ -1,12 +1,10 @@
 {
   "schema": 2,
   "status": "DOCUMENT_QA_COMPLETE_NOT_READY",
-  "pdf_sha256": "03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f",
-  "pages": 27,
-  "previous_pages": 26,
+  "pdf_sha256": "69f1844af2245f8b449472f430ed99bb5dee34830aa3d739989f039cf6f40535",
+  "pages": 28,
+  "previous_pages": 27,
   "changed_pages": [
-    1,
-    11,
     12,
     13,
     14,
@@ -17,10 +15,13 @@
     19,
     20,
     21,
+    22,
+    23,
     24,
     25,
     26,
-    27
+    27,
+    28
   ],
   "references": 16,
   "pending": 56,
@@ -34,21 +35,21 @@
     "all_a4": true
   },
   "reference_start_pages": [
-    22
+    23
   ],
   "appendix_start_pages": [
-    23
+    24
   ],
   "outside_page_words": [],
   "render": {
     "tool": "pdftoppm",
     "dpi": 110,
-    "pages_rendered": 27
+    "pages_rendered": 28
   },
   "visual_review": {
     "status": "INSPECTED",
     "reviewer": "AI assistant visual inspection; not an independent human review",
-    "checked_at_utc": "2026-11-29T07:20:23.310167+00:00",
+    "checked_at_utc": "2026-11-29T08:49:10.861027+00:00",
     "pages_inspected": [
       1,
       2,
@@ -76,16 +77,16 @@
       24,
       25,
       26,
-      27
+      27,
+      28
     ],
     "full_page_images_inspected": [
       12,
-      25
+      26
     ],
-    "method": "All pages rendered at 110 dpi and inspected in contact sheets; selected full-page images checked for revised disclosure, S1/S2 engineering paragraphs, and provenance-table wrapping.",
-    "observations": "No clipped text, overlaps, broken formulas, or missing glyphs observed. Long provenance paths wrap within table cells. The canonical final page contains one complete table row with its repeated header and substantial white space; typography was not reduced to remove it."
+    "method": "All pages rendered at 110 dpi and inspected in contact sheets; full-page images inspected for the new S3 evidence, provenance-table wrapping and (review PDF) the first-page AI footnote.",
+    "observations": "No clipped text, overlap, broken formulas or missing glyphs observed. The S3 paragraphs and provenance row fit within their text/table bounds. Repeated table headers and reference/appendix page breaks are intact; typography and official template assets were not altered."
   },
   "scientific_readiness": "NOT_READY",
-  "submitted": false,
-  "machine_check_refinement": "First-page working-draft detection is case-insensitive; the first checker incorrectly required a capital W. No PDF content changed to satisfy the check."
+  "submitted": false
 }

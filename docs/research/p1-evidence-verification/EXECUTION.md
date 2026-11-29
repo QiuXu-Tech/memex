@@ -1,5 +1,7 @@
 # P1 execution ledger
 
+**Current update — 2026-11-29 (Asia/Taipei):** the approved P1-S3 single development block has ended. Thirteen preparation requests produced a sealed, controller-confirmed mutable-workflow checkpoint; 60 selected public preparation tests passed. A completed four provider requests before the next request was rejected locally by the cumulative reference-input limit. C/D were not dispatched, B was not admitted, and all method outcomes remain unscored. The canonical journal has 152 events and holds CNY 27.00 in commitments; verified actual cash remains null. See the [S3 execution report](artifacts/native-supplement-03/execution-report.md) and [current status](REMAINING_WORK.md). Earlier dated sections below retain their original scope.
+
 Updated **2026-11-28 (Asia/Shanghai)**. Base commit: `49e772bbf60532682771874b7ec96958f4a179e3`. Research branch: `research/p1-evidence-verification`. A dedicated clone isolates this work from existing checkouts.
 
 ## Outcome of this execution batch

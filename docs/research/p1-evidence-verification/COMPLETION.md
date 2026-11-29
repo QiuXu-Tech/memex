@@ -1,31 +1,37 @@
 # P1 本轮交付与研究状态
 
-更新：2026-11-29（Asia/Shanghai）。论文：**When to Reopen the Source: Evidence Verification after Native Agent Compaction**。
+更新：2026-11-29（Asia/Taipei）。论文：**When to Reopen the Source: Evidence Verification after Native Agent Compaction**。
 
-**最新 P1-S2 在首个准备失败后按约定停止，尚无可用 task-bound checkpoint，16 个方法单元均未派发或评分。** 首个 w-101/r1 完成 14 次供应商请求，随后因准备阶段累计参考输入额度在本地停止；其余三个 block 未运行。累计现金预留上限为 CNY 19.80，剩余可预留 CNY 80.20，实际现金仍为未知。此前 S1 的四次失败及十次完成请求保留为独立历史记录。论文仍是方法与实验协议工作稿，正式实验结果为 0。单一作者的身份、机构、联系信息及无资助、无相关利益、无相关发表/在投/预印本声明已私下提供；可选个人贡献专节省略，最终稿件审阅和批准仍待完成。当前不能标记为可投稿或已投稿。详见 [REMAINING_WORK.md](REMAINING_WORK.md)与 [S2 执行取证报告](artifacts/native-supplement-02/execution-report.md)。
+**最新 P1-S3 已批准、激活并结束：原生准备成功，A 在后续累计输入预算边界停止。** w-101/r1 完成 13 次准备请求，产生一个真实封存并经控制器确认的可变工作流 checkpoint，准备阶段 60 项选定公开测试通过。A 完成 4 次请求后，下一完整请求在 provider 发送前被本地拒绝；C/D 按首败规则未派发，B 未准入，四个方法均未评分。账本现为 152 事件，累计预留上界 ¥27.00、剩余准入容量 ¥73.00、实际费用未知。正式已验收任务与正式方法结果仍为 0，尚不可投稿。作者资料、ORCID 与指定 OpenReview ID 已齐，可选详细个人贡献专节省略。见 [S3 执行报告](artifacts/native-supplement-03/execution-report.md)及 [当前剩余工作](REMAINING_WORK.md)。
 
-后续[读取与编辑修复](PREPARATION_REPAIR.md)和 [P1-S3 单块方案](NATIVE_SUPPLEMENT3.md)另行记录。**S3 待批准、未激活、未运行**，候选 `approval=null`、`execution_authorized=false`；离线代码验证不增加实验结果，也不恢复停止的 S2。当前账户与固定基线状态见 [接入记录](ACCOUNT_READINESS_20261129.md)。这些准备说明不改动已封存的 PDF 与源码 ZIP。
+[读取与编辑修复](PREPARATION_REPAIR.md)已用于本次实际运行；[S3 原方案](NATIVE_SUPPLEMENT3.md)保留批准前字节，不再作为当前未批准状态。1,504 个导出文件逐项核验，原 96 事件账本前缀保留。两版 PDF 与源码 ZIP 已同步实际观察并完成重建；作者无需重复注册或提交详细贡献说明。固定 B 账户接入见[当前接入记录](ACCOUNT_READINESS_20261129.md)。
 
-后续配置更新：用户已选择 DeepSeek 作为生成服务，并已完成一次真实候选抽取诊断；HTTP 200，1 次生成、0 次自动重试，434 输入与 210 输出 tokens，取得一条通过现有校验的候选 claim。见[真实诊断记录](artifacts/deepseek-live-01/README.md)与 [DEEPSEEK.md](DEEPSEEK.md)。这项接入验证不增加论文样本，不替换 B 臂固定的 embedding/reranker；原授权及历史事件保留，现金台账只追加本次诊断事件，正式研究状态仍未就绪。
+历史配置更新：用户已选择 DeepSeek 作为生成服务，并已完成一次真实候选抽取诊断；HTTP 200，1 次生成、0 次自动重试，434 输入与 210 输出 tokens，取得一条通过现有校验的候选 claim。见[真实诊断记录](artifacts/deepseek-live-01/README.md)与 [DEEPSEEK.md](DEEPSEEK.md)。这项接入验证不增加论文样本，不替换 B 臂固定的 embedding/reranker；原授权及历史事件保留，现金台账只追加本次诊断事件，正式研究状态仍未就绪。
 
 ## 先阅读这些文件
 
 | 用途 | 文件 |
 |---|---|
-| 英文研究工作稿 | [manuscript.pdf](manuscript.pdf)：27 页；可编辑 [Markdown](manuscript.md) 与 [LaTeX](manuscript.tex) |
+| 英文研究工作稿 | [manuscript.pdf](manuscript.pdf)：28 页；可编辑 [Markdown](manuscript.md) 与 [LaTeX](manuscript.tex) |
 | 官方 TMLR 格式稿 | [main.pdf](submission/tmlr-review/main.pdf)：28 页，首页明确 NOT READY / NOT SUBMITTED |
 | 可重建源码包 | [review-source.zip](submission/review-source.zip)：22 个成员；独立解包重建的页面文字、尺寸和像素一致 |
 | 研究协议与执行证据 | [PROTOCOL.md](PROTOCOL.md)、[EXECUTION.md](EXECUTION.md)、[REVIEW.md](REVIEW.md) |
 | 来源资格与任务材料 | [来源汇总](tasks/reproduction-expansion/summary.json)、[TASKPACKS.md](TASKPACKS.md)、[ANNOTATION.md](ANNOTATION.md) |
 | 本轮运行与科学工具接口 | [NATIVE_DRIVER.md](NATIVE_DRIVER.md)、[PAIRED_RUNTIME.md](PAIRED_RUNTIME.md)、[PAIRED_DISPATCH.md](PAIRED_DISPATCH.md)、[BASELINE_RUNTIME.md](BASELINE_RUNTIME.md)、[SCORING.md](SCORING.md)、[REPORTING.md](REPORTING.md)、[DESIGN_ANALYSIS.md](DESIGN_ANALYSIS.md) |
 | 当前真实零结果的复算产物 | [零结果说明与来源绑定](artifacts/remaining-completion-01/reporting/README.md)：NOT MEASURED，未选择正式 N |
-| 当前完成记录与外部前提 | [REMAINING_WORK.md](REMAINING_WORK.md)：S2 首次失败后停止、历史 S1 记录、预算设计问题及具体服务前提 |
-| 完整运行与导出记录 | [S1 历史证据](artifacts/native-supplement-01/README.md)、[S2 执行取证](artifacts/native-supplement-02/execution-report.md)：按各自范围保留用量、原账本与原始/脱敏边界 |
+| 当前完成记录与外部前提 | [REMAINING_WORK.md](REMAINING_WORK.md)：最新 S3 成功准备与 A 预算停止、历史 S1/S2 及具体服务前提 |
+| 完整运行与导出记录 | [最新 S3](artifacts/native-supplement-03/execution-report.md)、[历史 S1](artifacts/native-supplement-01/README.md)、[历史 S2](artifacts/native-supplement-02/execution-report.md)：各自保留用量、账本与原始/脱敏边界 |
 | 可靠可代劳的材料预审 | [ANNOTATION_V2.md](ANNOTATION_V2.md)：11 包程序预审、37 条 AI-assisted 义务草案；不冒充 gold 或真人双审 |
 | 有限行为 oracle 的实测资格 | [参考源码资格验证](artifacts/remaining-completion-01/oracle-qualification-01/README.md)：Flask 与 Requests v2 各 5 项 pytest；15 个 observer、5 个隔离 probe、282 份发布记录复核，不计方法结果 |
 | 投稿准备与稿件状态 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[CONTRIBUTIONS.md](CONTRIBUTIONS.md) |
 
-## 已实际完成的工作
+## 最新 S3 验证
+
+批准记录修复的完整 Python 套件为 742 项：733 通过、9 个既有跳过、0 失败或错误；P1 JavaScript 123 通过，主工程 197 通过、0 跳过。原始批准引文、具体方案和现有预算均受绑定。[离线验证摘要](artifacts/native-supplement-03/approval-validation-summary.json)
+
+实际本轮 17 次 provider 请求、准备阶段测试与 A 的不完整执行另见 S3 报告。离线测试不作为研究样本，也不与下文历史版本重复相加。
+
+## 历史已实际完成的工作
 
 ### 1. 工程与审查
 

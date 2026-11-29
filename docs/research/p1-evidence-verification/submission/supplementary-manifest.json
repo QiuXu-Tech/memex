@@ -4,15 +4,15 @@
   "candidate_archive": {
     "path": "review-source.zip",
     "kind": "document_source_only",
-    "sha256": "813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66",
-    "bytes": 466918,
-    "uncompressed_bytes": 673582,
+    "sha256": "f658e4217e6f805b89a710a92a5b723f346cbb155df382df44a40974a9d958b3",
+    "bytes": 469131,
+    "uncompressed_bytes": 678141,
     "members": 22,
     "zip_integrity": "verified",
     "under_100_MB": true,
     "uploaded": false
   },
-  "document_qa_pdf_sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
+  "document_qa_pdf_sha256": "c904caea1bdf3f181f4baed65b1f9d43e84d5e76ab4417ce11149ff447af00ab",
   "available_controller_material": [
     {
       "category": "protocol",
