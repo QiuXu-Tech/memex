@@ -18,15 +18,15 @@ The relationship to prior work is central to the study. Raw-RAG is the intended 
 
 **AI assistance:** AI systems substantially assisted with literature/source inspection, formulation and drafting, software implementation and review, test orchestration, acquisition, and preparation. The manuscript includes a first-page AI-use disclosure. No AI system is proposed as an author.
 
-**Author information and required declarations:** This draft is being prepared for a single author, whose identity, affiliation, and contact details are recorded privately. The author reports no funding, related interests, or related published, submitted, or preprint work. Submission-account details, applicable ethics and release-rights information, and final manuscript approval remain in preparation.
+**Author information and required declarations:** This draft is being prepared for a single author, whose identity, affiliation, contact details, ORCID and specified OpenReview Profile ID are recorded privately. The author reports no funding, related interests, or related published, submitted, or preprint work. Live profile completeness, activation and submission eligibility, applicable ethics and release-rights information, and final manuscript approval remain to be checked or completed.
 
 [Only after it is true: The author confirms the statements required by TMLR's policies and the submission form.]
 
 Sincerely,
 
-[Name from the private author-intake record]
+[Name from the current private submission-author record]
 
-[Affiliation and contact details from the private author-intake record]
+[Affiliation and contact details from the current private submission-author record]
 
 ---
 
@@ -35,7 +35,7 @@ Sincerely,
 | Field | Current state |
 |---|---|
 | Completed empirical contribution and final claims | BLOCKED |
-| Author details, submission account, and approval | Single-author details recorded privately; account preparation and final approval pending |
+| Author details, submission account, and approval | Single-author details, ORCID and specified OpenReview Profile ID received privately; live profile checks and exact-version final approval pending |
 | Scientific evaluation and final manuscript review | In preparation |
 | Related publication/submission/preprint declaration | User reports none; reconcile with actual artifacts before submission |
 | Funding, related interests, ethics, and release rights | User reports no funding or related interests; applicable ethics, private COI, and release rights still require review |

@@ -1,12 +1,14 @@
 # 投稿与固定基线账户：当前接入状态
 
-更新：2026-11-29，Asia/Shanghai。本页更新当前状态；早先 `artifacts/native-supplement-02/account-readiness.md` 是历史办理快照，不应再用作当前待办清单。
+更新：2026-11-29，Asia/Taipei。本页更新当前状态；早先 `artifacts/native-supplement-02/account-readiness.md` 是历史办理快照，不应再用作当前待办清单。
 
 ## 投稿资料
 
 单一作者的正式署名、机构、联系邮箱及无资助、无相关利益关系、无相关在投或已发表工作的声明均已收到并存入私有投稿记录。按作者选择，当前稿件不单列可选的详细个人贡献段落；必要的 AI 使用披露保留。最终全文审阅及具体版本的投稿确认仍在结果完成后办理。
 
-作者正在自行注册投稿账户。本轮没有操作其注册页面，也没有把注册中的账户写成已创建或已激活。OpenReview 官方允许个人邮箱，实际审核和机构资料由本人完成；不要求重复提供已经确认的署名资料。[1][2]
+作者已提供并确认 ORCID 和 OpenReview Profile ID，已保存到当前私有作者记录；ORCID 的 16 位格式及校验位通过检查。投稿表单使用作者指定的 Profile ID，署名版作者元数据使用其指定 ORCID，不再把“注册账户、提供标识”列为待办。公开页面读取未能完成独立核验，因此实际档案的完整性、活跃状态和投稿额度在正式提交前检查；收到标识不被写成已经核验这些事项。[1][2][8]
+
+TMLR 使用双盲审稿：姓名、机构、邮箱、ORCID、OpenReview ID 与个人档案链接保存在投稿元数据和私有署名资料中，不加入匿名稿、PDF metadata 或匿名源码 ZIP。本次账户资料更新无需重编匿名 PDF。[8]
 
 ## 固定 B 基线
 
@@ -36,3 +38,4 @@ Cohere 的公开条款对基准测试和性能评测用途列有具体限制。�
 5. [Cohere：Pricing](https://cohere.com/pricing)
 6. [Cohere：Terms of Use](https://cohere.com/terms-of-use)
 7. [Cohere：Commercial SaaS Agreement](https://cohere.com/saas-agreement)
+8. [TMLR：Author Guidelines](https://jmlr.org/tmlr/author-guide.html)

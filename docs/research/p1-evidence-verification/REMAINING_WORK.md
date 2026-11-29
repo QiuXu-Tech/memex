@@ -1,6 +1,6 @@
 # P1 剩余工作执行记录
 
-更新：2026-11-29（Asia/Shanghai）。用户要求完成可可靠代办的研究准备和文稿工作；账户由用户自行注册。
+更新：2026-11-29（Asia/Taipei）。用户要求完成可可靠代办的研究准备和文稿工作；作者现已提供 ORCID 与 OpenReview Profile ID，按私有记录使用指定标识，正式提交前核对真实账户状态。
 
 **最新 P1-S2 在首个准备失败后停止；尚无有效 task-bound checkpoint，16 个方法单元均未派发或评分。** 首个 w-101/r1 完成 14 次 DeepSeek 请求后达到准备阶段累计参考输入边界；其余三个 block 未运行。累计现金预留上限 CNY 19.80，剩余可预留 CNY 80.20，实付未知。论文仍是 **When to Reopen the Source: Evidence Verification after Native Agent Compaction** 的方法与实验协议工作稿，尚未投稿。已验收研究任务、正式方法结果均为 **0**。11 包程序预审、37 条 AI 辅助草案与两套有限 oracle 的参考资格仍是开发材料，不是正式 gold 或方法结果。最新依据见 [S2 执行取证](artifacts/native-supplement-02/execution-report.md)；下文 S1 执行细节保留为历史范围。
 
