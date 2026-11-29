@@ -4,7 +4,7 @@
 
 用户已明确授权公开；[研究分支](https://github.com/QiuXu-Tech/memex/tree/research/p1-evidence-verification)和[草稿 PR #9](https://github.com/QiuXu-Tech/memex/pull/9)已建立。
 
-用户已对第 1 批统一审批单回复“全部批准”。[BATCH1.md](BATCH1.md)记录 2 次原生尝试、16 个开发方法单元和合计人民币 100 元新增支出上限；既有公开与执行授权无需再次申请。
+用户已对第 1 批统一审批单回复“全部批准”。[BATCH1.md](BATCH1.md)记录 2 次原生尝试、16 个开发方法单元和合计人民币 100 元新增支出上限；既有公开与执行授权保留，新增具名尝试另按具体方案处理。
 
 ## 当前交付
 
@@ -17,6 +17,8 @@
 最新 [P1-S2 执行与取证报告](artifacts/native-supplement-02/execution-report.md)：2026-11-29，首个 w-101/r1 准备任务完成 14 次供应商请求，随后因准备阶段累计参考输入上限在本地停止；未形成检查点，剩余三个 block 未运行，16 个方法单元均未派发或评分。累计现金预留上限为 ¥19.80、剩余可预留 ¥80.20，实际现金仍未核实。原始证据完整性已单独核对；顶层导出失败标签的次级分类问题另行说明。
 
 早期 [授权批次记录](artifacts/authorized-batch1/README.md) 和原生 Node／只读链路的开发结果保留为历史证据。它们不提供本次真实 Python 方法比较的结果。已消耗的 P1-S2 scope 不得重跑，首个失败后停止的其余 block 不得自动恢复。
+
+后续[读取与编辑修复](PREPARATION_REPAIR.md)及 [P1-S3 单块方案](NATIVE_SUPPLEMENT3.md)已单独整理。**S3 待批准、未激活、未运行**；候选保持 `approval=null`、`execution_authorized=false`，不增加研究结果。账户和固定基线的本轮核验见 [接入记录](ACCOUNT_READINESS_20261129.md)。这些更新仅加入当前准备说明，已封存 PDF 与源码 ZIP 保持本轮重建版本。
 
 | 内容 | 入口 | 状态 |
 |---|---|---|
@@ -33,7 +35,7 @@
 | 执行、成本与评分绑定 | [EXPERIMENT.md](EXPERIMENT.md) | 冻结、首次调度、完整组件封口、具体执行绑定、独立评分合并；37 项契约测试 |
 | 真实来源与环境复现 | [候选采集](tasks/acquisition/README.md)、[初次复现](tasks/reproduction/README.md)、[扩展资格检查](tasks/reproduction-expansion/README.md) | 全部 16 候选已检查；12 个来源资格通过，4 个有明确限制；0 个验收冻结的 P1 任务 |
 | 任务与人工审阅材料 | [TASKPACKS.md](TASKPACKS.md)、[ANNOTATION.md](ANNOTATION.md) | 11 个待验收包，22 份空白双审材料，0 人工标注/裁决 |
-| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[投稿准备说明](CONTRIBUTIONS.md) | 官方 TMLR review 样式、源文件包及真实 AI 使用说明；作者资料与稿件审阅仍在准备，尚未提交 |
+| 投稿准备与官方格式 | [SUBMISSION.md](SUBMISSION.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[投稿准备说明](CONTRIBUTIONS.md) | 官方 TMLR review 样式、源文件包及真实 AI 使用说明；作者基本资料已提供，账户与最终稿件审阅仍在准备，尚未提交 |
 | 排版与重建 | [BUILD.md](BUILD.md) | 可编辑源文件、构建命令与逐页 PDF 检查记录 |
 
 ## 论文要回答的问题
@@ -96,8 +98,8 @@ python3 scripts/paper1/native_smoke.py --output /tmp/p1-host-preflight
 
 1. **忠实 Raw-RAG 的实际服务调用。** 官方 checkout 和适配器已准备；运行环境尚无 embedding 与 reranker 的供应商凭据。预检只报告是否存在，不展示密钥。当前未产生这两类模型请求或可报告的基线质量分数。
 2. **端到端真实任务链路。** 当前 Node 目标的实时状态绑定和执行 broker 已实现，真实安装版审批协议与本批已有授权已接入。新的原生试跑仍需实际模型服务完成工具调用与后续链路；只读组件检查不能替代该步骤。一般自然语言生命周期归一化和自然任务抽取准确率仍待建立。
-3. **独立数据与标注。** 已有 16 个来源候选、8 个项目、12 个来源资格通过及 11 个公开/控制器/评估者材料包；22 份双审材料尚未由人填写。实际工作流状态变化、压缩后行为、独立义务标注与裁决仍是验收条件。
+3. **独立数据与测量。** 已有 16 个来源候选、8 个项目、12 个来源资格通过及 11 个材料包；[v2 开发预审](ANNOTATION_V2.md)和有限参考 oracle 仍不构成正式 gold 或方法结果。需把独立标签及行为检查绑定到真实封存方法制品，补齐覆盖与误差依据，再冻结正式测量。22 份旧人工表不是开发运行前提。
 4. **可比性及预算冻结。** 当前 Raw-RAG 的 5,000-token 展示适配和 verifier 的每 claim 默认预算不构成已冻结的跨臂总预算。近邻 TierMem/sufficiency 对照新增后，调用量、总成本与运行计划必须重新冻结。
-5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。作者资料与最终稿件审阅仍在准备，尚不具备投递条件。不能用工程检查或单个开发检查填写正式结果表。
+5. **正式结果和投稿资格。** 官方模板已排版；pilot、基于实测的功效设计、正式配对实验和外部验证尚未执行。作者基本资料已提供，账户与最终稿件审阅仍在准备，尚不具备投递条件。不能用工程检查或单个开发检查填写正式结果表。
 
-当前外部依赖包括能完成响应的原生模型服务、可用的 embedding/reranker 服务和人工研究标注/作者确认。运行授权已经具备；账户配置、科学证据与真人工作仍需实际完成。密钥不应进入聊天、Git 或日志。接入后仍须完成真实任务和方法验收、共享预算冻结与成对 pilot，才进入正式实验。
+当前外部依赖包括适用的模型服务、固定 embedding/reranker 服务，以及最终稿件的实质审阅与批准。原有授权按已记录范围保留，S3 新尝试尚未批准；账户配置与科学证据仍需补齐。密钥不应进入聊天、Git 或日志。接入后仍须完成真实任务和方法验收、共享预算冻结与成对 pilot，才进入正式实验。

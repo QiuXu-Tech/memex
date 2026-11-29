@@ -3,23 +3,23 @@
   "status": "NOT_READY_NOT_SUBMITTED",
   "kind": "document_source_only",
   "template_commit": "7bf90efe3a0debbba703c05c43f3ff7e4d4a2992",
-  "human_origin_condition": "UNRESOLVED",
+  "final_author_review_and_approval": "PENDING",
   "scientific_artifact_complete": false,
   "files": [
     {
       "path": "README.md",
-      "bytes": 4106,
-      "sha256": "21134b8a0c211c56b1d50cb5fc284c31bfa25276ab208f11acbb532d743dca0f"
+      "bytes": 4126,
+      "sha256": "905975735e3e13fd398ff01a59d917fde1a5fc2a3742bfe3d393d2fd260e9e38"
     },
     {
       "path": "main.pdf",
-      "bytes": 367831,
-      "sha256": "1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8"
+      "bytes": 369563,
+      "sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a"
     },
     {
       "path": "main.tex",
-      "bytes": 1890,
-      "sha256": "b12fbbaa6db1c31ac1e20cc511d2d7cbc7371e23b09624e09051ec85d99ce93c"
+      "bytes": 1752,
+      "sha256": "6280d3e09fd94b66516b5ea9e95e07a86df371d04509cb272e580e2b4a41fe63"
     },
     {
       "path": "main.bbl",
@@ -33,18 +33,18 @@
     },
     {
       "path": "status.tex",
-      "bytes": 945,
-      "sha256": "d5c4b2369f96d003b5316471c4136ad97c2b251e42057a3ec1f480f965a13987"
+      "bytes": 984,
+      "sha256": "c21a25a1ff72ae4faaf16d0af8fdbc625c8bbc2d43437b17beac5bb8d1712a99"
     },
     {
       "path": "body.tex",
-      "bytes": 81744,
-      "sha256": "06b9dc90d1e06ce4151d3438a3d5f79a11e0b5cbd949b3cfa2a43bf46368e48c"
+      "bytes": 84393,
+      "sha256": "39c14fdfdbbad7a4fe91455bb8224250966a25ef655437dc6a213b4800a38e21"
     },
     {
       "path": "appendices.tex",
-      "bytes": 13449,
-      "sha256": "6ebfc638209a2470f914ca1e5d8c98ce70887bab6f81d9273ebc4b4fda3d24c3"
+      "bytes": 14252,
+      "sha256": "1f3dc30ac9642070d19ee308a0604f523034b3f887e63bd6ee58c714c8c355be"
     },
     {
       "path": "abstract.md",
@@ -53,18 +53,18 @@
     },
     {
       "path": "status.md",
-      "bytes": 940,
-      "sha256": "a3ff86ab516e77f5b02b0b071d3aa40a03e07fe74bb7c7500cd325f7d799e7a8"
+      "bytes": 979,
+      "sha256": "82cf6baec65199c86bcd23267376ba258c985c1cc60115f1779f1848ba1531a7"
     },
     {
       "path": "body.md",
-      "bytes": 74080,
-      "sha256": "a5b476f680b061d089fb8432540993b11051e6f861e93b480e62c0c0b7fccc70"
+      "bytes": 76729,
+      "sha256": "2e673132ad3c2be1c46984713ddfb661121f7c120b61a4234f5758fd9ad6ba50"
     },
     {
       "path": "appendices.md",
-      "bytes": 11311,
-      "sha256": "f771467155e1839ebc1dc4c2a4cf5beb4b97e6f4ef7136e2cf8c4412ab070f0e"
+      "bytes": 12109,
+      "sha256": "dea9272c8b2e0db47a495f4c407c1f4478708a3447b049a3eb4bcb99616581db"
     },
     {
       "path": "references.bib",
@@ -113,7 +113,7 @@
     }
   ],
   "excluded_controller_material": [
-    "author/contribution worksheet",
+    "private author records",
     "cover-letter draft",
     "canonical identifying provenance",
     "evaluator/gold data",

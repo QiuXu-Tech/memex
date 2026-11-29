@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 BATCH = runpy.run_path(str(HERE / 'batch_limits.py'))
 PROFILE = HERE / 'deepseek-reader-profile.json'
 PREPARATION_PROFILE = HERE / 'deepseek-native-preparation-s2-profile.json'
+PREPARATION_S3_PROFILE = HERE / 'deepseek-native-preparation-s3-profile.json'
 PROVIDER_ID = 'memex_deepseek_p1'
 
 
@@ -49,14 +50,22 @@ def load_profile(path=PROFILE):
 
 
 def load_preparation_profile(path=PREPARATION_PROFILE, *, common_profile=None):
-    """Load only the exact S2 overlay; it never enlarges the common reader."""
+    """Load one exact named preparation overlay; the common reader stays fixed."""
     import preparation_policy
     common = load_profile() if common_profile is None else common_profile
     value = BATCH['read_json'](path)
+    revision = value.get('preparation_revision') if isinstance(value, dict) else None
+    policy = preparation_policy
+    code = 'invalid_s2_preparation_profile'
+    if revision == 'p1-native-preparation-s3':
+        import preparation_policy_s3
+        policy, code = preparation_policy_s3, 'invalid_s3_preparation_profile'
+    elif revision != preparation_policy.REVISION:
+        raise ProfileError('unsupported_preparation_revision')
     try:
-        preparation_policy.validate_profile(value, common)
+        policy.validate_profile(value, common)
     except (ValueError, TypeError):
-        raise ProfileError('invalid_s2_preparation_profile') from None
+        raise ProfileError(code) from None
     return value
 
 

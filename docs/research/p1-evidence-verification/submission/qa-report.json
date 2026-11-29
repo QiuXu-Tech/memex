@@ -2,8 +2,8 @@
   "schema": 1,
   "status": "DOCUMENT_QA_COMPLETE_NOT_READY",
   "pdf": "tmlr-review/main.pdf",
-  "pdf_sha256": "1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8",
-  "pages": 27,
+  "pdf_sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
+  "pages": 28,
   "page_size_points": [
     612,
     792
@@ -15,7 +15,8 @@
     "first_page_not_ready": true,
     "first_page_not_submitted": true,
     "first_page_ai_disclosure": true,
-    "first_page_human_origin_unresolved": true,
+    "first_page_substantive_ai_scope": true,
+    "first_page_final_review_pending": true,
     "pdf_author_anonymous": true,
     "pending_preserved": true,
     "bibliography_entries": true,
@@ -33,18 +34,18 @@
   "identifier_matches": [],
   "source_member_identifier_matches": [],
   "source_member_sha256": {
-    "README.md": "21134b8a0c211c56b1d50cb5fc284c31bfa25276ab208f11acbb532d743dca0f",
-    "main.pdf": "1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8",
-    "main.tex": "b12fbbaa6db1c31ac1e20cc511d2d7cbc7371e23b09624e09051ec85d99ce93c",
+    "README.md": "905975735e3e13fd398ff01a59d917fde1a5fc2a3742bfe3d393d2fd260e9e38",
+    "main.pdf": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
+    "main.tex": "6280d3e09fd94b66516b5ea9e95e07a86df371d04509cb272e580e2b4a41fe63",
     "main.bbl": "4b789fd29c62377434b02a4e20f26a7258299f50b68f995c09d7e11ce14e41f0",
     "abstract.tex": "810e53418fcc19c74cab16d93baa75609e8d65f29a6bab0c94b6dd9c9caa490c",
-    "status.tex": "d5c4b2369f96d003b5316471c4136ad97c2b251e42057a3ec1f480f965a13987",
-    "body.tex": "06b9dc90d1e06ce4151d3438a3d5f79a11e0b5cbd949b3cfa2a43bf46368e48c",
-    "appendices.tex": "6ebfc638209a2470f914ca1e5d8c98ce70887bab6f81d9273ebc4b4fda3d24c3",
+    "status.tex": "c21a25a1ff72ae4faaf16d0af8fdbc625c8bbc2d43437b17beac5bb8d1712a99",
+    "body.tex": "39c14fdfdbbad7a4fe91455bb8224250966a25ef655437dc6a213b4800a38e21",
+    "appendices.tex": "1f3dc30ac9642070d19ee308a0604f523034b3f887e63bd6ee58c714c8c355be",
     "abstract.md": "a1697c38ae3b9a84bc9fcd7c16e105e76bb60caa6259211602b39b35525cbda8",
-    "status.md": "a3ff86ab516e77f5b02b0b071d3aa40a03e07fe74bb7c7500cd325f7d799e7a8",
-    "body.md": "a5b476f680b061d089fb8432540993b11051e6f861e93b480e62c0c0b7fccc70",
-    "appendices.md": "f771467155e1839ebc1dc4c2a4cf5beb4b97e6f4ef7136e2cf8c4412ab070f0e",
+    "status.md": "82cf6baec65199c86bcd23267376ba258c985c1cc60115f1779f1848ba1531a7",
+    "body.md": "2e673132ad3c2be1c46984713ddfb661121f7c120b61a4234f5758fd9ad6ba50",
+    "appendices.md": "dea9272c8b2e0db47a495f4c407c1f4478708a3447b049a3eb4bcb99616581db",
     "references.bib": "7349e23f911508ff113f095eefc7586ac479178985fc2177cd7d470109b14d0f",
     "build.py": "0896c900d48ddf714d226bfc7589f308b0ac07cea6907c078ed936eca9f57139",
     "tmlr.sty": "816214ff5919aa457b6b443bee52b15d9561421417b7f8a50cc84651519f0002",
@@ -63,27 +64,27 @@
     "keywords": "",
     "creator": "LaTeX with hyperref",
     "producer": "pdfTeX-1.40.26",
-    "creationDate": "D:20261128120711+08'00'",
-    "modDate": "D:20261128120711+08'00'",
+    "creationDate": "D:20261129151713+08'00'",
+    "modDate": "D:20261129151713+08'00'",
     "trapped": "",
     "encryption": null
   },
-  "font_report": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    168  0\nVDPOCZ+LMSans10-Bold                 Type 1            Custom           yes yes yes    170  0\nSCZOZA+LMRoman10-Bold                Type 1            Custom           yes yes yes    171  0\nTUQCHF+LMRoman7-Regular              Type 1            Custom           yes yes yes    172  0\nCKLDUR+LMRoman6-Regular              Type 1            Custom           yes yes yes    173  0\nTHJRKN+LMRoman8-Regular              Type 1            Custom           yes yes yes    175  0\nYPARBQ+LMMathItalic10-Regular        Type 1            Custom           yes yes yes    250  0\nLRWVAJ+LMMathItalic7-Regular         Type 1            Custom           yes yes yes    251  0\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    256  0\nLPFADT+LMMono10-Regular              Type 1            Custom           yes yes yes    257  0\nLPFADT+LMMono10-Regular              Type 1            Custom           yes yes yes    279  0\nVNAUXW+LMMathItalic5-Regular         Type 1            Custom           yes yes yes    280  0\nKGBKQO+LMMathSymbols5-Regular        Type 1            Custom           yes yes yes    281  0\nJSJUUI+LMMathSymbols10-Regular       Type 1            Custom           yes yes yes    282  0\nWNWPBE+LMMathExtension10-Regular     Type 1            Custom           yes yes yes    321  0\nTUQCHF+LMRoman7-Regular              Type 1            Custom           yes yes yes    322  0\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    327  0\nQGGITZ+LMMonoLt10-Bold               Type 1            Custom           yes yes yes    332  0\nBTAUZH+LMRoman10-Italic              Type 1            Custom           yes yes yes    372  0\n",
+  "font_report": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    168  0\nVDPOCZ+LMSans10-Bold                 Type 1            Custom           yes yes yes    170  0\nSCZOZA+LMRoman10-Bold                Type 1            Custom           yes yes yes    171  0\nTUQCHF+LMRoman7-Regular              Type 1            Custom           yes yes yes    172  0\nCKLDUR+LMRoman6-Regular              Type 1            Custom           yes yes yes    173  0\nVYIJDW+LMRoman8-Regular              Type 1            Custom           yes yes yes    175  0\nYPARBQ+LMMathItalic10-Regular        Type 1            Custom           yes yes yes    250  0\nLRWVAJ+LMMathItalic7-Regular         Type 1            Custom           yes yes yes    251  0\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    256  0\nLPFADT+LMMono10-Regular              Type 1            Custom           yes yes yes    257  0\nLPFADT+LMMono10-Regular              Type 1            Custom           yes yes yes    279  0\nVNAUXW+LMMathItalic5-Regular         Type 1            Custom           yes yes yes    280  0\nKGBKQO+LMMathSymbols5-Regular        Type 1            Custom           yes yes yes    281  0\nJSJUUI+LMMathSymbols10-Regular       Type 1            Custom           yes yes yes    282  0\nWNWPBE+LMMathExtension10-Regular     Type 1            Custom           yes yes yes    325  0\nTUQCHF+LMRoman7-Regular              Type 1            Custom           yes yes yes    326  0\nKLYTYK+LMRoman10-Regular             Type 1            Custom           yes yes yes    331  0\nQGGITZ+LMMonoLt10-Bold               Type 1            Custom           yes yes yes    336  0\nBTAUZH+LMRoman10-Italic              Type 1            Custom           yes yes yes    376  0\n",
   "reference_start_pages": [
-    21
+    22
   ],
   "appendix_start_pages": [
-    23
+    24
   ],
   "render": {
     "tool": "pdftoppm",
     "dpi": 110,
-    "pages_rendered": 27
+    "pages_rendered": 28
   },
   "visual_review": {
     "status": "INSPECTED",
     "reviewer": "AI assistant visual inspection; not an independent human review",
-    "checked_at_utc": "2026-11-28T04:12:29.622309+00:00",
+    "checked_at_utc": "2026-11-29T07:20:23.310453+00:00",
     "pages_inspected": [
       1,
       2,
@@ -111,41 +112,27 @@
       24,
       25,
       26,
-      27
+      27,
+      28
     ],
     "full_page_images_inspected": [
       1,
-      5,
-      8,
       11,
-      12,
-      15,
-      25,
-      26,
-      27
+      26
     ],
-    "method": "A separate AI assistant inspected all three 9-page contact sheets and the listed full-page images, including first-page disclosure, formulas, code, new development paragraphs, and appendix table continuation.",
-    "observations": "No clipped text, overlap, missing glyphs, wrong page numbers or lost table content observed. Page 27 contains the complete final Eywa row with a repeated table header and substantial white space; this valid continuation was retained without shortening scientific qualifications or changing official typography."
+    "method": "All pages rendered at 110 dpi and inspected in contact sheets; selected full-page images checked for revised disclosure, S1/S2 engineering paragraphs, and provenance-table wrapping.",
+    "observations": "No clipped text, overlaps, broken formulas, or missing glyphs observed. The complete AI-use footnote remains on page 1. Provenance paths and repeated table headers fit within the official layout. Final-page table and bibliography continuation retain white space without reducing typography."
   },
   "anonymity_limit": "A direct-string and metadata scan is not a human anonymity review.",
   "scientific_readiness": "NOT_READY",
-  "human_origin": "UNRESOLVED",
+  "final_author_review_and_approval": "PENDING",
   "submitted": false,
-  "previous_pages": 26,
-  "changed_pages": [
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20,
-    25,
-    26,
-    27
-  ]
+  "machine_check_refinement": "Disclosure matching restores line-end hyphenation before comparing required phrases; the PDF was not changed to satisfy the checker.",
+  "private_author_identifier_screen": {
+    "status": "PASS",
+    "known_private_identifiers_checked": 6,
+    "matches": 0,
+    "identifiers_published": false,
+    "scope": "Review PDF text, metadata, links, and all textual ZIP members; bounded mechanical check."
+  }
 }

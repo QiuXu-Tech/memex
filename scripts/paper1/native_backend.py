@@ -31,7 +31,7 @@ import paired_runtime as paired
 import reader_profile as reader
 import preparation_policy
 from deepseek_native_relay import DeepSeekRelay
-from public_workspace import PublicWorkspace, SandboxRunner, WORKFLOW
+from public_workspace import PublicWorkspace, SandboxRunner, WORKFLOW, WORKSPACE_IO_POLICY
 from rawrag_controller import run_bound_retrieval
 
 HOST = runpy.run_path(str(HERE.parent / 'codex-retention-host.py'))
@@ -44,6 +44,17 @@ BASE = ('Work only on the supplied local public task. Use only the five provided
 PREPARATION_PAGING = (' File read offset and limit are UTF-8 byte counts, not line numbers. '
     'Choose a useful page from the listed file size, up to 4000 bytes; continue using next_offset when needed. '
     'Avoid repeated tiny reads of the same file. All original tool and source-byte limits still apply.')
+WORKSPACE_IO_INSTRUCTIONS = (' File read offsets are UTF-8 byte positions, not line numbers. '
+    'Read from offset 0 and continue using the returned next_offset; the tool chooses the bounded page size. '
+    'An already_returned result refers to an unchanged page already in this conversation; use that evidence '
+    'and its next_offset instead of requesting overlapping fragments. To edit an existing file, provide its '
+    'current expected_sha256 and a unique literal old_text copied from observed source, with content as the '
+    'replacement. Include surrounding text if the match is ambiguous; never calculate an edit byte range. '
+    'For a new file, expected_sha256 and old_text must both be null. All existing tool, byte and execution limits apply.')
+PREPARATION_REFERENCE_FEEDBACK = (' Preparation tool results include remaining local reference-token and '
+    'request limits. These are admission counters, not provider billing or a promise that the next growing '
+    'request will fit. Use the remaining budget to finish the requested edit, actual tests and local review '
+    'without repeatedly rereading unchanged source.')
 
 
 class BackendError(paired.RuntimeContractError):
@@ -63,6 +74,33 @@ def remaining(deadline):
     if value <= 0:
         raise BackendError('native_backend_deadline_exhausted')
     return value
+
+
+def preparation_budget_feedback(relay, scope_id, component, broker):
+    """Read the relay's local reference meter; never infer spend from usage.
+
+    This snapshot does not reserve, authorize or dispatch a request. Only the
+    relay's existing admission path can measure and admit the next full input.
+    """
+    state = relay.scope_states[scope_id]
+    phase = state['phases'][component]
+    limits = relay.phase_limits[component]
+    reference_left = min(limits['reference_input_tokens'] - phase['reference_input_tokens'],
+        relay.profile['reference_input_token_limit'] - state['reference_input_tokens'])
+    http_left = min(limits['http'] - phase['dispatches'],
+                    relay.profile['max_http_dispatches'] - state['dispatches'])
+    records = [record for record in relay.records if record.get('scope_id') == scope_id
+        and record.get('component') == component and record.get('provider_dispatch_started') is True]
+    counts = broker.counters
+    return {'meter': 'local_reference_input_tokens', 'phase': component,
+        'reference_input_tokens': {'used': phase['reference_input_tokens'],
+            'limit': limits['reference_input_tokens'], 'remaining': max(0, reference_left)},
+        'http_requests_remaining': max(0, http_left),
+        'last_request_reference_input_tokens': records[-1]['intent']['reference_input_tokens'] if records else None,
+        'public_tool_calls_remaining': max(0, broker.limits['max_tool_calls'] - counts['tool_calls']),
+        'source_open_calls_remaining': max(0, broker.limits['max_source_open_calls'] - counts['source_open_calls']),
+        'source_open_bytes_remaining': max(0, broker.limits['max_source_open_bytes_total'] - counts['source_open_bytes']),
+        'scope_blocked': state['blocked']}
 
 
 def private_credential_provider(filename):
@@ -131,8 +169,9 @@ def stable_thread_state(response, thread_id, *, compaction_item=None, original_r
 
 class PublicNativeHost(HOST['Host']):
     """Actual JSON-RPC with a strict dynamic-tool boundary and one wall clock."""
-    def __init__(self, *args, deadline, broker=None, **kwargs):
+    def __init__(self, *args, deadline, broker=None, preparation_feedback=None, **kwargs):
         self.deadline, self.broker = deadline, broker
+        self.preparation_feedback = preparation_feedback
         self.active_turn_id = None
         self.answered = set()
         self.public_calls = []
@@ -163,6 +202,10 @@ class PublicNativeHost(HOST['Host']):
                         callId=params['callId'], tool=params['tool'], arguments=params['arguments'])
             self.broker.constrain_deadline(self.deadline)
             result = self.broker.call(params['tool'], params['arguments'])
+            if getattr(self, 'preparation_feedback', None) is not None:
+                # Keep the broker's result and its receipt digest intact. The
+                # separate feedback is retained in the actual host transcript.
+                result = {**result, 'preparation_budget': self.preparation_feedback()}
             self.public_calls.append({'tool': params['tool'], 'arguments': params['arguments'],
                                       'result': result, 'observedAt': datetime.now(timezone.utc).isoformat()})
             self.record('public_tool/response', threadId=self.tid, turnId=self.active_turn_id,
@@ -390,11 +433,18 @@ def usage_rows(records, output, component, *, source_ref='provider-dispatches.js
 class NativeBackend:
     evidence_origin = 'native_host'
 
-    def __init__(self, *, controller, settings, state_root, profile=None, preparation_profile=None):
+    def __init__(self, *, controller, settings, state_root, profile=None, preparation_profile=None,
+                 workspace_io_policy=None):
+        if workspace_io_policy not in (None, WORKSPACE_IO_POLICY):
+            raise BackendError('unsupported_workspace_io_policy')
         self.controller, self.settings = controller, settings
         self.profile = reader.load_profile() if profile is None else reader.load_profile(profile)
         self.preparation_profile = (None if preparation_profile is None else
             reader.load_preparation_profile(preparation_profile, common_profile=self.profile))
+        declared_io = (self.preparation_profile or {}).get('workspace_io_policy')
+        if declared_io != workspace_io_policy:
+            raise BackendError('preparation_workspace_io_policy_mismatch')
+        self.workspace_io_policy = workspace_io_policy
         self.state_root = paired.plain_path(state_root, exists=False)
         if self.state_root.exists():
             raise BackendError('fresh_backend_state_required')
@@ -413,16 +463,22 @@ class NativeBackend:
 
     def _preparation_scope(self, context):
         if getattr(self, 'preparation_profile', None) is not None:
-            return preparation_policy.native_scope_id(context['task'], context['replicate'])
+            policy = paired.policy_for_revision(self.preparation_profile['preparation_revision'])
+            return policy.native_scope_id(context['task'], context['replicate'])
         return paired.native_scope_id(context['task'], context['replicate'])
 
     def _scope(self, context):
         if 'checkpoint' in context:
+            expected_io = context['checkpoint'].get('workspace_io_policy')
+            if (expected_io != getattr(self, 'workspace_io_policy', None)
+                    or context.get('workspace_io_policy') != expected_io):
+                raise BackendError('workspace_io_context_binding_mismatch')
             return context['run_id']
         expected = self._preparation_scope(context)
         if getattr(self, 'preparation_profile', None) is not None and (
                 context.get('preparation_scope_id') != expected
-                or context.get('preparation_revision') != preparation_policy.REVISION):
+                or context.get('preparation_revision') != self.preparation_profile['preparation_revision']
+                or context.get('workspace_io_policy') != getattr(self, 'workspace_io_policy', None)):
             raise BackendError('preparation_context_binding_mismatch')
         return expected
 
@@ -465,9 +521,13 @@ class NativeBackend:
         logs = output / 'host'; logs.mkdir()
         host = None
         try:
+            feedback = None
+            if (broker is not None and 'checkpoint' not in context
+                    and getattr(self, 'workspace_io_policy', None) is not None):
+                feedback = lambda: preparation_budget_feedback(relay, self._scope(context), component, broker)
             host = PublicNativeHost(self.settings['codex'], reader.codex_flags(relay.base_url, profile=relay.profile),
                 cwd or self.state_root, logs, reader.host_environment(relay.local_token),
-                min(35, remaining(deadline)), deadline=deadline, broker=broker)
+                min(35, remaining(deadline)), deadline=deadline, broker=broker, preparation_feedback=feedback)
             host.rpc('initialize', {'clientInfo': {'name': 'memex_p1_paired', 'version': '1'},
                                    'capabilities': {'experimentalApi': True}})
             host.send({'method': 'initialized', 'params': {}})
@@ -488,7 +548,11 @@ class NativeBackend:
     def _options(self, workspace, *, broker=None, thread_id=None, preparation=False):
         options = {'model': 'deepseek-flash', 'modelProvider': reader.PROVIDER_ID,
             'cwd': str(workspace), 'approvalPolicy': 'never', 'sandbox': 'read-only', 'baseInstructions': BASE}
-        if preparation and self.preparation_profile is not None:
+        if getattr(self, 'workspace_io_policy', None) is not None:
+            options['baseInstructions'] += WORKSPACE_IO_INSTRUCTIONS
+            if preparation:
+                options['baseInstructions'] += PREPARATION_REFERENCE_FEEDBACK
+        elif preparation and self.preparation_profile is not None:
             options['baseInstructions'] += PREPARATION_PAGING
         if thread_id is not None:
             options['threadId'] = thread_id
@@ -568,10 +632,11 @@ class NativeBackend:
             raise BackendError('pinned_python_version_required_before_model')
         revision = None
         if 'checkpoint' not in context and self.preparation_profile is not None:
-            revision = preparation_policy.REVISION
-            native_limits = {'max_wall_seconds': preparation_policy.PHASE_LIMITS['prelude']['wall_seconds'],
-                'max_tool_calls': (preparation_policy.PHASE_LIMITS['prelude']['public_tool_call']
-                                   - preparation_policy.PHASE_LIMITS['prelude']['http'])}
+            revision = self.preparation_profile['preparation_revision']
+            policy = paired.policy_for_revision(revision)
+            native_limits = {'max_wall_seconds': policy.PHASE_LIMITS['prelude']['wall_seconds'],
+                'max_tool_calls': (policy.PHASE_LIMITS['prelude']['public_tool_call']
+                                   - policy.PHASE_LIMITS['prelude']['http'])}
             if limits is not None:
                 for key, value in limits.items():
                     native_limits[key] = min(value, native_limits.get(key, value))
@@ -579,7 +644,7 @@ class NativeBackend:
         broker = PublicWorkspace(context['task']['public_path'], output / 'workspace', output / 'public-observer',
             authorize_operation=self._tool_admission(context), limits=limits, sandbox=self._sandbox(task_id, output),
             python=self.settings['tasks'][task_id]['python'], source_snapshot=source, expected_snapshot_sha256=expected,
-            preparation_revision=revision)
+            preparation_revision=revision, workspace_io_policy=getattr(self, 'workspace_io_policy', None))
         return broker
 
     def _response(self, value, output, *, records=None, component=None, extra_usage=None):

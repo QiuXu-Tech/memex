@@ -49,9 +49,9 @@ def main() -> None:
     manifest = {
         "schema": 1, "status": "NOT_READY_NOT_SUBMITTED",
         "kind": "document_source_only", "template_commit": "7bf90efe3a0debbba703c05c43f3ff7e4d4a2992",
-        "human_origin_condition": "UNRESOLVED", "scientific_artifact_complete": False,
+        "final_author_review_and_approval": "PENDING", "scientific_artifact_complete": False,
         "files": records,
-        "excluded_controller_material": ["author/contribution worksheet", "cover-letter draft",
+        "excluded_controller_material": ["private author records", "cover-letter draft",
                                          "canonical identifying provenance", "evaluator/gold data",
                                          "raw datasets", "credentials", "model execution services"],
     }
@@ -91,6 +91,9 @@ def main() -> None:
         ("public_base_test_preparation", "docs/research/p1-evidence-verification/artifacts/authorized-batch1/python-workflows/summary.json"),
         ("readonly_native_development", "docs/research/p1-evidence-verification/artifacts/readonly-native/attempt-01/summary.json"),
         ("readonly_native_usage_audit", "docs/research/p1-evidence-verification/artifacts/readonly-native/usage-audit.json"),
+        ("native_s1_preparation_observations", "docs/research/p1-evidence-verification/artifacts/native-supplement-01/observations.json"),
+        ("native_s2_preparation_report", "docs/research/p1-evidence-verification/artifacts/native-supplement-02/execution-report.md"),
+        ("native_s2_preparation_observations", "docs/research/p1-evidence-verification/artifacts/native-supplement-02/execution-result.json"),
     ]
     for category, relative in paths:
         path = REPO / relative
@@ -109,15 +112,15 @@ def main() -> None:
         "document_qa_pdf_sha256": qa["pdf_sha256"],
         "available_controller_material": available,
         "outstanding_scientific_categories": [
-            "Verified human-origin and contribution record; factual author declarations.",
+            "Completed author-account preparation, applicable declarations, and final manuscript review and approval.",
             "Accepted/frozen P1 workflow definitions and public/evaluator separation.",
-            "Independent human labels and adjudication with permitted review access.",
+            "Validated independent truth evidence and the frozen label/oracle contract with permitted review access.",
             "Immutable implementation/configuration snapshot covering the actual final study.",
             "All scheduled attempts, failures, native receipts, delivered evidence, and scored outcomes.",
             "Reconciled resource meters/rates and complete uncertainty/outcome analysis, or narrowed claims.",
-            "Human source-rights/anonymity review and exact final author-approved artifact hashes.",
+            "Source-rights/anonymity review and exact final author-approved artifact hashes.",
         ],
-        "human_origin_condition": "UNRESOLVED", "complete_study_artifact": False,
+        "final_author_review_and_approval": "PENDING", "complete_study_artifact": False,
         "scientific_effect_claim": None, "submission_action_performed": False,
     }
     (HERE / "supplementary-manifest.json").write_text(json.dumps(supplementary, indent=2) + "\n")

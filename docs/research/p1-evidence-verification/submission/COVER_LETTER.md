@@ -6,7 +6,7 @@ This is an editable preparation draft, not a submission or a message to the edit
 
 Dear TMLR Editors,
 
-[After the real authors have approved an exact completed manuscript and authorized submission: Please consider **When to Reopen the Source: Evidence Verification after Native Agent Compaction** for publication in Transactions on Machine Learning Research.]
+[After the author has approved an exact completed manuscript and authorized submission: Please consider **When to Reopen the Source: Evidence Verification after Native Agent Compaction** for publication in Transactions on Machine Learning Research.]
 
 The paper's research question is whether explicit source qualification improves an agent's decisions after native context compaction when strong retrieval over the same original history is already available. The proposed method distinguishes relevant evidence from evidence that remains applicable to the current artifact and source state. Its intended contribution is an empirically tested interface and its operating limits, rather than a priority claim for selective retrieval, provenance, or version watermarks.
 
@@ -20,7 +20,7 @@ The relationship to prior work is central to the study. Raw-RAG is the intended 
 
 **Author information and required declarations:** This draft is being prepared for a single author, whose identity, affiliation, and contact details are recorded privately. The author reports no funding, related interests, or related published, submitted, or preprint work. Submission-account details, applicable ethics and release-rights information, and final manuscript approval remain in preparation.
 
-[Only after it is true: The real authors confirm the statements required by TMLR's policies and the submission form.]
+[Only after it is true: The author confirms the statements required by TMLR's policies and the submission form.]
 
 Sincerely,
 

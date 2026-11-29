@@ -98,13 +98,20 @@ def strict_json(raw):
 
 def validate_profile(profile):
     if isinstance(profile, dict) and (profile.get('kind') == 'p1-deepseek-native-preparation-profile'
-            or 'preparation_revision' in profile or 'phase_limits' in profile):
-        policy = runpy.run_path(str(Path(__file__).with_name('preparation_policy.py')))
+            or 'preparation_revision' in profile or 'phase_limits' in profile or 'workspace_io_policy' in profile):
+        files = {'p1-native-preparation-s2': ('preparation_policy.py', 'invalid_s2_preparation_profile'),
+                 'p1-native-preparation-s3': ('preparation_policy_s3.py', 'invalid_s3_preparation_profile')}
+        revision = profile.get('preparation_revision')
+        selected = files.get(revision) if isinstance(revision, str) else None
+        if selected is None:
+            raise RelayError('unsupported_preparation_revision')
+        filename, code = selected
+        policy = runpy.run_path(str(Path(__file__).with_name(filename)))
         common = strict_json(Path(__file__).with_name('deepseek-reader-profile.json').read_text(encoding='utf-8'))
         try:
             policy['validate_profile'](profile, common)
         except (ValueError, TypeError):
-            raise RelayError('invalid_s2_preparation_profile') from None
+            raise RelayError(code) from None
         return strict_json(canonical(profile))
     required = {"schema_version", "kind", "provider", "model", "endpoint", "max_request_bytes",
         "max_response_bytes", "timeout_seconds", "max_output_tokens", "max_model_input_tokens",

@@ -24,6 +24,7 @@ MAX_RUNTIME_BYTES = 64 * 1024 * 1024
 MAX_RUNTIME_FILES = 4096
 BATCH_ID = 'p1-20261128-approved-batch1'
 KIND = 'p1_native_prior_chat_permit'
+S3_POLICY_PATH = 'scripts/paper1/preparation_policy_s3.py'
 SCOPE = {'mode': 'prior_chat_authorization', 'host_auth': 'chatgpt',
          'mcp_server': 'memex', 'tools': ['run_current_tests', 'record_decision'],
          'api_access': False, 'persistent_grant': False}
@@ -126,11 +127,13 @@ def _canonical_root(value):
     return root
 
 
-def _runtime_paths(root):
+def _runtime_paths(root, *, include_s3=False):
     package = _under(root, 'packages/memex-core')
     if not package.is_dir():
         raise PermitError('memex_runtime_missing')
     paths = set(MANDATORY)
+    if include_s3:
+        paths.add(S3_POLICY_PATH)
     for entry in package.rglob('*'):
         if entry.is_symlink():
             raise PermitError('symlink_forbidden')
@@ -144,11 +147,13 @@ def _runtime_paths(root):
     return paths
 
 
-def runtime_manifest(source_root):
+def runtime_manifest(source_root, *, preparation_revision=None):
     """Read-only helper for the trusted issuer; no permit or state is created."""
+    if preparation_revision not in (None, 'p1-native-preparation-s2', 'p1-native-preparation-s3'):
+        raise PermitError('unsupported_preparation_revision')
     root = _canonical_root(source_root)
     result, total = {}, 0
-    for relative in sorted(_runtime_paths(root)):
+    for relative in sorted(_runtime_paths(root, include_s3=preparation_revision == 'p1-native-preparation-s3')):
         content = _regular_bytes(_under(root, relative))
         total += len(content)
         if total > MAX_RUNTIME_BYTES:
@@ -264,7 +269,8 @@ def admit_permit(path, expected_sha256, *, output, model, wall_seconds, source_r
     attempt_id = _reservation(permit['reservation'], permit['authorization_sha256'])
     _deadline(permit, wall_seconds, time.time_ns())
     manifest = permit['runtime_sha256']
-    if not isinstance(manifest, dict) or set(manifest) != _runtime_paths(root):
+    include_s3 = isinstance(manifest, dict) and S3_POLICY_PATH in manifest
+    if not isinstance(manifest, dict) or set(manifest) != _runtime_paths(root, include_s3=include_s3):
         raise PermitError('runtime_manifest_coverage_mismatch')
     verified = {}
     total = 0
@@ -277,7 +283,7 @@ def admit_permit(path, expected_sha256, *, output, model, wall_seconds, source_r
             raise PermitError('runtime_byte_limit')
         if hashlib.sha256(content).hexdigest() != expected:
             raise PermitError('runtime_hash_mismatch')
-        if relative in {'scripts/paper1/batch_limits.py', 'scripts/paper1/preparation_policy.py'}:
+        if relative in {'scripts/paper1/batch_limits.py', 'scripts/paper1/preparation_policy.py', S3_POLICY_PATH}:
             verified[relative] = content
     # Execute only the already hash-verified local validator. Its __main__ does
     # not run; no journal, provider or credential operation occurs here.
@@ -288,6 +294,14 @@ def admit_permit(path, expected_sha256, *, output, model, wall_seconds, source_r
         policy = {'__file__': str(root / policy_name), '__name__': '_p1_permit_verified_preparation_policy'}
         exec(compile(verified[policy_name], str(root / policy_name), 'exec'), policy)
         namespace['_VERIFIED_PREPARATION_POLICY'] = policy
+        # An absent binding is explicit: a legacy permit must never make the
+        # validator fall back to reading an unverified optional S3 module.
+        namespace['_VERIFIED_PREPARATION_POLICY_S3'] = None
+        if include_s3:
+            policy3 = {'__file__': str(root / S3_POLICY_PATH),
+                       '__name__': '_p1_permit_verified_preparation_policy_s3'}
+            exec(compile(verified[S3_POLICY_PATH], str(root / S3_POLICY_PATH), 'exec'), policy3)
+            namespace['_VERIFIED_PREPARATION_POLICY_S3'] = policy3
         exec(compile(verified[name], str(root / name), 'exec'), namespace)
         namespace['validate_authorization'](strict_json(auth_raw))
     except Exception as exc:

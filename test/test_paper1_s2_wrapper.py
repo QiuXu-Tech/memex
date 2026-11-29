@@ -168,7 +168,34 @@ class SupplementWrapperTests(unittest.TestCase):
                 with self.assertRaises((ValueError,OSError)):
                     self.m._inputs(**self.kwargs)
 
-    def run_selected(self, *, run, **kwargs):
+    def retained_dispatch(self, relay, *, blocked=False, usage_complete=True, tamper=False,
+                          receipt_decision='continue', omit_scope_blocked=False):
+        """A closed local audit fixture; no server, credential or model is used."""
+        usage={'input_tokens':100,'cached_input_tokens':20,'output_tokens':4}
+        value={'schema_version':1,'kind':'p1-deepseek-dispatch-result',
+            'transport_id':'fixture-transport','relay_source_sha256':'f'*64,
+            'config_sha256':self.m.native.paired.digest(relay.profile),
+            'scope_id':'fixture-scope','dispatch_id':'fixture-dispatch','intent_sha256':'1'*64,
+            'request_sha256':'2'*64,'provider_dispatch_started':True,
+            'status':'completed','usage':usage,'usage_complete':usage_complete,
+            'terminal_event':'response.completed','response_sha256':'3'*64,
+            'response_bytes':123,'error_code':None}
+        immutable=relay.output/'dispatches/fixture-dispatch.json'
+        immutable.parent.mkdir(); immutable.write_text(json.dumps(value)+'\n')
+        digest=self.sha(immutable)
+        record={**value,'completion_record_sha256':digest,
+            'completion_receipt':{'schema_version':1,'kind':'p1-dispatch-completion-receipt',
+                'dispatch_id':'fixture-dispatch','intent_sha256':'1'*64,
+                'record_sha256':digest,'decision':receipt_decision,'admission_id':'fixture-admission'}}
+        relay.records.append(record)
+        observed={'closed':True,'records':relay.records,'config_sha256':value['config_sha256'],
+            'scopes':{'fixture-scope':{'blocked':blocked,'usage_complete':usage_complete,
+                'block_reason':'phase_reference_input_budget_exhausted' if blocked else None}}}
+        if omit_scope_blocked:observed['scopes']['fixture-scope'].pop('blocked')
+        (relay.output/'relay-state.json').write_text(json.dumps(observed)+'\n')
+        if tamper:immutable.write_text(json.dumps({**value,'usage':{**usage,'input_tokens':101}})+'\n')
+
+    def run_selected(self, *, run, fixture_preparation_status='completed', fixture_relay=None, **kwargs):
         if not run:
             return {'dispatch_ready':True,'blockers':[]}
         task,rep=kwargs['task_id'],kwargs['replicate']; self.calls.append((task,rep))
@@ -181,14 +208,21 @@ class SupplementWrapperTests(unittest.TestCase):
                 'config_sha256':self.m.native.paired.digest(profile)}))
             (folder/'immutable-proof.json').write_bytes(self.raw)
             relays.append(SimpleNamespace(output=folder,profile=profile,records=[]))
+        if fixture_relay is not None:fixture_relay(relays[0])
         output=Path(kwargs['output']); (output/'block').mkdir(parents=True)
-        preparation={'status':'completed','checkpoint_sha256':'d'*64,'sealed_checkpoint_sha256':'e'*64}
-        confirmation={**preparation,'confirmed':True,'scope_id':self.status['native_supplement2_available_grants'][len(self.calls)-1]['scope_id']}
-        (output/'block/preparation-confirmation.json').write_text(json.dumps(confirmation))
-        (output/'block/preparation-outcome.json').write_text(json.dumps(confirmation))
-        result={'status':'selected_components_completed','selected_execution_complete':True,
+        prepared=fixture_preparation_status=='completed'
+        preparation={'status':fixture_preparation_status}
+        if prepared:
+            preparation.update(checkpoint_sha256='d'*64,sealed_checkpoint_sha256='e'*64)
+            confirmation={**preparation,'confirmed':True,'scope_id':self.status['native_supplement2_available_grants'][len(self.calls)-1]['scope_id']}
+            (output/'block/preparation-confirmation.json').write_text(json.dumps(confirmation))
+            (output/'block/preparation-outcome.json').write_text(json.dumps(confirmation))
+        result={'status':'selected_components_completed' if prepared else 'selected_components_incomplete',
+            'selected_execution_complete':prepared,
             'backend_closed':True,'execution':{'preparation':preparation,
-                'arms':{arm:{'status':'completed','task_tests_passed':False,'quality_score':0} for arm in ('A','C','D')}}}
+                'arms':{arm:{'status':'completed' if prepared else 'not_dispatched_preparation_incomplete',
+                    'task_tests_passed':False if prepared else None,'quality_score':0 if prepared else None}
+                    for arm in ('A','C','D')}}}
         result['execution']['arms']['B']={'status':'not_dispatched_dependency_blocked',
             'attempt_created':False,'scope_reserved':False,'model_requests':0}
         try:
@@ -288,6 +322,127 @@ class SupplementWrapperTests(unittest.TestCase):
         self.assertEqual(report['stop_reason'],'preparation_incomplete')
         self.assertEqual(report['remaining_blocks_not_dispatched'],3)
 
+    def test_budget_stopped_preparation_retains_complete_export_and_usage_without_success(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_preparation_status='capture_incomplete',
+            fixture_relay=lambda relay:self.retained_dispatch(relay,blocked=True))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(report['stop_reason'],'preparation_incomplete')
+        self.assertEqual(report['status'],'stopped')
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['remaining_blocks_not_dispatched'],3)
+        block=report['blocks'][0]
+        self.assertEqual(block['preparation_status'],'capture_incomplete')
+        self.assertFalse(block['protocol_complete']); self.assertFalse(block['quality_scored'])
+        self.assertEqual(block['evidence_export_status'],'completed')
+        self.assertEqual(block['transport_export_status'],'completed')
+        self.assertTrue(block['provider_usage_complete'])
+        self.assertTrue(block['relay_scope_blocked'])
+        self.assertEqual(block['cash_billing_status'],'not_verified_by_transport')
+        self.assertIsNone(report['ledger']['actual_added_cash_total'])
+        result=json.loads((self.run_root/'receipts/w-101-r1-result.json').read_text())
+        self.assertNotIn('artifact_error',result)
+        self.assertFalse(result['selected_execution_complete'])
+        for arm in ('A','C','D'):
+            self.assertEqual(result['execution']['arms'][arm]['status'],'not_dispatched_preparation_incomplete')
+        manifest=json.loads((self.run_root/'export-manifest.json').read_text())
+        self.assertEqual(len(manifest['transports']),2)
+        transport=next(row for row in manifest['transports'] if row['role']=='native-preparation')
+        self.assertTrue(transport['provider_accounting_confirmed'])
+        self.assertTrue(transport['provider_usage_complete'])
+        self.assertTrue(transport['relay_scope_blocked'])
+        self.assertEqual(transport['scope_block_reasons'],['phase_reference_input_budget_exhausted'])
+        self.assertIsNone(transport['accounting_error'])
+        self.assertEqual(transport['cash_billing_status'],'not_verified_by_transport')
+        for row in manifest['files']:
+            self.assertEqual(self.sha(self.run_root/row['path']),row['sha256'])
+        self.assertEqual((self.ledger_dir/'events.jsonl').read_bytes(),self.raw)
+
+    def test_complete_copy_with_unconfirmed_usage_stops_successor_without_export_error(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,usage_complete=False))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'relay_scope_usage_unconfirmed')
+        self.assertFalse(report['blocks'][0]['protocol_complete'])
+        self.assertFalse(report['blocks'][0]['provider_usage_complete'])
+        self.assertEqual(report['blocks'][0]['transport_export_status'],'completed')
+        self.assertEqual(report['blocks'][0]['evidence_export_status'],'completed')
+        result=json.loads((self.run_root/'receipts/w-101-r1-result.json').read_text())
+        self.assertNotIn('artifact_error',result)
+        self.assertIsNone(report['ledger']['actual_added_cash_total'])
+
+    def test_blocked_scope_cannot_advance_even_with_complete_preparation_and_usage(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,blocked=True))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'relay_scope_blocked')
+        self.assertFalse(report['blocks'][0]['protocol_complete'])
+        self.assertTrue(report['blocks'][0]['provider_usage_complete'])
+
+    def test_blocked_receipt_keeps_complete_usage_but_independently_stops_without_scope_flag(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,
+                receipt_decision='blocked',omit_scope_blocked=True))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['status'],'stopped')
+        self.assertEqual(report['stop_reason'],'controller_completion_blocked')
+        block=report['blocks'][0]
+        self.assertTrue(block['provider_usage_complete'])
+        self.assertFalse(block['relay_scope_blocked'])
+        self.assertTrue(block['completion_receipt_blocked'])
+        self.assertFalse(block['protocol_complete'])
+        self.assertEqual(block['transport_export_status'],'completed')
+        self.assertEqual(block['evidence_export_status'],'completed')
+        self.assertIsNone(report['ledger']['actual_added_cash_total'])
+        inventory=json.loads((self.run_root/'evidence/w-101-r1/transport-inventory.json').read_text())
+        row=next(row for row in inventory['transports'] if row['role']=='native-preparation')
+        self.assertTrue(row['provider_accounting_confirmed'])
+        self.assertTrue(row['provider_usage_complete'])
+        self.assertTrue(row['completion_receipt_blocked'])
+        self.assertIsNone(row['accounting_error'])
+
+    def test_blocked_receipt_with_complete_usage_does_not_replace_preparation_failure(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_preparation_status='capture_incomplete',
+            fixture_relay=lambda relay:self.retained_dispatch(relay,blocked=True,receipt_decision='blocked'))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(report['stop_reason'],'preparation_incomplete')
+        self.assertTrue(report['blocks'][0]['provider_usage_complete'])
+        self.assertTrue(report['blocks'][0]['relay_scope_blocked'])
+        self.assertTrue(report['blocks'][0]['completion_receipt_blocked'])
+        self.assertEqual(self.calls,[('w-101',1)])
+
+    def test_unknown_completion_decision_stays_unconfirmed_and_stops(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,receipt_decision='unrecognized'))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(report['stop_reason'],'relay_provider_accounting_unconfirmed')
+        self.assertFalse(report['blocks'][0]['provider_usage_complete'])
+        self.assertEqual(self.calls,[('w-101',1)])
+
+    def test_blocked_receipt_cannot_bypass_immutable_completion_hash(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,receipt_decision='blocked',tamper=True))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(report['stop_reason'],'relay_immutable_completion_mismatch')
+        self.assertFalse(report['blocks'][0]['provider_usage_complete'])
+        self.assertTrue(report['blocks'][0]['completion_receipt_blocked'])
+        self.assertEqual(report['blocks'][0]['transport_export_status'],'completed')
+        self.assertEqual(self.calls,[('w-101',1)])
+
+    def test_tampered_completion_is_exported_as_unconfirmed_and_stops_successor(self):
+        self.driver.side_effect=lambda **kwargs:self.run_selected(**kwargs,
+            fixture_relay=lambda relay:self.retained_dispatch(relay,tamper=True))
+        report=self.m.run_batch(run=True,**self.kwargs)
+        self.assertEqual(self.calls,[('w-101',1)])
+        self.assertEqual(report['stop_reason'],'relay_immutable_completion_mismatch')
+        self.assertFalse(report['blocks'][0]['provider_usage_complete'])
+        self.assertEqual(report['blocks'][0]['transport_export_status'],'completed')
+        self.assertIsNone(report['ledger']['actual_added_cash_total'])
+
     def test_export_failure_stops_later_blocks(self):
         with mock.patch.object(self.m,'_export_backend',side_effect=RuntimeError('/private/fixture')):
             report=self.m.run_batch(run=True,**self.kwargs)
@@ -345,7 +500,7 @@ class SupplementWrapperTests(unittest.TestCase):
             self.m._copy_tree(source,self.root/'export')
         self.assertFalse((self.root/'export/aliased-input').exists())
 
-    def test_export_gate_reads_usage_and_completion_before_accepting_closed_transport(self):
+    def test_export_reports_unconfirmed_usage_without_mislabeling_the_file_copy(self):
         state=self.root/'unsafe-state'; state.mkdir()
         folder=state/'relay'; folder.mkdir()
         profile=self.m.native.reader.load_profile()
@@ -355,8 +510,16 @@ class SupplementWrapperTests(unittest.TestCase):
             'config_sha256':self.m.native.paired.digest(profile)}))
         instance=SimpleNamespace(state_root=state,all_relays=(SimpleNamespace(output=folder,
             profile=profile,records=records),))
-        with self.assertRaisesRegex(ValueError,'relay_provider_accounting_unconfirmed'):
-            self.m._export_backend(instance,self.root/'unsafe-export')
+        try:
+            rows=self.m._export_backend(instance,self.root/'unsafe-export')
+        except ValueError as error:
+            self.fail('a copied audit with missing usage was mislabeled as export failure: '+str(error))
+        self.assertEqual(len(rows),1)
+        self.assertFalse(rows[0]['provider_usage_complete'])
+        self.assertFalse(rows[0]['provider_accounting_confirmed'])
+        self.assertEqual(rows[0]['accounting_error'],'relay_provider_accounting_unconfirmed')
+        self.assertEqual((self.root/'unsafe-export/backend/relay/relay-state.json').read_bytes(),
+                         (folder/'relay-state.json').read_bytes())
 
 
 if __name__=='__main__':unittest.main()

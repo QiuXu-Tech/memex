@@ -118,7 +118,10 @@ def _fresh_paths(state_root, output, protected):
 def _required_scopes(task, replicate, profile_hash, *, arms=paired.ARMS, preparation_profile=None):
     deepseek = {'provider': 'deepseek', 'model': 'deepseek-flash',
         'endpoint': 'https://api.deepseek.com/responses', 'config_sha256': profile_hash}
-    native = (paired.preparation.native_scope_id(task, replicate) if preparation_profile is not None
+    policy = paired.policy_for_revision(preparation_profile.get('preparation_revision')) if preparation_profile is not None else None
+    if preparation_profile is not None and policy is None:
+        raise DriverError('preparation_revision_required')
+    native = (policy.native_scope_id(task, replicate) if policy is not None
               else paired.native_scope_id(task, replicate))
     native_provider = ({**deepseek, 'config_sha256': paired.digest(preparation_profile)}
                        if preparation_profile is not None else deepseek)
@@ -141,6 +144,19 @@ def _check_scopes(specs, required, task, replicate, status):
     controller = controller_api.CanonicalPairedController(specs, repo_root=ROOT, run=False)
     if not set(required) <= set(specs):
         raise DriverError('selected_block_scope_specs_missing')
+    s3 = (paired.policy_for_revision('p1-native-preparation-s3')
+          if any(name.startswith('p1-native-s3-') and binding['kind'] == 'native'
+                 for name, binding in required.items()) else None)
+    if s3 is not None:
+        units = {binding['unit'] for binding in required.values() if binding['kind'] == 'method'}
+        if (len(required) != 4 or units != set(s3.METHOD_UNITS)
+                or s3.native_scope_id(task, replicate) not in required):
+            raise DriverError('s3_exact_development_selection_required')
+        attempts = status.get('attempts', {})
+        if any(name in attempts for name in required) or any(
+                attempt.get('kind') == 'method' and attempt.get('unit_key') in units
+                for attempt in attempts.values()):
+            raise DriverError('s3_selected_scope_already_consumed')
     total = 0
     for name, binding in required.items():
         spec = specs[name]
@@ -153,11 +169,20 @@ def _check_scopes(specs, required, task, replicate, status):
                     for provider in spec['providers']]
         if sorted(declared, key=lambda row: row['provider']) != sorted(binding['providers'], key=lambda row: row['provider']):
             raise DriverError('selected_block_provider_binding_mismatch')
+        if s3 is not None and spec['kind'] == 'method':
+            if controller_api.BATCH['fen'](spec['upper_bound_cny']) != s3.METHOD_CASH_FEN:
+                raise DriverError('s3_method_cash_envelope_mismatch')
+            controller.ledger._public_binding(spec['unit'], spec['public_path'])
         total += controller_api.BATCH['fen'](spec['upper_bound_cny'])
     if total > controller_api.BATCH['fen'](status['remaining_cash_capacity']):
         raise DriverError('whole_block_cash_envelope_does_not_fit')
     for name, binding in required.items():
         spec = specs[name]
+        if s3 is not None and spec['kind'] == 'method':
+            # Only static source/config/price/quota checks are meaningful before
+            # the new parent exists. Actual method admission still requires the
+            # sealed S3 parent and the preceding completed method in the ledger.
+            continue
         # This uses the existing read-only reservation check. No provisional
         # checkpoint hash, fake receipt, reservation or fresh ledger is created.
         controller.ledger.reserve(kind=spec['kind'], attempt_id=name,
@@ -169,7 +194,8 @@ def _check_scopes(specs, required, task, replicate, status):
     return {'status': 'checked', 'selected_scope_count': len(required),
         'selected_total_upper_bound_cny': controller_api.BATCH['money'](total),
         'evidence_hashes_verified': True, 'pricing_truth_independently_verified': False,
-        'reservation_performed': False}
+        'reservation_performed': False,
+        **({'method_admission_deferred_until_confirmed_parent': True} if s3 is not None else {})}
 
 
 def _device(settings, tasks, profile, report, *, arms=paired.ARMS):
@@ -231,7 +257,7 @@ def _device(settings, tasks, profile, report, *, arms=paired.ARMS):
 
 def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, output=None,
              task_id='w-101', replicate=1, order=paired.ARMS, profile_path=reader.PROFILE,
-             development_selection=None, preparation_profile_path=None):
+             development_selection=None, preparation_profile_path=None, workspace_io_policy=None):
     report = {'schema_version': 1, 'kind': 'p1-native-driver-preflight', 'mode': 'check',
         'status': 'blocked', 'dispatch_ready': False, 'scientific_ready': False,
         'model_requests': 0, 'network_requests': 0, 'source_executions': 0,
@@ -284,6 +310,10 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
             'native_supplement2_attempts_reserved', 'native_supplement2_attempts_remaining',
             'native_supplement2_available_grants')
         checks['ledger'] = {key: status[key] for key in fields}
+        checks['ledger'].update({key: status[key] for key in (
+            'native_supplement3_active', 'native_supplement3_id', 'native_supplement3_sha256',
+            'native_supplement3_attempts_reserved', 'native_supplement3_attempts_remaining',
+            'native_supplement3_available_grants') if key in status})
         if status['native_attempts_remaining'] < 1:
             report['blockers'].append('native_attempt_budget_exhausted')
         if status['budget_breach_observed']:
@@ -311,20 +341,31 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
             if profile is None:
                 raise DriverError('common_reader_profile_required_for_preparation')
             preparation_profile = reader.load_preparation_profile(preparation_profile_path, common_profile=profile)
+            paired.validate_workspace_io_policy(preparation_profile['preparation_revision'], workspace_io_policy)
+            if (preparation_profile['preparation_revision'] == 'p1-native-preparation-s3'
+                    and development_selection is None):
+                raise DriverError('s3_exact_development_selection_required')
             inputs[str(preparation_profile_path)] = paired.file_sha(preparation_profile_path)
             checks['preparation'] = {'status': 'configuration_verified',
-                'revision': paired.preparation.REVISION,
+                'revision': preparation_profile['preparation_revision'],
                 'profile_sha256': paired.digest(preparation_profile),
                 'common_reader_profile_unchanged': True, 'new_authorization_created': False}
+            if workspace_io_policy is not None:
+                checks['preparation']['workspace_io_policy'] = workspace_io_policy
         except (OSError, ValueError, KeyError) as error:
             report['blockers'].append(_code(error, 'preparation_profile_invalid'))
+    elif workspace_io_policy is not None:
+        report['blockers'].append('preparation_workspace_io_policy_mismatch')
     if relocation and profile and task_id in paired.PROJECTS and type(replicate) is int and replicate in (1, 2):
         source = next(row for row in relocation['tasks'] if row['task_id'] == task_id)
         task = {key: source[key] for key in ('task_id', 'project_id', 'public_path', 'public_sha256', 'taskpack_public_sha256')}
         task.update(original_request_sha256=paired.file_sha(Path(source['public_path']) / 'request.txt'),
                     shared_reader_config_sha256=paired.digest(profile))
-        report['required_scope_bindings'] = _required_scopes(task, replicate, paired.digest(profile), arms=arms,
-                                                            preparation_profile=preparation_profile)
+        try:
+            report['required_scope_bindings'] = _required_scopes(task, replicate, paired.digest(profile), arms=arms,
+                                                                preparation_profile=preparation_profile)
+        except (ValueError, TypeError, KeyError) as error:
+            report['blockers'].append(_code(error, 'preparation_task_binding_invalid'))
     settings = _load_local(settings_path, 'settings', report, inputs)
     if settings is not None:
         try:
@@ -369,7 +410,10 @@ def _inspect(*, settings_path=None, scope_specs_path=None, state_root=None, outp
         'scope_specs': specs, 'state_root': state_root, 'output': output, 'profile_path': profile_path,
         'input_files': inputs, 'relocation': relocation}
     if preparation_profile is not None:
-        context.update(preparation_profile_path=preparation_profile_path, preparation_revision=paired.preparation.REVISION)
+        context.update(preparation_profile_path=preparation_profile_path,
+                       preparation_revision=preparation_profile['preparation_revision'])
+    if workspace_io_policy is not None:
+        context['workspace_io_policy'] = workspace_io_policy
     return report, context
 
 
@@ -408,10 +452,14 @@ def run_block(*, run=False, **kwargs):
         controller = controller_api.CanonicalPairedController(context['scope_specs'], repo_root=ROOT, run=True)
         overlay = ({'preparation_profile': context['preparation_profile_path']}
                    if context.get('preparation_profile_path') is not None else {})
+        if context.get('workspace_io_policy') is not None:
+            overlay['workspace_io_policy'] = context['workspace_io_policy']
         backend = _new_backend(controller=controller, settings=context['settings'],
             state_root=context['state_root'], profile=context['profile_path'], **overlay)
         preparation_options = ({'preparation_revision': context['preparation_revision']}
                                if overlay else {})
+        if context.get('workspace_io_policy') is not None:
+            preparation_options['workspace_io_policy'] = context['workspace_io_policy']
         observed = paired.run_paired_block(context['task'], context['replicate'], backend, controller,
             context['output'], order=context['order'], execution_mode='live', **preparation_options)
         result['execution'] = observed
@@ -439,7 +487,9 @@ def main(argv=None):
     parser.add_argument('--scope-specs', type=Path)
     parser.add_argument('--profile', type=Path, default=reader.PROFILE)
     parser.add_argument('--preparation-profile', type=Path,
-        help='Explicit S2 native-only overlay; requires the independently activated supplemental grant')
+        help='Exact named native preparation profile; requires its independently activated grant')
+    parser.add_argument('--workspace-io-policy', choices=('bounded-pages-exact-text-v1',),
+        help='Required explicit shared tool schema for S3; unavailable to S2/default')
     parser.add_argument('--state-root', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--task', choices=tuple(paired.PROJECTS), default='w-101')
@@ -451,7 +501,7 @@ def main(argv=None):
         result = run_block(run=args.run, settings_path=args.settings, scope_specs_path=args.scope_specs,
             profile_path=args.profile, state_root=args.state_root, output=args.output,
             task_id=args.task, replicate=args.replicate, order=tuple(args.order.split(',')),
-            preparation_profile_path=args.preparation_profile)
+            preparation_profile_path=args.preparation_profile, workspace_io_policy=args.workspace_io_policy)
         print(paired.canonical(result))
         return 0 if not args.run or result.get('execution_complete') is True else 2
     except (OSError, ValueError, TypeError, KeyError):

@@ -1,6 +1,6 @@
 # TMLR official-template working draft
 
-**NOT READY — NOT SUBMITTED.** This package demonstrates the official review format. The template prints fixed review labels; they do not report an actual submission. The scientific content remains an expanded methods/protocol draft with unmeasured result cells. The human-origin condition and verified human authorship remain unresolved.
+**NOT READY — NOT SUBMITTED.** This package demonstrates the official review format. The template prints fixed review labels; they do not report an actual submission. The scientific content remains an expanded methods/protocol draft with unmeasured result cells. Final manuscript review and approval remain pending.
 
 ## Build
 
@@ -37,8 +37,8 @@ The default review option is used, with no `accepted` or `preprint` option. No c
 
 ## Known incompleteness
 
-- The first-page AI-use footnote describes substantive AI assistance and the unresolved human-origin condition. It does not claim completed human verification.
-- Human names, affiliations, contributions, funding, and acknowledgments are not invented.
+- The first-page AI-use footnote describes substantive AI assistance and the pending final manuscript review. It does not claim completed author verification.
+- Author identity and affiliation are withheld from the anonymous manuscript; the optional individual contribution section is omitted.
 - The identifying legacy project citation is replaced by an explicitly anonymized project record; its original provenance is retained outside this review package. A complete review-safe evidence release is still required.
 - Direct project-owner links and machine-private paths are screened mechanically. Human anonymity and rights review remain outstanding; a string scan cannot prove anonymity.
 - The source ZIP is a document-source artifact, not a complete experiment reproduction package. No result is inferred from successful compilation.

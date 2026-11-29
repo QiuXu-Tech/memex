@@ -1,14 +1,16 @@
 # P1 official-format submission preparation package
 
-**NOT READY — NOT SUBMITTED.** Document-format preparation is complete for the recorded working-paper version. It does not establish scientific readiness, human authorship, or compliance with the unresolved human-origin condition. No OpenReview submission, editor message, cover-letter delivery, or author declaration has been made. Status narrative updated **2026-11-29 (Asia/Shanghai)**; the manuscript, PDFs and document-source ZIP were not rebuilt or modified in this update.
+**NOT READY — NOT SUBMITTED.** Updated **2026-11-29 (Asia/Shanghai)**. The canonical manuscript, official review derivative and document-source ZIP have been synchronized and rebuilt. This is document preparation for a working draft: formal results, account preparation, final manuscript review and author approval remain incomplete. No OpenReview submission, editor message or cover-letter delivery has occurred.
 
 The canonical research document remains [manuscript.md](manuscript.md). The new TMLR derivative is separate and is regenerated only when the canonical record is deliberately updated. The earlier [submission plan](SUBMISSION.md) remains the broader readiness assessment.
 
-**All four authorized supplemental native attempts have ended, without a valid task-bound checkpoint.** Two stopped before any provider dispatch; the two Requests preparations each completed five DeepSeek calls and seven read-only public-tool calls before the sixth request was rejected locally by the cumulative reference-input budget. Their five generation starts were also exhausted. No files were written, no tests or reviews were run in those preparations, and none of the sixteen method units was dispatched or scored. All backends are closed; attempts are neither refunded nor automatically replenished. The final [execution record](artifacts/native-supplement-01/observations.json) and [status summary](REMAINING_WORK.md) retain the failures, known token counters and unknown actual spending.
+**The latest S2 batch stopped after its first preparation failed.** That block completed fourteen provider requests before the next request was rejected locally at the cumulative preparation-input boundary. It produced one unverified source edit, no test execution or recorded review, and no usable checkpoint. The other three S2 blocks were not run; none of the sixteen method units was dispatched or scored. The cumulative cash reservation upper bound is CNY 19.80, with CNY 80.20 remaining reservation capacity; actual spending is unknown. The [S2 execution report](artifacts/native-supplement-02/execution-report.md) preserves the original failure and distinguishes the budget stop from the secondary export-classification issue. The four earlier S1 failures remain in their [historical record](artifacts/native-supplement-01/observations.json). Consumed scopes are not replayed, and stopped S2 blocks are not automatically resumed.
 
 The fixed Raw-RAG Git checkout and its isolated private runtime binding are verified. [Development-assurance v2](ANNOTATION_V2.md) has completed 11 package reviews with 37 explicitly AI-assisted obligation drafts. The 22 blank human-v1 forms are not a prerequisite for development. Neither the new draft labels nor a successful engineering check establishes formal gold, an accepted research task, or a measured method effect. This completed round of execution does not establish successful native preparation or permission for another attempt.
 
-The [execution evidence index](artifacts/native-supplement-01/README.md) records deployment, accounting and original-versus-redacted export boundaries. The [next-step design diagnosis](NATIVE_NEXT_STEP.md) records the joint preparation constraints without changing a configuration, budget or grant.
+The [S1 evidence index](artifacts/native-supplement-01/README.md), [S2 execution report](artifacts/native-supplement-02/execution-report.md), and [current work summary](REMAINING_WORK.md) retain each stage separately. The older [design diagnosis](NATIVE_NEXT_STEP.md) is a historical S1 assessment, not authorization for another run.
+
+The subsequent [workspace repair](PREPARATION_REPAIR.md), [one-block P1-S3 proposal](NATIVE_SUPPLEMENT3.md), and [account-readiness update](ACCOUNT_READINESS_20261129.md) are separate preparation records. **S3 is unapproved, inactive, and unrun**; its candidate retains `approval=null` and `execution_authorized=false`. This summary update adds no experimental result and does not change the sealed PDFs or document-source ZIP.
 
 The [reference-source qualification](artifacts/remaining-completion-01/oracle-qualification-01/README.md) has now actually tested two bounded behavioral oracles: five pytest cases for Flask and five for the explicit-URL Requests v2. It retains 15 observer executions, five real isolation probes and an independently checked 282-record export. The original six-case Requests draft still has its observed fixed-source failure; the v2 revision and reduced scope are explicit. These tests qualify reference behavior and rejection controls, not the final artifacts of a method arm or a complete scientific endpoint.
 
@@ -29,7 +31,7 @@ The [reference-source qualification](artifacts/remaining-completion-01/oracle-qu
 | `submission/zip-rebuild-report.json` | Actual extraction and recompilation outside the project directory, with page/text/pixel comparison. | Document reproduction only; no research outcome reproduced. |
 | `submission/policy-provenance.json` | Five official policy-page retrieval records with dates and hashes. | Rules were checked; account/form eligibility was not. |
 | `submission/COVER_LETTER.md` | Substantive cover-letter draft with honest missing-evidence fields. | NOT SENT; whether a letter field is required remains unverified. |
-| [CONTRIBUTIONS.md](CONTRIBUTIONS.md) | Human-origin, authorship, contribution, and AI-use worksheet. | Unfilled factual declarations; excluded from anonymous sources. |
+| [CONTRIBUTIONS.md](CONTRIBUTIONS.md) | Short author-information and submission-preparation note. | Optional individual contribution section omitted; private facts are excluded from anonymous sources. |
 
 Files that require the final build are generated by the commands below; their current hashes and completion state are recorded in the build and QA reports. No filename alone establishes that a gate has passed.
 
@@ -51,7 +53,7 @@ Current rules relevant to this package were independently checked:
 | Claims and evidence | Formatting and local engineering checks do not satisfy the criterion that claims have convincing, clear support. | [T6] |
 | Licensing and publication | The journal's submission license applies when a paper is submitted; it does not grant rights to every third-party artifact. This preparation has not submitted the draft. | [T3] |
 
-The FAQ and editorial policy are reported together rather than silently treating one as a waiver of the other. The present package has not established the human origin of its ideas, claims, and results. The [contribution worksheet](CONTRIBUTIONS.md) asks for actual work records; a filled signature field or a rewritten disclosure cannot substitute for them.
+The optional Author Contributions section is omitted at the author's request; the anonymous draft has no named contribution section. This presentation choice does not change TMLR's authorship or AI-use policies. The first-page footnote accurately reports substantive AI assistance, and final manuscript review and approval remain pending. Basic author details and user-stated declarations are already retained privately. [T1][T4][T5]
 
 The official template repository's Apache 2.0 license is preserved. The bundled `fancyhdr.sty` has a separate LPPL 1.3-or-later notice, also retained. No blanket license is assigned here to upstream issue text, research data, or dependency code. [T1]
 
@@ -106,7 +108,7 @@ The archive command refuses a changed canonical source, changed compiled sources
 
 The current ZIP is a **document-source package**. It contains the review PDF, editable TeX/Markdown fragments, anonymous bibliography, pinned official assets/notices, compilation script, and a per-file inventory. It reproduces the format draft without needing the original project repository or controller-side derivation records. It does not execute a model, create host sessions, or recompute a study effect.
 
-The supplementary manifest separately inventories available development/protocol materials and outstanding research categories. Original project links, controller provenance, this human worksheet, cover-letter placeholders, evaluator/gold material, source clones with future history, credentials, and complete raw third-party datasets are excluded from the review-source ZIP. Exclusion is not a claim that all other material has passed rights or anonymity review.
+The supplementary manifest separately inventories available development/protocol materials and outstanding research categories. Original project links, controller provenance, private author records, cover-letter placeholders, evaluator/gold material, source clones with future history, credentials, and complete raw third-party datasets are excluded from the review-source ZIP. Exclusion is not a claim that all other material has passed rights or anonymity review.
 
 A completed scientific supplement still needs an immutable code/configuration snapshot, accepted workflow definitions, public/evaluator separation, a validated and frozen label/oracle contract with independent truth evidence, all scheduled first attempts and failures, actual delivered evidence, reproducible outcome analysis, usage reconciliation, and the permitted release/access mechanism. Existing developer tests, source candidates, environment qualifications, and host/component smoke records retain their own scope. The current v2 programmatic checks and AI-assisted drafts remain development material; their unmeasured semantic and hidden-behavior components cannot be relabeled as formal gold or outcomes.
 
@@ -116,44 +118,44 @@ Document QA checks the official file hashes, US Letter page size, first-page sta
 
 The canonical manuscript is retained as the expanded research record. This official-template derivative has not yet been condensed into a final findings-led paper. No page target justifies deleting necessary evidence, hiding failures, narrowing a denominator after observing results, or altering the official typography.
 
-### Completed checks for the unchanged PDF/ZIP revision
+### Completed checks for the synchronized PDF/ZIP revision
 
 | Check | Observed result |
 |---|---|
-| Canonical expanded working PDF | 26 A4 pages; references page 22; appendices pages 23–26. |
-| Official default-review PDF | 27 US Letter pages; references pages 21–22; appendices pages 23–27. |
+| Canonical expanded working PDF | 27 A4 pages; references page 22; appendices pages 23–27. |
+| Official default-review PDF | 28 US Letter pages; references pages 22–23; appendices pages 24–28. |
 | References and result placeholders | Both PDFs retain 16 references and all 56 `PENDING` markers. |
-| Compiler diagnostics | Both have zero undefined citations, missing characters, overfull boxes, or unresolved rerun requests. Nonfatal underfull warnings: canonical 8, official 0. |
-| Rendering | All 53 pages rendered at 110 dpi and inspected in contact sheets, with full-page checks of new observations, source tables, first-page status, formulas and code. The official final page has one complete table row and its repeated header; the white space is recorded in QA. |
+| Compiler diagnostics | Both have zero undefined citations, missing characters, overfull boxes, or unresolved rerun requests. Nonfatal underfull warnings: canonical 9, official 2. |
+| Rendering | All 55 pages rendered at 110 dpi and inspected in contact sheets. Full-page checks covered the updated AI footnote, S1/S2 engineering paragraphs and provenance-table wrapping. The canonical final page retains one complete row and its repeated header; that white space is recorded in QA. |
 | Official assets | All six copied official/template-notice files match the pinned SHA-256 records; their inherited whitespace is preserved. |
 | Anonymous-source screening | Known direct project-owner identifiers, private path prefixes, and the legacy commit were absent from the review PDF text/metadata/links and included text source members. Human anonymity review remains unrecorded. |
-| Frozen document-source ZIP | 22 members; 462,960 compressed bytes and 664,991 uncompressed bytes; member bytes and ZIP integrity verified. |
-| Independent extracted build | Succeeded outside the project directory using only the ZIP and installed TeX dependencies; all 27 page texts, dimensions, and rendered pixels matched. |
+| Frozen document-source ZIP | 22 members; 466,918 compressed bytes and 673,582 uncompressed bytes; member bytes and ZIP integrity verified. |
+| Independent extracted build | Succeeded outside the project directory using only the ZIP and installed TeX dependencies; all 28 page texts, dimensions, and rendered pixels matched. |
 
-The last PDF update added the earlier bounded native retry observations and separate clean public-base test captures. It retained the earlier approval rejection, recorded the observed one-call approvals truthfully, and did not promote the timed-out changed continuation to a whole-run pass. That revision's abstract, formal result section, limitations and conclusion remained unchanged. The later DeepSeek/supplemental execution records, wire repairs and v2 review materials are separate engineering artifacts; this status edit has not silently inserted them into the existing PDF or source ZIP. A later findings-led manuscript must deliberately incorporate the actual evidence and regenerate the package.
+This PDF update adds the bounded S1/S2 preparation failures and the already recorded v2 preparation/oracle-qualification limits to Section 5 and Appendix C. It synchronizes author-information status and substantive AI disclosure without a personal contribution section. The abstract, formal result section, limitations and conclusion remain unchanged; all 56 result placeholders remain unmeasured. Historical attempts, author-intake snapshots and their evidence files are not rewritten. The source comparison and evidence bindings are recorded in `submission/manuscript-sync-20261129.json`.
 
 PDF byte identity is not asserted: the separately compiled PDF has different creation metadata. This is reproducibility in the same installed TeX environment, not a cross-platform typography guarantee. The full record is in `submission/zip-rebuild-report.json`; the original missing-font-map attempt and final compiler logs are retained in `submission/build-logs/`.
 
-Official PDF SHA-256: `1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8`.
+Official PDF SHA-256: `e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a`.
 
-Document-source ZIP SHA-256: `c421382e189a0e0ab3333032998e26263e1d1644f5028223fa1d48b65764288b`.
+Document-source ZIP SHA-256: `813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66`.
 
 ## 6. Exact remaining blockers
 
 | Blocker | What must actually happen |
 |---|---|
-| Human-origin and authorship | Real humans document qualifying intellectual contributions, origin and review, agree on the complete author set, and resolve the current FAQ expectation truthfully. |
-| Viable native preparation | First revise and validate the reading/paging strategy and full preparation input/generation budget design offline, using the retained real request shapes. The four supplemental attempts are consumed; raising only the input limit would not restore the exhausted generation count. Do not rerun the same configuration, rewrite the original freeze or imply a new grant. |
+| Author information and final review | Basic single-author identity, affiliation and contact details have been supplied privately. Final substantive manuscript review and exact-version approval remain pending; an optional individual contribution section is not a blocker. |
+| Viable native preparation | The latest S2 first block stopped at the phase input boundary after fourteen completed requests. Address the retained reading/budget-feedback failure modes and validate the design offline; a successful new preparation still needs an applicable authorized scope. Do not replay consumed scopes or resume the stopped S2 blocks automatically. |
 | Scientific result | Complete the accepted task design and the actual comparisons needed for the retained claims; no result may be inferred from `PENDING`. |
 | Validated labels and scientific verification | Two bounded oracles have passed reference-source qualification; method-artifact behavior and complete semantic endpoints remain unmeasured. Independently bind evaluation to sealed method artifacts, retain the original failed draft and development revision, and complete truth evidence, coverage, errors and unresolved judgments before formal use. Programmatic checks and disclosed AI assistance can do reliable portions. If human-v1 is selected, its real-review contract still applies; 22 blank forms are not a universal development or venue requirement. |
 | Fixed B provider access | Supply the designated embedding/rerank credentials privately and establish account availability, billing units and a checked CNY bound for the fixed models, including `rerank-v3.5`. The verified Git checkout, isolated private binding and launch Git priority are already prepared; neither license work nor a manual PATH change remains an author task. Any method execution also requires a genuinely available authorized parent; this round produced none. |
 | Full accounting | Preserve all scheduled attempts, outcomes, failures, usage and unknown costs; support or remove cost-effectiveness claims. |
 | Review-safe evidence access | Freeze the complete permitted artifact and review access, with actual rights and anonymity checks. |
-| Author declarations and accounts | Supply factual author/profile/quota, funding, conflicts, overlap, and applicable ethics records. None are guessed here. |
+| Author declarations and accounts | The author reports no funding, related interests, or related published, submitted or preprint work. Complete the genuine OpenReview profile, verification and applicable final-form/ethics/release-rights information; do not repeat requests for already supplied basic facts. |
 | Final editorial pass and author responsibility | Reconcile the completed evidence with the abstract, methods, limitations, conclusion, and every table. Tools can prepare and check this material; the real authors must actually review and take responsibility for the resulting claims and approve the exact final version. No fixed extra panel of human reviewers is imposed here. |
 | Day-of-submission check | Re-read current rules and inspect the real form with eligible human accounts, then obtain authorization for an actual submission. |
 
-The cover letter and contribution worksheet are concrete preparation materials. The remaining personal facts are author identities, affiliations, actual contributions, conflicts/funding/overlap, account eligibility and final consent; they cannot be invented by an assistant or replaced with completed-looking review templates. Citation checks, code audits, source verification, analysis preparation, drafting and document QA can continue with explicit AI/programmatic provenance. This task creates no acceptance expectation and does not contact the journal.
+The unsent cover letter and short author-information note support preparation. Account verification, applicable personal profile fields, final substantive review and exact-version approval remain author actions. Citation checks, code audits, source verification, analysis preparation, drafting and document QA can continue with explicit AI/programmatic provenance. No detailed personal contribution statement is requested. This work does not contact the journal.
 
 ## Official primary sources
 

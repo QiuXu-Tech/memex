@@ -14,7 +14,7 @@ The optional contribution section is separate from AI-use disclosure. The projec
 
 ## Preparation status
 
-The empirical study and final manuscript review remain in progress. This document does not change experiment results, author-account readiness, or submission status. The exact completed manuscript and required declarations will be reviewed before submission. This source-only presentation update does not rebuild existing PDFs or source ZIPs.
+The empirical study and final manuscript review remain in progress. The exact completed manuscript and required declarations will be reviewed before submission. The manuscript and document-source package are rebuilt from the synchronized sources described in [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md); that document records their actual build and QA status. The earlier intake and presentation snapshots retain their historical scope.
 
 ## Official guidance checked on 2026-11-29
 

@@ -238,11 +238,18 @@ def _copy_tree(source,target):
         else:_copy_file(child,target/child.name)
 
 
-def _export_backend(backend, target):
+def _export_backend(backend, target, *, preparation_profile=None):
+    """Copy retained evidence and report usage qualification separately.
+
+    A stopped scope is not a failed byte copy. Unconfirmed accounting is still
+    a dispatch stop in run_batch; this function neither clears it nor verifies
+    a cash invoice. Exceptions here describe an actual export failure.
+    """
     state=native.paired.plain_path(backend.state_root)
-    profiles={'native-preparation':native.paired.digest(native.reader.load_preparation_profile()),
+    profiles={'native-preparation':native.paired.digest(preparation_profile if preparation_profile is not None
+                                                       else native.reader.load_preparation_profile()),
               'method-reader':native.paired.digest(native.reader.load_profile())}
-    transports=[]; failures=[]
+    transports=[]
     for relay in backend.all_relays:
         source=native.paired.plain_path(relay.output)
         if not source.is_relative_to(state):raise WrapperError('relay_audit_outside_backend_state')
@@ -252,40 +259,57 @@ def _export_backend(backend, target):
         if role is None or observed.get('closed') is not True or observed.get('config_sha256')!=profile_hash:
             raise WrapperError('closed_exact_profile_relay_required')
         if any(row['role']==role for row in transports):raise WrapperError('duplicate_profile_transport')
+        accounting_error=None
         try:
             _verify_relay_accounting(source,observed,relay.records)
             safe=True
-        except WrapperError as error:
-            safe=False; failures.append(str(error))
+        except (OSError,ValueError) as error:
+            safe=False; accounting_error=_code(str(error),'relay_provider_accounting_unconfirmed')
+        scopes=observed.get('scopes',{})
+        blocked=[value for value in scopes.values() if isinstance(value,dict) and value.get('blocked') is True
+                 ] if isinstance(scopes,dict) else []
+        receipt_blocked=any(isinstance(record,dict)
+            and isinstance(record.get('completion_receipt'),dict)
+            and record['completion_receipt'].get('decision')=='blocked' for record in relay.records)
         transports.append({'role':role,'config_sha256':profile_hash,
             'path':(Path('backend')/source.relative_to(state)).as_posix(),
             'provider_dispatches':sum(r.get('provider_dispatch_started') is True for r in relay.records),
-            'provider_accounting_confirmed':safe})
+            'provider_accounting_confirmed':safe,'provider_usage_complete':safe,
+            'accounting_error':accounting_error,'relay_scope_blocked':bool(blocked),
+            'completion_receipt_blocked':receipt_blocked,
+            'scope_block_reasons':sorted({_code(value.get('block_reason'),'unclassified_scope_block')
+                                          for value in blocked}),
+            'cash_billing_status':'not_verified_by_transport'})
     _copy_tree(state,target/'backend')
     _save(target/'transport-inventory.json',{'transports':transports,'visibility':'private_evidence'})
-    if failures:raise WrapperError(failures[0])
     return transports
 
 
 def _verify_relay_accounting(source,observed,records):
     if observed.get('records')!=records:raise WrapperError('relay_audit_record_mismatch')
     scopes=observed.get('scopes',{})
-    if any(value.get('blocked') is True or value.get('usage_complete') is not True for value in scopes.values()):
-        raise WrapperError('relay_scope_accounting_blocked')
+    if (not isinstance(scopes,dict) or any(not isinstance(value,dict)
+            or value.get('usage_complete') is not True for value in scopes.values())):
+        raise WrapperError('relay_scope_usage_unconfirmed')
     for record in records:
+        receipt=record.get('completion_receipt')
         if (record.get('status') in ('admission_pending','provider_request_started')
                 or record.get('provider_dispatch_started') is not True
                 or record.get('usage_complete') is not True
                 or not native.controller_api._valid_provider_usage(record.get('usage'))
-                or (record.get('completion_receipt') or {}).get('decision')!='continue'):
+                or not isinstance(receipt,dict) or receipt.get('decision') not in ('continue','blocked')):
             raise WrapperError('relay_provider_accounting_unconfirmed')
+        # The controller may block after a complete response (for example an
+        # actual-token overshoot). That does not erase verified usage. Both
+        # wrappers independently stop on any blocked receipt, even if a scope
+        # summary's blocked flag is absent or false.
         dispatch=record.get('dispatch_id')
         if not isinstance(dispatch,str) or not BATCH['LABEL'].fullmatch(dispatch):
             raise WrapperError('relay_provider_accounting_unconfirmed')
         immutable=source/'dispatches'/(dispatch+'.json')
         expected=record.get('completion_record_sha256')
         if (not isinstance(expected,str) or not HEX.fullmatch(expected)
-                or record['completion_receipt'].get('record_sha256')!=expected
+                or receipt.get('record_sha256')!=expected
                 or _hash(immutable)!=expected):
             raise WrapperError('relay_immutable_completion_mismatch')
         value=BATCH['read_json'](immutable)
@@ -393,28 +417,48 @@ def run_batch(*,run=False,**kwargs):
             _save(root/'receipts'/(label+'-preflight.json'),checked)
             if not checked.get('dispatch_ready'):
                 terminal['stop_reason']='block_preflight_failed'; break
-            exported=[]
+            exported=[]; export_completed=False
             def export(backend):
+                nonlocal export_completed
                 for row in _export_backend(backend,root/'evidence'/label):
                     exported.append({**row,'block':label,'path':f'evidence/{label}/'+row['path']})
+                export_completed=True
             block={'block':label,'dispatch_attempted':True,'preparation_status':'pending_or_unknown',
-                'protocol_complete':False,'evidence_export_status':'pending_or_failed','quality_scored':False}
+                'protocol_complete':False,'evidence_export_status':'pending_or_failed','quality_scored':False,
+                'transport_export_status':'pending_or_failed','provider_usage_complete':None,
+                'relay_scope_blocked':None,'completion_receipt_blocked':None,
+                'cash_billing_status':'not_verified_by_transport'}
             _save(root/'receipts'/(label+'-dispatch-attempted.json'),block)
             terminal['blocks'].append(block)
             terminal['remaining_blocks_not_dispatched']=len(policy.BLOCK_ORDER)-len(terminal['blocks'])
             result=driver.run_selected(run=True,**args,on_backend_closed=export)
             block['preparation_status']=_code(result.get('execution',{}).get('preparation',{}).get('status'),'unknown')
             transports.extend(exported)
+            block.update(transport_export_status='completed' if export_completed else 'pending_or_failed',
+                provider_usage_complete=all(row['provider_usage_complete'] is True for row in exported) if exported else None,
+                relay_scope_blocked=any(row['relay_scope_blocked'] is True for row in exported) if exported else None,
+                completion_receipt_blocked=any(row.get('completion_receipt_blocked',False) is True
+                                               for row in exported) if exported else None)
             _save(root/'receipts'/(label+'-result.json'),result)
             if args['output'].exists():_copy_tree(args['output'],root/'evidence'/label/'output')
             _snapshot_ledger(ledger,root/'evidence/ledger'/f'{index+1:02d}-after-{label}')
             reason=_protocol_stop(result,args['output'],context['grants'][index]['scope_id'])
+            # Export completeness is not permission to continue. Preserve a
+            # preparation failure as primary, while retaining every transport
+            # qualification and blocked scope in the manifest and inventory.
+            if reason is None:
+                reason=next((_code(row['accounting_error'],'relay_provider_accounting_unconfirmed')
+                    for row in exported if row['provider_accounting_confirmed'] is not True),None)
+            if reason is None and block['relay_scope_blocked'] is True:
+                reason='relay_scope_blocked'
+            if reason is None and block['completion_receipt_blocked'] is True:
+                reason='controller_completion_blocked'
             if reason is None and {row['role'] for row in exported}!={'native-preparation','method-reader'}:
                 reason='complete_dual_transport_export_required'
             status=ledger.status()
             if status.get('budget_breach_observed'):reason='previous_budget_breach_blocks_dispatch'
             block.update(protocol_complete=reason is None,evidence_export_status=(
-                'pending_or_failed' if result.get('artifact_error') else 'completed'))
+                'pending_or_failed' if result.get('artifact_error') or not export_completed else 'completed'))
             terminal['ledger']=_summary_status(status)
             if reason:terminal['stop_reason']=reason; break
         else:terminal['status']='selected_execution_completed'

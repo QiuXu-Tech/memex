@@ -1,60 +1,81 @@
 {
+  "schema": 2,
   "status": "BUILT_WORKING_DRAFT",
-  "canonical_source_sha256": "d1b46b6e2f105664ed3294e6ac10eb5e6fd785b8cffc52e0f57faf1df1e6fc22",
-  "tex_sha256": "4e7e132b5fb2879e02386061b2098ab67e041f7804251322c40ee97fbf053ab0",
-  "pdf_sha256": "0f9a5b0807f50939025a9b2e73c9e4ba4f4c6ec629ef4aa272e0e82efd1e2c95",
+  "checked_at_utc": "2026-11-29T07:17:30.747007+00:00",
+  "canonical_source_sha256": "c92624f9eb039d588a8e4380c965d56762db4770aa531072dba116f41b6a85ab",
+  "bibliography_sha256": "77ccc281ef95fd7dd9a822ee9aa7bc5248935889ebabb8cfc10d4d27b1592ca7",
+  "tex_sha256": "3cbb5dce60bdd3eca45ae7dc3e08cc2e07dbf257ead8b79f1c38df6bbd3d64c6",
+  "pdf_sha256": "03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f",
+  "previous_pdf_sha256": "0f9a5b0807f50939025a9b2e73c9e4ba4f4c6ec629ef4aa272e0e82efd1e2c95",
   "commands": [
-    [
-      "pandoc",
-      "manuscript.md",
-      "--standalone",
-      "--citeproc",
-      "--from=markdown+raw_tex+tex_math_single_backslash",
-      "--to=latex",
-      "--no-highlight",
-      "--output=manuscript.tex"
-    ],
-    [
-      "xetex",
-      "-ini",
-      "-etex",
-      "-no-shell-escape",
-      "-interaction=nonstopmode",
-      "-halt-on-error",
-      "-jobname=p1-xelatex",
-      "-output-directory=<BUILD_DIR>",
-      "xelatex.ini"
-    ],
-    [
-      "xelatex",
-      "-fmt=<BUILD_DIR>/p1-xelatex.fmt",
-      "-no-shell-escape",
-      "-interaction=nonstopmode",
-      "-halt-on-error",
-      "-file-line-error",
-      "-output-directory=<BUILD_DIR>",
-      "manuscript.tex"
-    ],
-    [
-      "xelatex",
-      "-fmt=<BUILD_DIR>/p1-xelatex.fmt",
-      "-no-shell-escape",
-      "-interaction=nonstopmode",
-      "-halt-on-error",
-      "-file-line-error",
-      "-output-directory=<BUILD_DIR>",
-      "manuscript.tex"
-    ]
+    {
+      "label": "pandoc",
+      "argv": [
+        "pandoc",
+        "manuscript.md",
+        "--standalone",
+        "--citeproc",
+        "--from=markdown+raw_tex+tex_math_single_backslash",
+        "--to=latex",
+        "--no-highlight",
+        "--output=manuscript.tex"
+      ],
+      "exit_code": 0
+    },
+    {
+      "label": "format",
+      "argv": [
+        "xetex",
+        "-ini",
+        "-etex",
+        "-no-shell-escape",
+        "-interaction=nonstopmode",
+        "-halt-on-error",
+        "-jobname=p1-xelatex",
+        "-output-directory=<BUILD_DIR>",
+        "xelatex.ini"
+      ],
+      "exit_code": 0
+    },
+    {
+      "label": "latex-1",
+      "argv": [
+        "xelatex",
+        "-fmt=<BUILD_DIR>/p1-xelatex.fmt",
+        "-no-shell-escape",
+        "-interaction=nonstopmode",
+        "-halt-on-error",
+        "-file-line-error",
+        "-output-directory=<BUILD_DIR>",
+        "manuscript.tex"
+      ],
+      "exit_code": 0
+    },
+    {
+      "label": "latex-2",
+      "argv": [
+        "xelatex",
+        "-fmt=<BUILD_DIR>/p1-xelatex.fmt",
+        "-no-shell-escape",
+        "-interaction=nonstopmode",
+        "-halt-on-error",
+        "-file-line-error",
+        "-output-directory=<BUILD_DIR>",
+        "manuscript.tex"
+      ],
+      "exit_code": 0
+    }
   ],
   "checks": {
     "undefined_citations": 0,
     "missing_characters": 0,
     "overfull_boxes": 0,
-    "underfull_boxes": 8,
+    "underfull_boxes": 9,
     "rerun_requests": 0
   },
-  "log": "build-logs/canonical-final.txt",
-  "pages": 26,
+  "log": "build-logs/canonical-sync-20261129.txt",
+  "pages": 27,
   "visual_review": "REQUIRED_SEPARATELY",
-  "scientific_readiness": "NOT_READY"
+  "scientific_readiness": "NOT_READY",
+  "submitted": false
 }

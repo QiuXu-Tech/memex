@@ -1,6 +1,6 @@
 # Building the P1 manuscript
 
-Updated: **2026-11-28**.
+Updated: **2026-11-29**.
 
 ## Artifact status
 
@@ -53,7 +53,7 @@ env TEXMF="{/usr/share/texlive/texmf-dist,/usr/share/texmf,/etc/texmf,/var/lib/t
 cp "$p1_build_dir/manuscript.pdf" manuscript.pdf
 ```
 
-Versions used: Pandoc **3.1.11.1**; XeTeX **0.999996**, TeX Live 2025/dev/Debian; LaTeX2e **2024-11-01 patch level 2**. The document date and access-date annotations use the user's local date, 28 November 2026; original publication dates and the legacy November 26 experiment date remain source dates.
+Versions used: Pandoc **3.1.11.1**; XeTeX **0.999996**, TeX Live 2025/dev/Debian; LaTeX2e **2024-11-01 patch level 2**. The current document date is 29 November 2026. The earlier source-access annotations, publication dates and legacy November 26 experiment date remain their actual historical dates.
 
 ## Verification
 
@@ -68,25 +68,25 @@ pdftoppm -r 110 -png manuscript.pdf "$p1_build_dir/page"
 
 Verify the first-page status and date, formulas, tables, source links, bibliography, page boundaries, and appendix transition. Check the final compiler log for undefined citations, missing characters, and overfull boxes. Rendering and text extraction are complementary: extracted text alone does not demonstrate correct layout.
 
-The delivered canonical PDF has **26 pages**: title, abstract, and main text on pages 1–21; references on page 22; appendices on pages 23–26. It is an expanded working document, not an eight-page submission layout.
+The delivered canonical PDF has **27 pages**: title, abstract, and main text on pages 1–21; references on page 22; appendices on pages 23–27. It remains an expanded working document, not a completed submission.
 
-The final XeLaTeX build additionally records the two authorized native development attempts and the separate clean public-base test captures. Its log contains no undefined citations, missing-character messages, overfull boxes, or outstanding rerun requests. Eight nonfatal underfull-box spacing warnings remain. All 26 pages were rendered with Poppler at 110 dpi and inspected in contact sheets. Text comparison with the previously inspected 25-page draft identified changes on pages 10–26. Full-page checks covered pages 1, 11, 13, 25 and 26, including the new observations, source paths and table transitions. No clipped text, overlapping content, broken mathematical notation, or missing glyphs were observed. The abstract, formal result section, limitations and conclusion remain unchanged; `submission/batch1-manuscript-sync.json` records the comparison and evidence hashes.
+The current XeLaTeX build incorporates the recorded S1/S2 preparation failures and v2 preparation/oracle-qualification boundaries, and synchronizes author-information status and substantive AI disclosure. It records no new formal outcome. The compiler reports zero undefined citations, missing characters, overfull boxes, or outstanding rerun requests; nine nonfatal underfull spacing warnings remain. All 27 pages were rendered at 110 dpi and inspected in contact sheets, with full-page checks of pages 12 and 25 for the new S2 evidence and provenance paths. No clipped text, overlap, broken formulas or missing glyphs were observed. The final page contains a complete Eywa table row with its repeated header and substantial white space; no font or margin was reduced to remove it. The abstract, formal result section, limitations and conclusion remain unchanged; `submission/manuscript-sync-20261129.json` records the source comparison and evidence bindings.
 
 Previously established content-level formatting helpers remain: a local `sloppypar` wrapper allows the limitation paragraph to wrap, and `\path` permits long evidence-directory names to break at punctuation. These helpers change no scientific word or value. No font or margin was reduced to accommodate the new development record. The canonical source remains the source of truth for both document formats.
 
-Text extraction found no unresolved Pandoc citation syntax, replacement characters, or text outside the page bounds. All 16 references and all 56 `PENDING` result placeholders remain. These checks verify the document build and presentation, not the scientific hypotheses or the completeness of the proposed implementation. Machine and visual records are in `submission/canonical-build-report.json`, `submission/canonical-qa-report.json`, and the retained `submission/build-logs/canonical-final.txt`.
+Text extraction found no unresolved Pandoc citation syntax, replacement characters, or text outside the page bounds. All 16 references and all 56 `PENDING` result placeholders remain. These checks verify the document build and presentation, not the scientific hypotheses or the completeness of the proposed implementation. Machine and visual records are in `submission/canonical-build-report.json`, `submission/canonical-qa-report.json`, and the retained `submission/build-logs/canonical-sync-20261129.txt`.
 
-Final canonical PDF SHA-256: `0f9a5b0807f50939025a9b2e73c9e4ba4f4c6ec629ef4aa272e0e82efd1e2c95`.
+Final canonical PDF SHA-256: `03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f`.
 
 ## Separate official TMLR format draft
 
-`submission/tmlr-review/main.pdf` is a separate **27-page** derivative using the unmodified official TMLR default review style pinned at commit `7bf90efe3a0debbba703c05c43f3ff7e4d4a2992`. Its main text ends on page 20, references occupy pages 21–22, and appendices occupy pages 23–27. The fixed template review labels do not represent an actual submission: the first page explicitly says **NOT READY — NOT SUBMITTED** and includes a disclosure of substantive AI assistance and the unresolved human-origin condition.
+`submission/tmlr-review/main.pdf` is a separate **28-page** derivative using the unmodified official TMLR default review style pinned at commit `7bf90efe3a0debbba703c05c43f3ff7e4d4a2992`. Main text ends on page 21, references occupy pages 22–23, and appendices occupy pages 24–28. The first page explicitly says **NOT READY — NOT SUBMITTED** and includes a substantive AI-use footnote with final manuscript review and approval pending. The optional individual contribution section is omitted.
 
-The official derivative uses native natbib/BibTeX and official typography, rather than importing the canonical A4/11-point layout. Its final log has no undefined citations, missing characters, overfull or underfull boxes, or outstanding rerun requests. All 27 pages were rendered and visually inspected in contact sheets, with full-page checks of pages 1, 5, 8, 11, 12, 15, 25, 26 and 27. The final page retains one complete Eywa table row and its repeated header; its substantial white space is recorded in QA. No content or qualification was removed to force a shorter layout. The official source files are hash-verified against the pin. Direct-identifier screening is a bounded mechanical check, not a completed human anonymity review.
+The official derivative uses native natbib/BibTeX and official typography. Its log has zero undefined citations, missing characters, overfull boxes or outstanding rerun requests; two nonfatal underfull spacing warnings remain. All 28 pages were rendered and inspected in contact sheets, with full-page checks of pages 1, 11 and 26 for the complete AI footnote, new engineering record and wrapping provenance table. No clipping, overlap, broken formulas or missing glyphs were observed. Official assets remain byte-identical to the pin. PDF text, metadata, links and packaged text sources passed the bounded direct-identifier scan, including private author identifiers checked without publishing them. This is not a completed human anonymity review.
 
-See [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) for exact build, QA, and archive commands, [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for factual human-contribution gaps, and `submission/qa-report.json` for the rendered-document checks. The document-source ZIP is separate from the unfinished scientific artifact. It does not execute models or establish empirical findings.
+See [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) for exact build, QA, and archive commands, [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for the short author-information and preparation note, and `submission/qa-report.json` for the rendered-document checks. The document-source ZIP is separate from the unfinished scientific artifact. It does not execute models or establish empirical findings.
 
-Official-format PDF SHA-256: `1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8`.
+Official-format PDF SHA-256: `e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a`.
 
 ## Earlier implementation-boundary review correction
 

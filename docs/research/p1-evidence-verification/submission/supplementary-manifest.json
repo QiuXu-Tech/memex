@@ -4,21 +4,21 @@
   "candidate_archive": {
     "path": "review-source.zip",
     "kind": "document_source_only",
-    "sha256": "c421382e189a0e0ab3333032998e26263e1d1644f5028223fa1d48b65764288b",
-    "bytes": 462960,
-    "uncompressed_bytes": 664991,
+    "sha256": "813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66",
+    "bytes": 466918,
+    "uncompressed_bytes": 673582,
     "members": 22,
     "zip_integrity": "verified",
     "under_100_MB": true,
     "uploaded": false
   },
-  "document_qa_pdf_sha256": "1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8",
+  "document_qa_pdf_sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
   "available_controller_material": [
     {
       "category": "protocol",
       "controller_path": "docs/research/p1-evidence-verification/PROTOCOL.md",
       "state": "available_not_in_review_source_zip",
-      "sha256": "c5ecfa26e260a9fab96c9145b2890851faad4a7c2704279524c01b9ad80d20be",
+      "sha256": "7fd5ca7270417781713160630121937a67afdb10369690e28d287e27a11d25ca",
       "reason": "Requires a separately frozen, permitted, review-safe scientific artifact; availability is not readiness."
     },
     {
@@ -118,18 +118,39 @@
       "state": "available_not_in_review_source_zip",
       "sha256": "7c2f76c1a385a9704ca6cc20d4dee7a5508341becc084527bb770e51f004ad2b",
       "reason": "Requires a separately frozen, permitted, review-safe scientific artifact; availability is not readiness."
+    },
+    {
+      "category": "native_s1_preparation_observations",
+      "controller_path": "docs/research/p1-evidence-verification/artifacts/native-supplement-01/observations.json",
+      "state": "available_not_in_review_source_zip",
+      "sha256": "95ba8d536338ef3aebc056031fc2afcb1007e90323102141154e9994c9b2e7c3",
+      "reason": "Requires a separately frozen, permitted, review-safe scientific artifact; availability is not readiness."
+    },
+    {
+      "category": "native_s2_preparation_report",
+      "controller_path": "docs/research/p1-evidence-verification/artifacts/native-supplement-02/execution-report.md",
+      "state": "available_not_in_review_source_zip",
+      "sha256": "d5adbe1b8d89d7d531335739e9d8e3e2520bace91ccc07c7fd982b817482c376",
+      "reason": "Requires a separately frozen, permitted, review-safe scientific artifact; availability is not readiness."
+    },
+    {
+      "category": "native_s2_preparation_observations",
+      "controller_path": "docs/research/p1-evidence-verification/artifacts/native-supplement-02/execution-result.json",
+      "state": "available_not_in_review_source_zip",
+      "sha256": "71c639527674ccb2826db6a4cc8c6ca61696bdc2fbc6938637d0118fb9d221d9",
+      "reason": "Requires a separately frozen, permitted, review-safe scientific artifact; availability is not readiness."
     }
   ],
   "outstanding_scientific_categories": [
-    "Verified human-origin and contribution record; factual author declarations.",
+    "Completed author-account preparation, applicable declarations, and final manuscript review and approval.",
     "Accepted/frozen P1 workflow definitions and public/evaluator separation.",
-    "Independent human labels and adjudication with permitted review access.",
+    "Validated independent truth evidence and the frozen label/oracle contract with permitted review access.",
     "Immutable implementation/configuration snapshot covering the actual final study.",
     "All scheduled attempts, failures, native receipts, delivered evidence, and scored outcomes.",
     "Reconciled resource meters/rates and complete uncertainty/outcome analysis, or narrowed claims.",
-    "Human source-rights/anonymity review and exact final author-approved artifact hashes."
+    "Source-rights/anonymity review and exact final author-approved artifact hashes."
   ],
-  "human_origin_condition": "UNRESOLVED",
+  "final_author_review_and_approval": "PENDING",
   "complete_study_artifact": false,
   "scientific_effect_claim": null,
   "submission_action_performed": false

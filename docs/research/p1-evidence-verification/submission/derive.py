@@ -22,11 +22,9 @@ AI_DISCLOSURE = (
     "AI-use disclosure: ChatGPT/Codex systems assisted with literature and source "
     "inspection, method and protocol formulation, English drafting, code "
     "implementation and review, testing, source acquisition, and document "
-    "preparation. This assistance was not limited to language polishing. Human "
-    "intellectual contributions and independent verification are not yet "
-    "documented sufficiently to establish TMLR's stated human-sourced expectation. "
-    "That condition remains unresolved; no AI system is an author. This is a "
-    "NOT READY working draft."
+    "preparation. This assistance was not limited to language polishing. No AI "
+    "system is an author. Final manuscript review and approval remain pending. "
+    "This is a NOT READY working draft."
 )
 
 
@@ -135,12 +133,12 @@ def main() -> None:
   pdfsubject={NOT READY; unsubmitted methods and protocol working draft},
   hidelinks}
 \title{__TITLE__}
-% Human author identities and affiliations remain unverified and are not invented.
+% Author identity and affiliation are withheld in this anonymous review draft.
 \author{}
 \begin{document}
 \maketitle
 \textbf{NOT READY --- NOT SUBMITTED.} Unsubmitted methods/protocol working draft,
-28 November 2026.\footnote{__AI_DISCLOSURE__}
+29 November 2026.\footnote{__AI_DISCLOSURE__}
 The review-mode labels above come from the unmodified official template;
 this PDF is a format-validation draft and has not entered review.
 \begin{abstract}
@@ -189,7 +187,8 @@ this PDF is a format-validation draft and has not entered review.
             "Withhold the exact legacy project commit in review prose; retain canonical provenance unchanged.",
             "Do not add human names, affiliations, author contributions, acknowledgments, or funding claims.",
         ],
-        "human_origin_condition": "UNRESOLVED",
+        "optional_author_contributions_section": "OMITTED",
+        "final_author_review_and_approval": "PENDING",
         "human_anonymity_review": "NOT_RECORDED",
         "generated": {p.name: sha(p.read_bytes()) for p in sorted(PACKAGE.iterdir())
                       if p.suffix in {".md", ".tex", ".bib"} and p.name != "README.md"},

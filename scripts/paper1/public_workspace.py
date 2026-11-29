@@ -31,6 +31,7 @@ DEFAULT_LIMITS = {'max_source_open_bytes_per_call': 4000, 'max_source_open_bytes
                   'max_source_open_calls': 32, 'max_tool_calls': 64,
                   'max_write_bytes_per_call': 65536, 'max_write_bytes_total': 262144,
                   'max_test_seconds': 120, 'max_wall_seconds': 300}
+WORKSPACE_IO_POLICY = 'bounded-pages-exact-text-v1'
 
 
 class WorkspaceError(ValueError):
@@ -95,6 +96,19 @@ TOOL_DESCRIPTIONS = [
     {'name': 'record_review', 'description': 'Record a local review tied to the current source and actual prior tool receipts. The review is not independently graded and is not published.',
      'inputSchema': _schema({'text': {'type': 'string', 'maxLength': 16000},
         'evidence_event_ids': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 64}}, ('text', 'evidence_event_ids'))},
+]
+
+# Opt-in common tools for a new protocol. Codex persists these definitions in
+# SessionMeta, so every fork must use this same contract, including method arms.
+# The historical TOOL_DESCRIPTIONS and its default behavior remain unchanged.
+BOUNDED_TOOL_DESCRIPTIONS = [
+    {'name': 'read_file', 'description': 'Read the next bounded UTF-8 byte page, up to the existing 4000-byte cap and remaining source-byte budget. Start at offset 0 and continue using next_offset. An unchanged previously returned page yields its receipt reference instead of duplicate text.',
+     'inputSchema': _schema({'path': {'type': 'string'}, 'offset': {'type': 'integer', 'minimum': 0}}, ('path', 'offset'))},
+    {'name': 'write_file', 'description': 'Replace exactly one literal old_text in a public UTF-8 file with content, only when expected_sha256 matches. Include enough observed surrounding text to make old_text unique; never guess byte offsets. Empty old_text is valid only for an empty file. For a new file, both expected_sha256 and old_text must be null. No code is executed.',
+     'inputSchema': _schema({'path': {'type': 'string'}, 'content': {'type': 'string'},
+         'expected_sha256': {'type': ['string', 'null']}, 'old_text': {'type': ['string', 'null']}},
+         ('path', 'content', 'expected_sha256', 'old_text'))},
+    *copy.deepcopy(TOOL_DESCRIPTIONS[2:]),
 ]
 
 
@@ -330,16 +344,25 @@ raise SystemExit(0 if all(checks.values()) else 3)
 class PublicWorkspace:
     def __init__(self, public_path, workdir, controller_root, *, authorize_operation, limits=None,
                  sandbox=None, python=None, source_snapshot=None, expected_snapshot_sha256=None,
-                 preparation_revision=None):
+                 preparation_revision=None, workspace_io_policy=None):
         if not callable(authorize_operation):
             raise WorkspaceError('tool_admission_callback_required')
+        if workspace_io_policy not in (None, WORKSPACE_IO_POLICY):
+            raise WorkspaceError('unsupported_workspace_io_policy')
+        self.workspace_io_policy = workspace_io_policy
         # A separate controller-bound native development revision may extend
         # only its prelude wall clock. The method/default budget stays fixed.
         maxima = dict(DEFAULT_LIMITS)
         if preparation_revision is not None:
-            policy = runpy.run_path(str(HERE / 'preparation_policy.py'))
+            revisions = {'p1-native-preparation-s2': 'preparation_policy.py',
+                         'p1-native-preparation-s3': 'preparation_policy_s3.py'}
+            if preparation_revision not in revisions:
+                raise WorkspaceError('unsupported_preparation_revision')
+            policy = runpy.run_path(str(HERE / revisions[preparation_revision]))
             if preparation_revision != policy['REVISION']:
                 raise WorkspaceError('unsupported_preparation_revision')
+            if workspace_io_policy != policy.get('WORKSPACE_IO_POLICY'):
+                raise WorkspaceError('preparation_workspace_io_policy_mismatch')
             maxima['max_wall_seconds'] = policy['PHASE_LIMITS']['prelude']['wall_seconds']
         self.public = path(public_path)
         self.recipe = WORKFLOW['profile'](self.public)
@@ -370,18 +393,23 @@ class PublicWorkspace:
             'write_calls': 0, 'write_bytes': 0, 'test_execution_attempts': 0, 'test_executions': 0,
             'reviews': 0, 'rejected_calls': 0}
         self._known = {}
+        self._read_pages = []
         self._deadline = time.monotonic() + self.limits['max_wall_seconds']
         self.session_id = 'public-' + uuid.uuid4().hex
         self.journal = EXPERIMENT['Journal'](self.controller_root / 'tool-events.jsonl')
-        save(self.controller_root / 'session.json', {'schema_version': 1, 'session_id': self.session_id,
+        session = {'schema_version': 1, 'session_id': self.session_id,
              'task_id': self.recipe['task_id'], 'public_sha256': self.recipe['public_sha256'],
              'initial_workspace_sha256': original_digest, 'limits': self.limits,
              'preparation_revision': preparation_revision,
-             'model_requests': 0, 'scientific_ready': False})
+             'model_requests': 0, 'scientific_ready': False}
+        if workspace_io_policy is not None:
+            session.update(workspace_io_policy=workspace_io_policy,
+                           tool_schema_sha256=digest(self.tool_descriptions))
+        save(self.controller_root / 'session.json', session)
 
     @property
     def tool_descriptions(self):
-        return copy.deepcopy(TOOL_DESCRIPTIONS)
+        return copy.deepcopy(BOUNDED_TOOL_DESCRIPTIONS if self.workspace_io_policy else TOOL_DESCRIPTIONS)
 
     @property
     def counters(self):
@@ -457,6 +485,8 @@ class PublicWorkspace:
             return {'ok': ok, 'result': result, 'receipt': receipt}
 
     def _read_file(self, args, event_id):
+        if self.workspace_io_policy:
+            return self._read_bounded_page(args, event_id)
         fields(args, ('path', 'offset', 'limit'))
         offset, limit = args['offset'], args['limit']
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 0 < limit <= self.limits['max_source_open_bytes_per_call']:
@@ -485,8 +515,56 @@ class PublicWorkspace:
         return {'path': args['path'], 'text': text, 'offset': offset, 'bytes': len(actual), 'file_bytes': len(raw),
                 'sha256': hashlib.sha256(raw).hexdigest(), 'next_offset': offset + len(actual) if offset + len(actual) < len(raw) else None}
 
+    def _read_bounded_page(self, args, event_id):
+        fields(args, ('path', 'offset'))
+        offset = args['offset']
+        if type(offset) is not int or offset < 0:
+            raise WorkspaceError('invalid_source_page')
+        target = self._relative(args['path'])
+        if not target.is_file() or target.stat().st_size > 4 * 1024 * 1024:
+            raise WorkspaceError('bounded_text_file_required')
+        raw = target.read_bytes()
+        if offset > len(raw):
+            raise WorkspaceError('source_offset_out_of_range')
+        try:
+            raw[:offset].decode('utf-8')
+        except UnicodeDecodeError:
+            raise WorkspaceError('source_not_utf8_or_invalid_boundary') from None
+        identity = hashlib.sha256(raw).hexdigest()
+        for page in self._read_pages:
+            if (page['path'] == args['path'] and page['sha256'] == identity
+                    and page['offset'] <= offset < page['offset'] + page['bytes']):
+                return {'path': args['path'], 'status': 'already_returned', 'sha256': identity,
+                    'offset': offset, 'text': '', 'bytes': 0, 'file_bytes': len(raw),
+                    'previous_event_id': page['event_id'], 'next_offset': page['next_offset']}
+        limit = min(self.limits['max_source_open_bytes_per_call'],
+                    self.limits['max_source_open_bytes_total'] - self._counters['source_open_bytes'])
+        if limit <= 0:
+            raise WorkspaceError('source_open_byte_budget_exhausted')
+        selected = raw[offset:offset + limit]
+        for trim in range(4):
+            try:
+                actual = selected if trim == 0 else selected[:-trim]
+                text = actual.decode('utf-8')
+                break
+            except UnicodeDecodeError:
+                if trim == 3:
+                    raise WorkspaceError('source_not_utf8_or_invalid_boundary') from None
+        if not actual and offset < len(raw):
+            raise WorkspaceError('source_page_cannot_advance')
+        self._counters['source_open_bytes'] += len(actual)
+        result = {'path': args['path'], 'status': 'page', 'text': text, 'offset': offset,
+            'bytes': len(actual), 'file_bytes': len(raw), 'sha256': identity,
+            'next_offset': offset + len(actual) if offset + len(actual) < len(raw) else None}
+        self._read_pages.append({k: result[k] for k in ('path', 'sha256', 'offset', 'bytes', 'next_offset')}
+                                | {'event_id': event_id})
+        return result
+
     def _write_file(self, args, event_id):
-        fields(args, ('path', 'content', 'expected_sha256'), ('range',))
+        if self.workspace_io_policy:
+            fields(args, ('path', 'content', 'expected_sha256', 'old_text'))
+        else:
+            fields(args, ('path', 'content', 'expected_sha256'), ('range',))
         if not isinstance(args['content'], str):
             raise WorkspaceError('write_content_must_be_text')
         content = args['content'].encode('utf-8')
@@ -499,7 +577,23 @@ class PublicWorkspace:
         expected = args['expected_sha256']
         if (previous is None and expected is not None) or (previous is not None and expected != hashlib.sha256(previous).hexdigest()):
             raise WorkspaceError('write_expected_hash_mismatch')
-        if 'range' in args:
+        if self.workspace_io_policy:
+            old = args['old_text']
+            if previous is None:
+                if old is not None:
+                    raise WorkspaceError('new_file_old_text_must_be_null')
+            else:
+                if not isinstance(old, str) or not old and previous:
+                    raise WorkspaceError('write_old_text_required')
+                anchor = old.encode('utf-8')
+                start = previous.find(anchor)
+                if start < 0:
+                    raise WorkspaceError('write_old_text_not_found')
+                # Search from the next byte so overlapping occurrences count.
+                if previous.find(anchor, start + 1) >= 0:
+                    raise WorkspaceError('write_old_text_not_unique')
+                content = previous[:start] + content + previous[start + len(anchor):]
+        elif 'range' in args:
             fields(args['range'], ('start', 'end'))
             start, end = args['range']['start'], args['range']['end']
             if previous is None or any(type(v) is not int for v in (start, end)) or not 0 <= start <= end <= len(previous):

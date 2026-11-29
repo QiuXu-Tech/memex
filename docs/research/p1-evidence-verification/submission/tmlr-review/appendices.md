@@ -31,7 +31,7 @@ The following gaps remain material:
 7. **Incremental mechanism evidence.** Show what qualification changes when candidate evidence is identical, and what certified reuse changes when the acquisition pipeline is identical.
 8. **Total-cost evidence.** Estimate the joint quality and cost criterion with all relevant overhead. If the criterion is not met, report the limits without replacing the endpoint.
 9. **External validity and failure analysis.** Report every planned host/model configuration, including adverse or uncertain results, and distinguish continuation replay from full natural runs.
-10. **An independently reviewable manuscript and artifact.** Recompute each table from released or access-controlled records, verify every citation and license, resolve authorship and AI disclosure, and obtain human approval of the final claims.
+10. **An independently reviewable manuscript and artifact.** Recompute each table from released or access-controlled records, verify every citation and license, retain accurate AI disclosure, and obtain author approval of the final manuscript and claims.
 
 Meeting these conditions makes the empirical claim reviewable; it does not guarantee a positive result or acceptance by a venue. If the principal increment is absent, a revised paper should state that finding and its uncertainty rather than retaining an unsupported methods claim.
 
@@ -50,12 +50,15 @@ The draft's development statements refer to the following inspected materials. T
 | Experiment controller | `EXPERIMENT.md` and its controller contract tests | Local freeze, first-attempt dispatch, evaluator join, component ledgers, and remaining review boundaries |
 | Earlier online development | `artifacts/live-native/` manifest, attempt summary, and both extraction records | One approval-blocked integration attempt, one semantic extraction miss, one same-family prompt retest, and unmeasured costs |
 | Authorized native development | \path{artifacts/authorized-batch1/} observations, attempt summaries, native events and protocol evidence | Two bounded attempts, two observed approvals, one test and simulated decision, two compactions, unfinished changed continuation, and unresolved full costs |
+| S1 task-bound preparation | \path{artifacts/native-supplement-01/} observations and retained attempt records | Four incomplete preparations, ten completed provider requests, no usable parent checkpoint, no method dispatch or scores |
+| S2 task-bound preparation | \path{artifacts/native-supplement-02/} execution report, result and budget trajectory | Fourteen completed provider requests in the first block, local cumulative-input stop, retained export-classification issue, and no method result |
 | Public-base test preparation | \path{artifacts/authorized-batch1/python-workflows/} summary and capture receipts | Two controller-only test captures from unpatched public bases; no model, method-arm execution or workflow acceptance |
 | Read-only continuation | `artifacts/readonly-native/` source snapshot, frozen configuration, first attempt and usage audit | Five generation starts, one actual compaction, three native forks, equal recorded recommendations, different source I/O, and unresolved full costs |
 | Candidate acquisition | `tasks/acquisition/` manifests and source records | Sixteen source candidates, eight projects, fixed provenance, ancestry and label cautions, and unfilled P1 acceptance fields |
 | Initial program reproduction | `tasks/reproduction/` commands, phase hashes, stdout, and JUnit reports | Two initial source/environment checks, four actual pytest invocations, fixed patches, observed outcomes, and retained failures |
 | Qualification expansion | \path{tasks/reproduction-expansion/} summary, numbered receipts and rule revision | All 14 remaining candidates attempted, 10 additionally qualified, four bounded limitations, 29 retained attempts and 34 top-level test-phase calls |
 | Task and review material | `TASKPACKS.md`, `ANNOTATION.md` and `tasks/workflows/` | Eleven unaccepted packages, eight synthetic development families, 22 unfilled review packets, and explicit unresolved acceptance gates |
+| Assisted material preparation | `ANNOTATION_V2.md` and \path{artifacts/remaining-completion-01/oracle-qualification-01/} | Eleven programmatically inspected packages, 37 AI-assisted obligation drafts, two bounded reference-source oracle qualifications, and retained original failures |
 
 The local diagnostic is not presented as a publicly archived dataset or a peer-reviewed source. Before submission it must be included in a reproducible, appropriately anonymized artifact with its own stable identifier. Statements about the legacy study are attributed to its report and inspected code; the entire legacy model experiment was not rerun for this draft.
 

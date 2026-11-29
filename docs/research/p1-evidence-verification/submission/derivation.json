@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "NOT_READY_NOT_SUBMITTED",
   "canonical_source": "../manuscript.md",
-  "canonical_source_sha256": "d1b46b6e2f105664ed3294e6ac10eb5e6fd785b8cffc52e0f57faf1df1e6fc22",
+  "canonical_source_sha256": "c92624f9eb039d588a8e4380c965d56762db4770aa531072dba116f41b6a85ab",
   "canonical_bibliography": "../references.bib",
   "canonical_bibliography_sha256": "77ccc281ef95fd7dd9a822ee9aa7bc5248935889ebabb8cfc10d4d27b1592ca7",
   "canonical_files_modified": false,
@@ -21,18 +21,19 @@
     "Withhold the exact legacy project commit in review prose; retain canonical provenance unchanged.",
     "Do not add human names, affiliations, author contributions, acknowledgments, or funding claims."
   ],
-  "human_origin_condition": "UNRESOLVED",
+  "optional_author_contributions_section": "OMITTED",
+  "final_author_review_and_approval": "PENDING",
   "human_anonymity_review": "NOT_RECORDED",
   "generated": {
     "abstract.md": "a1697c38ae3b9a84bc9fcd7c16e105e76bb60caa6259211602b39b35525cbda8",
     "abstract.tex": "810e53418fcc19c74cab16d93baa75609e8d65f29a6bab0c94b6dd9c9caa490c",
-    "appendices.md": "f771467155e1839ebc1dc4c2a4cf5beb4b97e6f4ef7136e2cf8c4412ab070f0e",
-    "appendices.tex": "6ebfc638209a2470f914ca1e5d8c98ce70887bab6f81d9273ebc4b4fda3d24c3",
-    "body.md": "a5b476f680b061d089fb8432540993b11051e6f861e93b480e62c0c0b7fccc70",
-    "body.tex": "06b9dc90d1e06ce4151d3438a3d5f79a11e0b5cbd949b3cfa2a43bf46368e48c",
-    "main.tex": "b12fbbaa6db1c31ac1e20cc511d2d7cbc7371e23b09624e09051ec85d99ce93c",
+    "appendices.md": "dea9272c8b2e0db47a495f4c407c1f4478708a3447b049a3eb4bcb99616581db",
+    "appendices.tex": "1f3dc30ac9642070d19ee308a0604f523034b3f887e63bd6ee58c714c8c355be",
+    "body.md": "2e673132ad3c2be1c46984713ddfb661121f7c120b61a4234f5758fd9ad6ba50",
+    "body.tex": "39c14fdfdbbad7a4fe91455bb8224250966a25ef655437dc6a213b4800a38e21",
+    "main.tex": "6280d3e09fd94b66516b5ea9e95e07a86df371d04509cb272e580e2b4a41fe63",
     "references.bib": "7349e23f911508ff113f095eefc7586ac479178985fc2177cd7d470109b14d0f",
-    "status.md": "a3ff86ab516e77f5b02b0b071d3aa40a03e07fe74bb7c7500cd325f7d799e7a8",
-    "status.tex": "d5c4b2369f96d003b5316471c4136ad97c2b251e42057a3ec1f480f965a13987"
+    "status.md": "82cf6baec65199c86bcd23267376ba258c985c1cc60115f1779f1848ba1531a7",
+    "status.tex": "c21a25a1ff72ae4faaf16d0af8fdbc625c8bbc2d43437b17beac5bb8d1712a99"
   }
 }

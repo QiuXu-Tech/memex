@@ -45,7 +45,7 @@ def _unstarted(status):
 
 def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_root=None,
                  output=None, task_id='w-101', replicate=1, profile_path=native.reader.PROFILE,
-                 preparation_profile_path=None, on_backend_closed=None):
+                 preparation_profile_path=None, workspace_io_policy=None, on_backend_closed=None):
     """Execute first attempts only; no retry, checkpoint import, or B reservation."""
     if type(run) is not bool:
         raise native.DriverError('explicit_run_boolean_required')
@@ -54,7 +54,7 @@ def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_
     report, context = native._inspect(settings_path=settings_path, scope_specs_path=scope_specs_path,
         state_root=state_root, output=output, task_id=task_id, replicate=replicate,
         profile_path=profile_path, order=SELECTED_ARMS, development_selection=SELECTED_ARMS,
-        preparation_profile_path=preparation_profile_path)
+        preparation_profile_path=preparation_profile_path, workspace_io_policy=workspace_io_policy)
     report = {**report, **_metadata(), 'kind': 'p1-development-selection-preflight', 'mode': 'check',
         'deferred_arms': {'B': _deferred_baseline()}}
     if not run:
@@ -75,11 +75,16 @@ def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_
         controller = native.controller_api.CanonicalPairedController(context['scope_specs'], repo_root=native.ROOT, run=True)
         overlay = ({'preparation_profile': context['preparation_profile_path']}
                    if context.get('preparation_profile_path') is not None else {})
+        if context.get('workspace_io_policy') is not None:
+            overlay['workspace_io_policy'] = context['workspace_io_policy']
         backend = native._new_backend(controller=controller, settings=context['settings'],
             state_root=context['state_root'], profile=context['profile_path'], **overlay)
         output_root = paired._new_output(context['output'], context['task']['public_path'])
         preparation_options = ({'preparation_revision': context['preparation_revision'],
-            'timeout_seconds': paired.preparation.NATIVE_LIMITS['wall_seconds']} if overlay else {})
+            'timeout_seconds': paired.policy_for_revision(context['preparation_revision']).NATIVE_LIMITS['wall_seconds']}
+            if overlay else {})
+        if context.get('workspace_io_policy') is not None:
+            preparation_options['workspace_io_policy'] = context['workspace_io_policy']
         prepared = paired.prepare_block(context['task'], context['replicate'], backend, controller,
             output_root / 'block', execution_mode='live', **preparation_options)
         result['execution']['preparation'] = prepared
@@ -87,13 +92,22 @@ def run_selected(*, run=False, settings_path=None, scope_specs_path=None, state_
             # Retain the original checkpoint and its first-attempt registry.
             # Calling run_unit(B) to discover a dependency failure would spend
             # B's registry slot before its scope admission, so it is not called.
-            for arm in SELECTED_ARMS:
+            for index, arm in enumerate(SELECTED_ARMS):
                 active_arm = arm
                 run_id = 'p1-method-' + paired.digest({
                     'task': context['task'], 'replicate': context['replicate'], 'arm': arm})[:24]
                 result['execution']['arms'][arm] = paired.run_unit(output_root / 'block/checkpoint.json',
                     arm, run_id, output_root / run_id, backend, controller, execution_mode='live')
                 active_arm = None
+                if (context.get('preparation_revision') == 'p1-native-preparation-s3'
+                        and result['execution']['arms'][arm].get('status') != 'completed'):
+                    # A protocol-incomplete unit cannot authorize the next S3
+                    # first attempt. A completed run with a failed task/test
+                    # remains a completed observation, not a quality gate.
+                    for pending in SELECTED_ARMS[index + 1:]:
+                        result['execution']['arms'][pending] = {
+                            'status': 'not_dispatched_previous_method_incomplete', 'score_status': 'not_scored'}
+                    break
             result['selected_execution_complete'] = all(
                 result['execution']['arms'][arm].get('status') == 'completed' for arm in SELECTED_ARMS)
         else:
@@ -138,7 +152,9 @@ def main(argv=None):
     parser.add_argument('--scope-specs', type=Path)
     parser.add_argument('--profile', type=Path, default=native.reader.PROFILE)
     parser.add_argument('--preparation-profile', type=Path,
-        help='Explicit S2 native-only overlay; leaves common method reader and planned units unchanged')
+        help='Exact named native preparation profile; leaves common reader and planned units unchanged')
+    parser.add_argument('--workspace-io-policy', choices=('bounded-pages-exact-text-v1',),
+        help='Required explicit shared tool schema for S3; unavailable to S2/default')
     parser.add_argument('--state-root', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--task', choices=tuple(paired.PROJECTS), default='w-101')
@@ -149,7 +165,8 @@ def main(argv=None):
     try:
         result = run_selected(run=args.run, settings_path=args.settings, scope_specs_path=args.scope_specs,
             profile_path=args.profile, state_root=args.state_root, output=args.output,
-            task_id=args.task, replicate=args.replicate, preparation_profile_path=args.preparation_profile)
+            task_id=args.task, replicate=args.replicate, preparation_profile_path=args.preparation_profile,
+            workspace_io_policy=args.workspace_io_policy)
         print(paired.canonical(result))
         return 0 if not args.run or result.get('selected_execution_complete') is True else 2
     except (OSError, ValueError, TypeError, KeyError):

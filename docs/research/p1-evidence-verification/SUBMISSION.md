@@ -2,11 +2,11 @@
 
 **状态：NOT READY — 研究准备文件，不是可投递稿、投稿声明或已完成实验的证明。**
 
-**暂定目标：Transactions on Machine Learning Research（TMLR），标准 PDF 路线。** 状态文档更新于 **2026-11-29（Asia/Shanghai）**。官方模板派生、源码 ZIP、页面 QA 与独立解包重建已完成；当前 canonical 为 26 页，官方 TMLR 格式稿为 27 页。本次仅更新状态叙述，未改写 manuscript、PDF 或 ZIP。科学证据、真实作者贡献与责任仍未闭合，实际投稿未执行。早先版面的检查时间与散列作为历史记录保留在 §4.1。
+**暂定目标：Transactions on Machine Learning Research（TMLR），标准 PDF 路线。** 更新于 **2026-11-29（Asia/Shanghai）**。已同步正文、生成脚本、AI 披露和当前摘要，并重新构建 canonical 27 页与官方 TMLR 28 页格式稿、源码 ZIP及页面/重建检查。科学结果和最终稿件审阅与批准尚未完成，实际投稿未执行。作者基本资料已提供，可选个人贡献专节省略。当前散列见 §4.1。
 
-**本轮四次具名补充 native 授权已执行完毕，原生准备均未成立，不能自动补尝试或改预算。** 实际完成 10 次 DeepSeek 请求，但没有有效 task-bound checkpoint，16 个方法单元均未派发或评分。固定 Git checkout 及独立私有运行绑定已验证，11 包程序预审、37 条 AI-assisted 义务草案及两套有限 oracle 的参考源码资格已完成。22 份旧真人表不是 development 运行的前置条件；这些自动与辅助产物也不是正式 gold。B 仍缺指定服务凭据和固定模型计费依据，正式研究结果仍为 0。最终失败、次数、用量和现金见 [REMAINING_WORK.md](REMAINING_WORK.md)及[机器汇总](artifacts/native-supplement-01/observations.json)。
+**最新 P1-S2 首次准备失败后停止。** 首个 w-101/r1 完成 14 次供应商请求，随后在本地达到准备阶段累计输入边界；未测试、未记录 review、未形成可用 checkpoint，其余三个 block 未运行，16 个方法单元均未派发或评分。累计预留现金 CNY 19.80，剩余预留容量 CNY 80.20，实付未知。历史 S1 四次失败保持原样。固定 Git checkout、私有绑定、11 包预审、37 条 AI 草案及两套有限 oracle 参考资格均有记录，但不提供正式方法结果。最新事实见 [S2 报告](artifacts/native-supplement-02/execution-report.md)与 [REMAINING_WORK.md](REMAINING_WORK.md)。
 
-实际运行、部署、账本镜像和记录导出的完整入口为[补充执行证据索引](artifacts/native-supplement-01/README.md)；后续准备设计的必要约束见 [NATIVE_NEXT_STEP.md](NATIVE_NEXT_STEP.md)，该设计文档本身不改变授权或配置。
+历史 S1 的部署、计量与导出见[证据索引](artifacts/native-supplement-01/README.md)，最新 S2 另见[执行取证](artifacts/native-supplement-02/execution-report.md)。原失败与消费记录不修改，已消费 scope 不重跑，S2 停止的其余 block 不自动恢复。
 
 ## 1. 目标判断
 
@@ -42,7 +42,7 @@
 
 ## 3. 当前材料是什么，不能替代什么
 
-本地依据为 [manuscript.md](manuscript.md)、[PROTOCOL.md](PROTOCOL.md)、[EXECUTION.md](EXECUTION.md)、[来源采集](tasks/acquisition/README.md)、[初始程序复现](tasks/reproduction/README.md)、[扩展资格汇总](tasks/reproduction-expansion/summary.json)、[任务材料](tasks/workflows/README.md)及[只读原生联调](artifacts/readonly-native/README.md)。格式与人类贡献材料分别见 [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) 和 [CONTRIBUTIONS.md](CONTRIBUTIONS.md)。工程状态仍以各自收据为准；本节只判断它们对论文主张的支持范围。
+本地依据为 [manuscript.md](manuscript.md)、[PROTOCOL.md](PROTOCOL.md)、[EXECUTION.md](EXECUTION.md)、[来源采集](tasks/acquisition/README.md)、[初始程序复现](tasks/reproduction/README.md)、[扩展资格汇总](tasks/reproduction-expansion/summary.json)、[任务材料](tasks/workflows/README.md)及[只读原生联调](artifacts/readonly-native/README.md)。格式与作者资料准备说明分别见 [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) 和 [CONTRIBUTIONS.md](CONTRIBUTIONS.md)。工程状态仍以各自收据为准；本节只判断它们对论文主张的支持范围。
 
 | 当前材料 | 可支持的说明 | 尚未支持的主张 |
 |---|---|---|
@@ -55,7 +55,8 @@
 | [有限 oracle 的参考源码资格验证](artifacts/remaining-completion-01/oracle-qualification-01/README.md) | Flask 原版与 Requests 明确 URL 格式的 v2 各 5 个真实 pytest 用例，在官方 fixed 上通过、在 base/错误实现上检出失败；15 个 observer、5 个隔离 probe 和 282 份发布记录可复算 | 方法臂得分、完整代理网络行为、证据采用与决策成功或正式预注册。Requests 原六项版的 1 项 fixed 失败保留，v2 为看过参考结果后的开发修订 |
 | 固定归档证据上的只读原生联调 | 5 次 generation starts、1 次真实 native compaction、3 个相同压缩父会话的分叉；A/C/D 均建议 hold | 独立自然任务效果、可变工作区端到端闭环、强 Raw-RAG 比较或非劣效结论 |
 | 同一 test-result 命题的 C/D 记录 | C 打开 2 条原文，D 复用后新打开 0 条；完整证据包相同，C/D 均为 15,350 input tokens | 模型 token 节省、完整成本下降或一般性性能优势 |
-| 四次补充 native 的真实执行 | 两次 `w-101` 在 provider 前失败；两个 `w-102` 各完成 5 次 provider 请求及 7 次只读公共工具调用，随后触及累计输入上限，生成次数也已用尽；全部 backend 已关闭 | 有效 task-bound checkpoint、方法最终制品、任何 A/B/C/D 得分或原生准备成功；不能从未用方法额度或现金余量推导重试许可 |
+| 历史 S1 四次补充 native 的真实执行 | 两次 `w-101` 在 provider 前失败；两个 `w-102` 各完成 5 次 provider 请求及 7 次只读公共工具调用，随后触及累计输入上限，生成次数也已用尽；全部 backend 已关闭 | 有效 task-bound checkpoint、方法最终制品、任何 A/B/C/D 得分或原生准备成功；不能从未用方法额度或现金余量推导重试许可 |
+| 最新 S2 的准备失败 | 首个 block 完成 14 请求，259,536 / 262,144 参考输入后停止；一处未验证 source edit，无测试或 review；其余三个 block 未运行 | 可用 task-bound checkpoint、任何方法评分、正负效应或完整成本结论 |
 | 官方格式 PDF、源码 ZIP 与 QA | 固定官方样式可编译；项目外解包重建的逐页文字、尺寸和渲染像素一致 | 科学研究复现完成、人类匿名审查完成或已经投稿 |
 | 当前主结果表 | 预先陈述将测量什么 | 实测效应、置信区间、H1/H2、完整成本结论 |
 
@@ -73,14 +74,14 @@
 
 | 文件 | 当前版面 | PDF SHA-256 |
 |---|---|---|
-| [Canonical manuscript.pdf](manuscript.pdf) | **26 页 A4**；标题、摘要与主文第 1–21 页；参考文献第 22 页；附录第 23–26 页 | `0f9a5b0807f50939025a9b2e73c9e4ba4f4c6ec629ef4aa272e0e82efd1e2c95` |
-| [官方 TMLR main.pdf](submission/tmlr-review/main.pdf) | **27 页 US Letter**；正文截至第 20 页；参考文献第 21–22 页；附录第 23–27 页 | `1cedfed3e276e8993ef46745c1af03626610c04ac5fa95a717b80e63f3084db8` |
+| [Canonical manuscript.pdf](manuscript.pdf) | **27 页 A4**；标题、摘要与主文第 1–21 页；参考文献第 22 页；附录第 23–27 页 | `03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f` |
+| [官方 TMLR main.pdf](submission/tmlr-review/main.pdf) | **28 页 US Letter**；正文截至第 21 页；参考文献第 22–23 页；附录第 24–28 页 | `e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a` |
 
-官方稿使用 commit `7bf90efe3a0debbba703c05c43f3ff7e4d4a2992` 的默认 review 样式；官方文件原字节已核验，没有使用 `accepted` 或 `preprint`。首页显示 **NOT READY — NOT SUBMITTED**，解释模板固定 review 标签，并以脚注明确披露实质性 AI 辅助和未解决的人类来源条件。[S7]
+官方稿使用 commit `7bf90efe3a0debbba703c05c43f3ff7e4d4a2992` 的默认 review 样式；官方文件原字节已核验，没有使用 `accepted` 或 `preprint`。首页显示 **NOT READY — NOT SUBMITTED**，解释模板固定 review 标签，并以脚注明确披露实质性 AI 辅助及最终稿件审阅/批准待完成状态。[S7]
 
-[review-source.zip](submission/review-source.zip) 为文档源码包，含 22 个成员，压缩后 462,960 bytes，SHA-256 为 `c421382e189a0e0ab3333032998e26263e1d1644f5028223fa1d48b65764288b`。它已在项目目录之外解包并实际重编；27 页文字、尺寸和渲染像素全部相同，PDF 创建元数据导致字节散列不同。它没有被当作完整科学复现制品。
+[review-source.zip](submission/review-source.zip) 为文档源码包，含 22 个成员，压缩后 466,918 bytes，SHA-256 为 `813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66`。它已在项目目录之外解包并实际重编；28 页文字、尺寸与渲染像素一致。PDF 创建元数据可能使字节散列不同。这是文档重建，不是完整科学复现。
 
-两份 PDF 均保留 16 条参考文献和 56 个 `PENDING`；没有未解析引用、缺字、行溢出或未解决的重编译请求。Canonical 与官方稿分别有 8 和 0 个非致命 underfull 警告。既有 QA 记录保留全页 110 dpi 渲染和逐页 AI 视觉检查；本次仅重新核对现有文件页数、分节与摘要，未重建 PDF。构建命令、样式来源、QA 及独立重建收据见 [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)、[canonical-qa-report.json](submission/canonical-qa-report.json)、[qa-report.json](submission/qa-report.json) 和 [zip-rebuild-report.json](submission/zip-rebuild-report.json)。机械匿名筛查或 AI 视觉检查通过不等于人类匿名审查完成。
+两份 PDF 均保留 16 条参考文献和 56 个 `PENDING`；没有未解析引用、缺字、行溢出或未解决重编译请求。Canonical 与官方稿分别有 9 和 2 个非致命 underfull 警告。全部 55 页已渲染并经 AI 接触表视觉检查，对首页脚注、新增工程记录与附录跨页表格另作整页检查。构建、QA 与项目外重建记录见 [BUILD.md](BUILD.md)、[SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md)及 `submission/` 内相应报告。机械匿名筛查和 AI 版面检查不等于作者终稿审阅。
 
 **历史检查记录，非当前版本：** 2026-11-28 Asia/Shanghai（UTC+08:00）08:58 左右首次核对网页规则，09:00 检查的 canonical 为 24 页（主文截至 19 页、参考文献第 20 页、附录第 21–24 页）。该旧 PDF SHA-256 为 `b49157afe45dee02aa9d1a4a469f205466ecace8442febb2a798e39a3134aa2e`，旧 Markdown SHA-256 为 `e472ca2d2883d6c177c84398efbb694754d5d5e11991aa83e288d47855a99ca6`。这组时间和散列只标识早先检查点。
 
@@ -105,31 +106,31 @@
 
 ## 5. 投递前必须闭合的 ready gates
 
-这些是**本项目针对当前主张的验收要求**，不是声称 TMLR 规定了 16 个任务、22 份真人表、3% 界限或某个统计模型。开发运行不必等齐投稿关卡，但本轮原生准备次数已经耗尽；未用方法额度和剩余现金不产生新的原生许可。程序核验、AI 辅助起草与复算可继续进行；涉及本人事实和最终责任的 unknown 必须由实际作者如实提供。
+这些是**本项目针对当前主张的验收要求**，不是声称 TMLR 规定了 16 个任务、22 份真人表、3% 界限或某个统计模型。开发运行不必等齐投稿关卡，但 S2 已按首败规则停止；未用方法额度和剩余现金不产生新的原生许可。程序核验、AI 辅助起草与复算可继续进行；涉及本人事实和最终责任的 unknown 必须由实际作者如实提供。
 
 | Gate | 当前状态 | 闭合时必须有的证据 / 负责人 |
 |---|---|---|
-| G1 真实作者与研究责任 | **UNKNOWN / BLOCKED**：真实作者、机构、作者顺序和可归属的人类智力贡献未确认 | 每名拟作者的真实身份、具体工作记录、全文审查和共同同意；核对思想、主张、结果的真实来源及实际人类研究贡献是否满足 human-sourced 期待；不能仅凭人工选择、复核、承担责任或签字推定满足，也不能用 AI 草拟的贡献声明替代。 |
-| G2 通讯与投稿账户 | **UNKNOWN** | 明确实际负责沟通的人及邮箱、OpenReview 有效档案、每名作者额度。通讯联系人是项目组织要求；当前表单是否另有独立 corresponding-author 栏位尚未核实，不能填猜测信息。 |
-| G3 无特权的真实工作流 | **BLOCKED**：16 个来源候选中 12 个通过资格检查；11 个任务包均未验收，冻结 P1 工作流为 0；四次补充 native 均无有效 checkpoint，次数已耗尽 | 先离线修订读取策略及完整准备的输入/生成预算设计，不直接同配置重跑或改原计划。未来实际开发与独立先导仍须有合法运行依据、真实 prelude、相关状态变化、native compaction、后续行动及完整失败台账；物理分离 public/controller/evaluator。 |
+| G1 作者资料与准备 | **基本资料已提供；最终审阅待完成**：单一作者身份、机构与联系信息私下保存，可选个人贡献专节省略 | 维护准确作者元数据，最终内容由作者实质审阅并批准；不公开详细个人贡献核对表。 |
+| G2 通讯与投稿账户 | **联系信息已提供；账户待完成** | 用户自行完成 OpenReview 真实档案及验证。最终核对有效档案和提交额度；不推定登录后表单栏位或账户已激活。 |
+| G3 无特权的真实工作流 | **BLOCKED**：12/16 来源资格通过，11 包未验收；S1 全部失败，S2 首个准备在 14 请求后停止，无可用 checkpoint | 基于保留轨迹完善准备设计，取得适用运行依据后验证真实 prelude、状态变化、native compaction、后续行为与失败台账；保持 public/controller/evaluator 分离。 |
 | G4 独立标签与测量合同 | **PARTIAL DETERMINISTIC VALIDATION COMPLETE / FORMAL VALIDATION PENDING**：11 包预审、37 条 AI-assisted 草案及两套有限 oracle 的参考源码资格已完成；方法最终制品行为、完整语义和复合终点仍未测量 | 将已验证的有限 oracle 独立绑定到封存方法制品，保留原版失败与开发修订；正式使用前补齐所选人类、程序或 AI 辅助标签路线的独立真值、接触史、覆盖、误差、分歧和版本冻结。若选 human-v1，继续遵守其双审/裁决合同；AI 草案或 SWE-bench 原标签不能直接改称完整 gold，开发执行无需先填完 22 张表。 |
 | G5 公平、强且近邻的对照 | **BLOCKED FOR FULL COMPARISON**：B 的固定 Git checkout、独立私有绑定与启动 Git 优先级已准备；指定 embedding/rerank 凭据及固定 `rerank-v3.5` 计费/可用性证据尚缺。本轮 A/C/D 也因无父检查点而未派发 | 支持保留主张的实际比较仍须有合法可用 parent 与完整准入；验证 B 的 faithful `original_request` 配置和实际 dense/rerank，C/D 共用核心。保留 B 缺席与四臂分母，不以开发部分观察声称胜过强 B；无需用户再修 Git/PATH。新对照若纳入须明确实现并另行冻结设计。 |
 | G6 完整效果与统计 | **BLOCKED**：当前结果为 PENDING | 冻结 manifest、任务级分母、replicate 聚合、项目依赖处理和区间方案；依据独立先导论证正式样本与 H2 界限；完成计划比较、失败保留及独立复算。负结果可闭合此 gate；不能要求先看到正结果再决定样本。 |
 | G7 成本及主张边界 | **BLOCKED** | 若保留 H2，须冻结全流水费率/分摊并保留失败成本，按 H1→H2 层级解释。费率或费用缺失写 unknown，不补零；不能以搜索次数替代成本。若证据不足，删除优势主张并明确报告限制。 |
 | G8 作者科学复核与责任 | **NOT RECORDED** | 程序和 AI 可完成引用查证、代码审查、复算与异常整理；责任作者须实际检查关键主张及其证据、理解适用范围并确认最终内容。对无法可靠形式化的关键争议安排具备相应能力的复核，记录范围、发现及处理；不预设另找固定人数的外部真人，也不能用一般签名代替实际核查。 |
-| G9 COI、资助、伦理与来源许可 | **UNKNOWN / BLOCKED** | 每位作者真实 COI 与资助记录；确定标注/参与者安排是否需相应伦理审查并记录判断。逐项审核上游文本、代码、日志和身份信息；不得把“网上可读”视为全部可再分发。 |
-| G10 重用、匿名与制品 | **UNKNOWN / BLOCKED** | 所有相关论文/预印本/归档投稿的重叠清单；匿名审稿包与公开仓库版本分开；完成可从记录重算的制品快照及合法发布范围。必要的第三方许可通知须保留，不能为匿名而删除。 |
-| G11 格式与文档复现 | **COMPLETE（工作稿格式范围）** | 官方 pin、27 页默认 review 稿、首页实质性 AI 脚注、文档源码 ZIP、引用/占位检查、页面 QA 与项目外独立重建均有记录；不包含研究完成、人类匿名审查或实际投递。 |
+| G9 声明、伦理与来源许可 | **个人声明已提供；实际研究/发布范围待闭合**：作者自述无资助、无相关利益 | 按最终研究安排判断适用伦理事项，并逐项核对代码、文本、日志及数据的使用/发布权利；公开可读不代表任意再分发。 |
+| G10 重用、匿名与制品 | **个人相关工作声明已提供；完整科学制品未冻结**：作者自述无相关已发表、在投或预印本 | 匿名审稿包与公开仓库分开，冻结可复算记录及合法访问范围；保留第三方许可通知。 |
+| G11 格式与文档复现 | **COMPLETE（工作稿格式范围）** | 官方 pin、28 页默认 review 稿、首页实质性 AI 脚注、文档源码 ZIP、引用/占位检查、页面 QA 与项目外独立重建均有记录；不包含研究完成、人类匿名审查或实际投递。 |
 | G12 最终作者批准与实际投递 | **NOT READY / NOT PERFORMED** | 完成其他研究与人类责任 gates，核对当天规则、真实账户与表单，完成科学补充材料和所有声明；最后由真实作者批准确切版本及投递。现有格式稿和 ZIP 不是已获批准的最终研究稿。 |
 
-G1/G8 需要实际事实和责任记录。当前工作稿已说明 AI 参与文献检查、方法表述与英文写作；后续还有实现审查、来源采集、程序复现和明确披露的开发标签草案，应据实保留。官方政策允许 LLM 辅助并要求作者负责，FAQ 仍保留 human-sourced 的思想、主张和结果期待；本项目不能自行将其解释为已被豁免，也不能用事后签字或改写披露证明来源条件已满足。已查政策没有逐任务两位真人或 22 张表的固定要求；这是对政策范围的判断，不是期刊对本自动评价路线的预先认可。[S2][S3][S4]
+作者基本资料和声明已收到，个人贡献专节按用户决定省略；最终稿件的实质审阅与批准仍需完成。官方作者标准和 AI 使用政策继续适用，首页脚注保留文献/来源检查、方法与协议表述、英文起草、代码实现与审查、测试、来源采集及文档准备的真实范围，不声称仅润色或已经全部人工核验。已查规则没有逐任务两位真人或 22 张表的普遍硬要求。[S2][S3][S4][S7]
 
 人工标注的安排、公开 issue 中的人类信息以及未来数据使用都需要具体判断。伦理审查是否适用目前为 unknown；不得虚构“IRB approved”，也不自动把所有代码任务宣称为必须或无需 IRB。保留受限动作的本地模拟边界并解释适用风险。[S9]
 
 ## 6. 实际准备顺序
 
-1. **先处理准备阶段的设计与证据缺口。** 四次补充执行已结束，不再重放已消费 scope。用真实请求和工具轨迹离线修订分页、读取与完整准备所需的输入/生成预算设计，保留原 [PROTOCOL.md](PROTOCOL.md)、计划、授权及失败记录，不把新次数或改预算写成已获批准。B 的私有绑定已完成，服务凭据与固定计费证据仍需闭合；后续真实比较还须有合法可用的 parent。正式样本不足时收窄问题及主张，不把开发测试混入正式 N。
-2. **同步建立作者事实与来源记录。** AI 继续整理 author/contribution、AI assistance、COI/funding、related-work overlap 和许可材料；真实作者提供本人事实并实际履行 G1/G2/G8/G9 中的责任。无需让作者代做已经能可靠自动完成的逐文件机械检查，未知个人事实仍保持 unknown。
+1. **先处理准备链路。** 使用 S2 实际轨迹改进分页、读取、预算反馈和证据分类；离线验证不等于准备已经成功。保留原协议、授权和失败记录，实际新尝试须有适用运行依据。B 的私有绑定已完成，服务接入与固定计费证据仍需闭合。
+2. **完成账户与必要准备。** 用户自行注册并验证 OpenReview；助手继续整理已提供的作者资料、AI 披露、许可和实际表单材料。无需重新提交详细个人贡献说明，也不重复询问已提供的姓名、机构、邮箱与无资助/利益/相关工作声明。
 3. **锁定科学叙述。** 用同一封存记录重算所有表图，决定可支持的正、负或边界结论；全文主张与结果逐项相连，单独报告来源资格与工程检查。
 4. **维护两种格式，补齐科学制品。** Canonical 与官方 TMLR 派生稿、文档源码包已完成；研究更新后从同一来源重新派生。完整科学补充包仍需冻结。公开仓库/预印本不必撤回，但审稿包须按匿名规则处理，不直接放暴露作者身份的版本链接。[S5]
 5. **完成科学制品与投递前复核。** 文档的项目外独立重建已经通过；继续核查科学复算入口、完整材料、匿名性、链接、许可和实际表单字段，由作者实际确认最终审稿包。不向 OpenReview 创建“试投”。附录中才出现的关键论证移回主文。
@@ -143,18 +144,18 @@ G1/G8 需要实际事实和责任记录。当前工作稿已说明 AI 参与文�
 
 ```text
 Title: [最终、与已完成研究匹配的标题]
-Human authors / affiliations / OpenReview IDs: UNKNOWN — 尚待真实作者确认
-Corresponding project contact: UNKNOWN — 姓名、邮箱、职责尚待确认
-Verified intellectual contributions: [逐人记录实际工作；不得从 AI 草稿倒推]
+Author / affiliation / contact: 已提供，私下保存；匿名审稿稿件不展示
+OpenReview profile: 用户自行完成真实资料与验证
+Optional Author Contributions section: omitted
 
 Scientific question: [人类作者确认的范围与可证伪问题]
 Completed evidence: BLOCKED — 当前无 P1 配对方法效应与确认性结果
 Claims supported by those records: [只在实测与复核完成后填写]
 Claims removed or limited: [按真实结果填写，不隐藏负结果]
 
-Related prior / parallel archival submissions: UNKNOWN
+Related published / submitted / preprint work: none, as reported by the author
 Preprints / public artifacts and anonymous review package: [确切版本及处理]
-Funding / competing interests / COI: UNKNOWN
+Funding / related interests: none, as reported by the author
 Label/oracle version, validation and unresolved adjudication: NOT FROZEN FOR FORMAL STUDY
 Human participant involvement / applicable ethics determination: [按实际采用的方法如实记录]
 Data and code rights / reproducibility access: [实际完成的许可与访问方式]
@@ -165,7 +166,7 @@ Current format-draft PDF and document-source ZIP SHA-256: recorded in Section 4.
 Author-approved final study manuscript and scientific supplement: NOT FROZEN
 ```
 
-官方格式稿首页现有 AI 脚注披露了文献与来源检查、方法和协议表述、英文起草、代码实现与审查、测试、来源采集和文档准备，并明确这些参与不限于语言润色、人类来源条件未解决。准确原文与逐项证据表在 [CONTRIBUTIONS.md](CONTRIBUTIONS.md)。哪些环节经谁独立核验仍须据实补齐。**在人工核验完成前，不能追加‘所有内容已由作者验证’；不能写成仅语法修订；不能把 AI 列为作者。** 匿名稿可以披露工具和用途而不暴露团队身份。[S2][S4]
+官方格式稿首页 AI 脚注披露文献和来源检查、方法与协议表述、英文起草、代码实现与审查、测试、来源采集和文档准备，说明这些参与不限于语言润色及终稿审阅/批准尚待完成。不增设个人贡献专节，不声称所有内容已经人工核验，不把 AI 列为作者。[S2][S4][S7]
 
 ## 8. 官方一手来源与检索日期
 
@@ -181,4 +182,4 @@ Author-approved final study manuscript and scientific supplement: NOT FROZEN
 - **[S8] 官方投稿入口（动态表单未核验）：** https://openreview.net/group?id=TMLR
 - **[S9] Ethics Guidelines（数据、隐私、同意、监督与风险讨论）：** https://www.jmlr.org/tmlr/ethics.html
 
-本轮仅更新状态与投稿关卡叙述，使其与已完成的格式包、已激活授权、v2 预审及实际失败收据一致；未修改正文或 PDF，未填写未知作者事实，也未执行投稿、联系编辑或发送信件。剩余待作者本人提供的事项是身份/机构/贡献和利益关系等真实事实、对研究内容的实际复核与责任、账户资格及最终确切版本的投递同意；不是重复确认既有执行授权或补填 22 份虚构真人表。
+本次同步源稿与生成脚本、重建两份 PDF 和文档源码 ZIP，并清理过时的作者资料与 S1 当前状态说明。历史原始证据不修改；尚未投稿或联系编辑。作者仍须完成账户真实信息与验证、实质审阅和最终确切版本批准。个人贡献专节以及 22 份旧真人表都不是本项目当前投稿材料的独立必填项。

@@ -52,10 +52,36 @@ S2_REQUIRED_IMPLEMENTATION_FILES = tuple('scripts/paper1/' + name for name in (
     'docs/research/p1-evidence-verification/INPUTS_AND_APPROVALS.md',
     'docs/research/p1-evidence-verification/artifacts/native-supplement-02/user-approval.json',
     'docs/research/p1-evidence-verification/artifacts/native-supplement-02/deepseek-price-basis.json')
+S3_SUPPLEMENT_ID = 'p1-20261129-native-preparation-supplement3'
+S3_SUPPLEMENT_EVENT = 'native_supplement3_activated'
+S3_REQUIRED_IMPLEMENTATION_FILES = tuple('scripts/paper1/' + name for name in (
+    'batch_limits.py', 'runtime_controller.py', 'preparation_policy.py', 'preparation_policy_s3.py',
+    'deepseek_native_relay.py', 'reader_profile.py', 'native_backend.py', 'public_workspace.py',
+    'paired_runtime.py', 'native_driver.py', 'development_driver.py', 'native_permit.py',
+    'run_native_supplement2.py', 'run_native_supplement3.py',
+    'deepseek-reader-profile.json', 'deepseek-native-preparation-s3-profile.json')) + (
+    'docs/research/p1-evidence-verification/INPUTS_AND_APPROVALS.md',
+    'docs/research/p1-evidence-verification/artifacts/native-supplement-03/deepseek-price-basis.json')
 
 
 class LimitError(ValueError):
     """Stable non-secret error codes."""
+
+
+def preparation_policy3():
+    """Old journal replay must not load a new, unbound execution policy.
+
+    The native permit injects either verified bytes' namespace or None. None
+    means the permit did not bind S3: never fall back to an adjacent file.
+    Ordinary current-source execution has no injected key and reads the module
+    only when an explicit S3 path is requested.
+    """
+    if '_VERIFIED_PREPARATION_POLICY_S3' in globals():
+        value = globals()['_VERIFIED_PREPARATION_POLICY_S3']
+        if value is None:
+            raise LimitError('s3_execution_policy_binding_required')
+        return value
+    return runpy.run_path(str(Path(__file__).with_name('preparation_policy_s3.py')))
 
 
 def canonical(x):
@@ -384,6 +410,107 @@ def build_native_supplement2_candidate(ledger, *, proposal_evidence, budget_revi
         return validate_native_supplement2(strict_json(canonical(value)), ledger.auth, ledger.auth_sha256)
 
 
+def validate_native_supplement3(value, authorization, authorization_sha256, *, require_approval=False):
+    """Exact one-block candidate or separately approved S3 grant.
+
+    Hashes establish byte integrity, not a human signature. Execution authority
+    comes from a real user message recorded separately; building a candidate
+    never creates such a message or sets execution_authorized.
+    """
+    p = preparation_policy3()
+    fields(value, {'schema_version', 'kind', 'supplement_id', 'proposal_id', 'batch_id', 'approval',
+        'execution_authorized', 'authorization', 'source_plan', 'ledger_relative_path', 'prior_journal',
+        'additional_native_attempts', 'parent_limits', 'preparation_revision', 'native_scope_limits',
+        'phase_limits', 'scope_cash_upper_bound_cny', 'proposal_evidence', 'budget_review_evidence',
+        'implementation_evidence', 'grants', 'workspace_io_policy', 'method_units',
+        'stop_on_first_failure', 'development_only'})
+    if (type(value['schema_version']) is not int or value['schema_version'] != 3
+            or value['kind'] != 'p1-native-preparation-supplement3'
+            or value['supplement_id'] != p['SUPPLEMENT_ID']
+            or value['proposal_id'] != p['PROPOSAL_ID'] or value['batch_id'] != BATCH_ID):
+        raise LimitError('unsupported_native_supplement3')
+    if value['approval'] is None:
+        if value['execution_authorized'] is not False or require_approval:
+            raise LimitError('s3_user_approval_required')
+    else:
+        fields(value['approval'], {'user_quote', 'record_evidence'})
+        if (value['execution_authorized'] is not True or value['approval']['user_quote'] != '同意 P1-S3'):
+            raise LimitError('s3_user_approval_required')
+        row = value['approval']['record_evidence']
+        fields(row, {'ref', 'sha256'})
+        if (row['ref'] != p['APPROVAL_RELATIVE'] or not isinstance(row['sha256'], str)
+                or not HEX.fullmatch(row['sha256'])):
+            raise LimitError('s3_user_approval_record_required')
+    if (value['authorization'] != {'relative_path': AUTH_RELATIVE, 'sha256': authorization_sha256}
+            or value['source_plan'] != authorization['source_plan']
+            or value['ledger_relative_path'] != LEDGER_RELATIVE):
+        raise LimitError('native_supplement3_original_binding_mismatch')
+    if (type(value['additional_native_attempts']) is not int or value['additional_native_attempts'] != 1
+            or canonical(value['parent_limits']) != canonical(authorization['limits'])
+            or value['preparation_revision'] != p['REVISION']
+            or canonical(value['native_scope_limits']) != canonical(p['NATIVE_LIMITS'])
+            or canonical(value['phase_limits']) != canonical(p['PHASE_LIMITS'])
+            or value['scope_cash_upper_bound_cny'] != '4.00'
+            or value['workspace_io_policy'] != p['WORKSPACE_IO_POLICY']
+            or value['method_units'] != list(p['METHOD_UNITS'])
+            or value['stop_on_first_failure'] is not True or value['development_only'] is not True):
+        raise LimitError('native_supplement3_limits_mismatch')
+    anchor = value['prior_journal']; fields(anchor, {'events', 'head_sha256', 'sha256'})
+    if (type(anchor['events']) is not int or anchor['events'] != p['PRIOR_JOURNAL_EVENTS']
+            or any(not isinstance(anchor[k], str) or not HEX.fullmatch(anchor[k])
+                   for k in ('head_sha256', 'sha256'))):
+        raise LimitError('native_supplement3_prior_journal_required')
+    for key in ('proposal_evidence', 'budget_review_evidence', 'implementation_evidence'):
+        row = value[key]; fields(row, {'ref', 'sha256'})
+        if (not isinstance(row['ref'], str) or not row['ref'] or Path(row['ref']).is_absolute()
+                or '..' in Path(row['ref']).parts or not isinstance(row['sha256'], str)
+                or not HEX.fullmatch(row['sha256'])):
+            raise LimitError('s3_hashed_execution_evidence_required')
+    if not isinstance(value['grants'], list) or len(value['grants']) != 1:
+        raise LimitError('s3_exact_one_native_grant_required')
+    grant = value['grants'][0]
+    fields(grant, {'scope_id', 'task_id', 'project_id', 'replicate', 'public_sha256', 'taskpack_public_sha256'})
+    validate_native_binding({k: grant[k] for k in ('task_id', 'project_id', 'replicate', 'public_sha256')}, authorization)
+    unit = next(u for u in authorization['units'] if u['task_id'] == 'w-101' and u['replicate'] == 1)
+    try:
+        expected = p['native_scope_id'](grant, grant['replicate'])
+    except ValueError as exc:
+        raise LimitError('s3_ordered_source_bound_grants_required') from exc
+    if (grant['taskpack_public_sha256'] != unit['taskpack_public_sha256'] or grant['scope_id'] != expected):
+        raise LimitError('s3_ordered_source_bound_grants_required')
+    return value
+
+
+def build_native_supplement3_candidate(ledger, *, proposal_evidence, budget_review_evidence, implementation_evidence):
+    """Read-only, unapproved proposal; no option can manufacture user approval."""
+    p = preparation_policy3()
+    with ledger._lock():
+        events = ledger._read()
+        attempts, units, held, breach = ledger._state(events)
+        ledger._check_s3_prior(attempts, units, held, breach, events)
+        task, replicate = p['BLOCK_ORDER'][0]
+        unit = next(u for u in ledger.auth['units'] if u['task_id'] == task and u['replicate'] == replicate)
+        grant = {k: unit[k] for k in ('task_id', 'project_id', 'public_sha256', 'taskpack_public_sha256', 'replicate')}
+        grant['scope_id'] = p['native_scope_id'](unit, replicate)
+        value = {'schema_version': 3, 'kind': 'p1-native-preparation-supplement3',
+            'supplement_id': p['SUPPLEMENT_ID'], 'proposal_id': p['PROPOSAL_ID'], 'batch_id': BATCH_ID,
+            'approval': None, 'execution_authorized': False,
+            'authorization': {'relative_path': AUTH_RELATIVE, 'sha256': ledger.auth_sha256},
+            'source_plan': ledger.auth['source_plan'], 'ledger_relative_path': LEDGER_RELATIVE,
+            'prior_journal': {'events': len(events), 'head_sha256': events[-1]['sha256'],
+                              'sha256': hashlib.sha256(regular_bytes(ledger.journal)).hexdigest()},
+            'additional_native_attempts': 1, 'parent_limits': ledger.auth['limits'],
+            'preparation_revision': p['REVISION'], 'native_scope_limits': p['NATIVE_LIMITS'],
+            'phase_limits': p['PHASE_LIMITS'], 'scope_cash_upper_bound_cny': '4.00',
+            'workspace_io_policy': p['WORKSPACE_IO_POLICY'], 'method_units': list(p['METHOD_UNITS']),
+            'stop_on_first_failure': True, 'development_only': True,
+            'proposal_evidence': proposal_evidence, 'budget_review_evidence': budget_review_evidence,
+            'implementation_evidence': implementation_evidence, 'grants': [grant]}
+        for item in (proposal_evidence, budget_review_evidence, implementation_evidence):
+            ledger._evidence(item)
+        return validate_native_supplement3(strict_json(canonical(value)), ledger.auth, ledger.auth_sha256)
+
+
 class BatchLedger:
     def __init__(self, auth_path, state_dir=None, repo_root=None):
         self.auth_path = Path(os.path.abspath(auth_path))
@@ -563,6 +690,91 @@ class BatchLedger:
                 raise LimitError('s2_execution_profile_mismatch')
         return value
 
+    def _load_native_supplement3(self, expected_sha256, *, current=False):
+        p = preparation_policy3()
+        if not isinstance(expected_sha256, str) or not HEX.fullmatch(expected_sha256):
+            raise LimitError('native_supplement_expected_hash_required')
+        raw = regular_bytes(self.repo_root / p['SUPPLEMENT_RELATIVE'])
+        if hashlib.sha256(raw).hexdigest() != expected_sha256:
+            raise LimitError('native_supplement3_hash_mismatch')
+        value = validate_native_supplement3(strict_json(raw.decode('utf-8')), self.auth, self.auth_sha256,
+                                            require_approval=True)
+        self._source_plan_binding()
+        approval = value['approval']['record_evidence']
+        self._evidence(approval)
+        record = read_json(self.repo_root / approval['ref'])
+        fields(record, {'type', 'proposal_id', 'user_quote', 'source', 'recorded_at'})
+        source = record['source']
+        fields(source, {'kind', 'reference'})
+        try:
+            recorded = datetime.fromisoformat(record['recorded_at'])
+        except (TypeError, ValueError):
+            raise LimitError('s3_user_approval_record_required') from None
+        if (record['type'] != 'user_approval' or record['proposal_id'] != p['PROPOSAL_ID']
+                or record['user_quote'] != '同意 P1-S3' or source['kind'] != 'user_message'
+                or not isinstance(source['reference'], str) or not source['reference'].strip()
+                or recorded.tzinfo is None):
+            raise LimitError('s3_user_approval_record_required')
+        for name in ('proposal_evidence', 'budget_review_evidence', 'implementation_evidence'):
+            self._evidence(value[name])
+        manifest = read_json(self.repo_root / value['implementation_evidence']['ref'])
+        fields(manifest, {'schema_version', 'kind', 'preparation_revision', 'profile_sha256',
+                          'workspace_io_policy', 'files'})
+        if (type(manifest['schema_version']) is not int or manifest['schema_version'] != 1
+                or manifest['kind'] != 'p1-s3-execution-binding'
+                or manifest['preparation_revision'] != p['REVISION']
+                or manifest['workspace_io_policy'] != p['WORKSPACE_IO_POLICY']
+                or not isinstance(manifest['profile_sha256'], str) or not HEX.fullmatch(manifest['profile_sha256'])
+                or not isinstance(manifest['files'], list)):
+            raise LimitError('s3_execution_manifest_required')
+        refs = set()
+        for row in manifest['files']:
+            fields(row, {'ref', 'sha256'})
+            ref = row['ref']
+            if (not isinstance(ref, str) or not ref or Path(ref).is_absolute() or '..' in Path(ref).parts
+                    or ref in refs or not isinstance(row['sha256'], str) or not HEX.fullmatch(row['sha256'])):
+                raise LimitError('s3_execution_manifest_file_binding')
+            refs.add(ref)
+            if current: self._evidence(row)
+        if not set(S3_REQUIRED_IMPLEMENTATION_FILES) <= refs:
+            raise LimitError('s3_execution_manifest_incomplete')
+        if current:
+            common = read_json(self.repo_root / 'scripts/paper1/deepseek-reader-profile.json')
+            native = read_json(self.repo_root / p['PROFILE_RELATIVE'])
+            try:
+                p['validate_profile'](native, common)
+            except ValueError as exc:
+                raise LimitError('s3_execution_profile_mismatch') from exc
+            if digest(native) != manifest['profile_sha256']:
+                raise LimitError('s3_execution_profile_mismatch')
+        return value
+
+    @staticmethod
+    def _check_s3_prior(attempts, units, held, breach, events):
+        p = preparation_policy3()
+        native = [a for a in attempts.values() if a['kind'] == 'native']
+        s2 = [a for a in native if a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID']]
+        if (len(events) != p['PRIOR_JOURNAL_EVENTS'] or breach or units or len(native) != 7
+                or len(s2) != 1 or s2[0]['state'] not in TERMINAL - {'completed'}
+                or any(a['state'] == 'reserved' for a in attempts.values())
+                or held != p['PRIOR_COMMITTED_CASH_FEN']
+                or any(a['actual_added_cost_fen'] is not None for a in attempts.values())):
+            raise LimitError('s3_requires_closed_96_event_prefix_and_unspent_methods')
+
+    @staticmethod
+    def _check_s3_method_order(value, attempts, unit):
+        if unit not in value['method_units']:
+            raise LimitError('s3_method_outside_single_block')
+        parent = attempts.get(value['grants'][0]['scope_id'])
+        if (not parent or parent['state'] != 'completed'
+                or parent.get('preparation_confirmation', {}).get('confirmed') is not True):
+            raise LimitError('s3_confirmed_preparation_required')
+        for prior_unit in value['method_units']:
+            if prior_unit == unit: return
+            prior = next((a for a in attempts.values() if a.get('unit_key') == prior_unit), None)
+            if not prior or prior['state'] != 'completed':
+                raise LimitError('s3_prior_method_not_completed')
+
     def _check_supplement_anchor(self, value, prior_events):
         anchor = value['prior_journal']
         if (len(prior_events) != anchor['events']
@@ -586,6 +798,13 @@ class BatchLedger:
         rows = [event for event in events if event['event'] == PREPARATION['SUPPLEMENT_EVENT']]
         if len(rows) > 1:
             raise LimitError('duplicate_native_supplement2_activation')
+        return rows[0] if rows else None
+
+    @staticmethod
+    def _activation3(events):
+        rows = [event for event in events if event['event'] == S3_SUPPLEMENT_EVENT]
+        if len(rows) > 1:
+            raise LimitError('duplicate_native_supplement3_activation')
         return rows[0] if rows else None
 
     @staticmethod
@@ -632,6 +851,33 @@ class BatchLedger:
             return {'dry_run': False, 'activation_performed': True, 'dispatch_allowed': False,
                     'event': event, 'status': self._status(events)}
 
+    def activate_native_supplement3(self, *, expected_sha256, run=False):
+        """Append one separately approved S3 grant to the existing 96-event prefix."""
+        if type(run) is not bool:
+            raise LimitError('run_must_be_boolean')
+        if not all(path.exists() for path in (self.journal, self.head_path, self.lock_path)):
+            raise LimitError('native_supplement_requires_existing_journal')
+        with self._lock(write=run):
+            events = self._read()
+            attempts, units, held, breach = self._state(events)
+            if self._activation3(events) is not None:
+                raise LimitError('native_supplement3_already_activated')
+            value = self._load_native_supplement3(expected_sha256, current=True)
+            self._check_s3_prior(attempts, units, held, breach, events)
+            self._check_supplement_anchor(value, events)
+            if any(grant['scope_id'] in attempts for grant in value['grants']):
+                raise LimitError('native_grant_scope_already_used')
+            for unit in value['method_units']: self._public_binding(unit)
+            p = preparation_policy3()
+            data = {'supplement_id': p['SUPPLEMENT_ID'], 'supplement_relative_path': p['SUPPLEMENT_RELATIVE'],
+                'supplement_sha256': expected_sha256, 'prior_journal': dict(value['prior_journal'])}
+            if not run:
+                return {'dry_run': True, 'activation_performed': False, 'dispatch_allowed': False,
+                    'activation_would_fit': True, 'proposed': data, 'status': self._status(events)}
+            event = self._append(events, S3_SUPPLEMENT_EVENT, data)
+            return {'dry_run': False, 'activation_performed': True, 'dispatch_allowed': False,
+                'event': event, 'status': self._status(events)}
+
     def confirm_native_preparation(self, scope_id, *, checkpoint_sha256,
                                    sealed_checkpoint_sha256, controller_confirmation_sha256):
         """Append a controller-verified seal binding; a completed flag is insufficient.
@@ -647,12 +893,16 @@ class BatchLedger:
             events = self._read()
             attempts, _, _, breach = self._state(events)
             a = attempts.get(scope_id)
-            if (breach or not a or a.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']
+            is_s3 = bool(a and a.get('native_supplement_id') == S3_SUPPLEMENT_ID)
+            if (breach or not a or a.get('native_supplement_id') not in (PREPARATION['SUPPLEMENT_ID'], S3_SUPPLEMENT_ID)
                     or a['state'] != 'completed'):
-                raise LimitError('s2_completed_preparation_required')
+                raise LimitError('s3_completed_preparation_required' if is_s3 else 's2_completed_preparation_required')
             if a.get('preparation_confirmation') is not None:
-                raise LimitError('s2_preparation_confirmation_duplicate')
-            self._load_native_supplement2(a['native_supplement_sha256'], current=True)
+                raise LimitError('s3_preparation_confirmation_duplicate' if is_s3 else 's2_preparation_confirmation_duplicate')
+            if is_s3:
+                self._load_native_supplement3(a['native_supplement_sha256'], current=True)
+            else:
+                self._load_native_supplement2(a['native_supplement_sha256'], current=True)
             event = self._append(events, PREPARATION['CONFIRM_EVENT'],
                 {'attempt_id': scope_id, 'confirmed': True, **hashes})
             return {'event': event, 'status': self._status(events)}
@@ -697,6 +947,7 @@ class BatchLedger:
         attempts, used_units, diagnostic_dispatches = {}, set(), set()
         original_native, native_grants, supplement = 0, {}, None
         s2_grants, supplement2, supplement2_value = {}, None, None
+        s3_grants, supplement3, supplement3_value = {}, None, None
         for ordinal, event in enumerate(events):
             d = event['data']
             if event['event'] == NATIVE_SUPPLEMENT_EVENT:
@@ -728,6 +979,24 @@ class BatchLedger:
                 if set(s2_grants) & set(attempts):
                     raise LimitError('native_grant_scope_already_used')
                 supplement2, supplement2_value = d, value
+            elif event['event'] == S3_SUPPLEMENT_EVENT:
+                p = preparation_policy3()
+                fields(d, {'supplement_id', 'supplement_relative_path', 'supplement_sha256', 'prior_journal'})
+                if (supplement3 is not None or supplement2 is None
+                        or d['supplement_id'] != p['SUPPLEMENT_ID']
+                        or d['supplement_relative_path'] != p['SUPPLEMENT_RELATIVE']):
+                    raise LimitError('invalid_native_supplement3_activation_history')
+                value = self._load_native_supplement3(d['supplement_sha256'])
+                held_before = sum(a['upper_bound_fen'] if a['actual_added_cost_fen'] is None
+                                  else a['actual_added_cost_fen'] for a in attempts.values())
+                self._check_s3_prior(attempts, used_units, held_before, False, events[:ordinal])
+                if d['prior_journal'] != value['prior_journal']:
+                    raise LimitError('invalid_native_supplement3_activation_history')
+                self._check_supplement_anchor(value, events[:ordinal])
+                s3_grants = {grant['scope_id']: grant for grant in value['grants']}
+                if set(s3_grants) & set(attempts):
+                    raise LimitError('native_grant_scope_already_used')
+                supplement3, supplement3_value = d, value
             elif event['event'] == 'reserved':
                 if d['attempt_id'] in attempts or d['kind'] not in ('native', 'method', 'diagnostic'):
                     raise LimitError('invalid_reservation_history')
@@ -737,19 +1006,23 @@ class BatchLedger:
                                    'billing_basis', 'wall_seconds', 'native_binding',
                                    'native_supplement_id', 'native_supplement_sha256'})
                         is_s2 = d['native_supplement_id'] == PREPARATION['SUPPLEMENT_ID']
-                        grant = (s2_grants if is_s2 else native_grants).get(d['attempt_id'])
-                        active_supplement = supplement2 if is_s2 else supplement
+                        is_s3 = d['native_supplement_id'] == S3_SUPPLEMENT_ID
+                        policy = preparation_policy3() if is_s3 else PREPARATION
+                        grant = (s3_grants if is_s3 else s2_grants if is_s2 else native_grants).get(d['attempt_id'])
+                        active_supplement = supplement3 if is_s3 else supplement2 if is_s2 else supplement
                         binding = validate_native_binding(d['native_binding'], self.auth)
                         if (active_supplement is None or grant is None or d['unit_key'] is not None
-                                or d['native_supplement_id'] != (PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID)
+                                or d['native_supplement_id'] != (S3_SUPPLEMENT_ID if is_s3 else PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID)
                                 or d['native_supplement_sha256'] != active_supplement['supplement_sha256']
                                 or binding != {k: grant[k] for k in binding}
                                 or d['public_sha256'] != binding['public_sha256']
-                                or type(d['wall_seconds']) is not int or d['wall_seconds'] != (1200 if is_s2 else 600)):
+                                or type(d['wall_seconds']) is not int or d['wall_seconds'] != (1200 if is_s2 or is_s3 else 600)
+                                or supplement3 is not None and not is_s3):
                             raise LimitError('invalid_supplemental_native_reservation_history')
+                        if is_s2 or is_s3:
+                            if type(d['upper_bound_fen']) is not int or d['upper_bound_fen'] != policy['SCOPE_CASH_FEN']:
+                                raise LimitError('invalid_s3_cash_reservation_history' if is_s3 else 'invalid_s2_cash_reservation_history')
                         if is_s2:
-                            if type(d['upper_bound_fen']) is not int or d['upper_bound_fen'] != PREPARATION['SCOPE_CASH_FEN']:
-                                raise LimitError('invalid_s2_cash_reservation_history')
                             self._check_s2_order(supplement2_value, attempts, d['attempt_id'])
                     else:
                         if original_native >= 2 or any(k.startswith('native_') for k in d):
@@ -757,6 +1030,10 @@ class BatchLedger:
                         original_native += 1
                 elif any(k.startswith('native_') for k in d):
                     raise LimitError('native_supplement_outside_native_attempt')
+                if d['kind'] == 'method' and supplement3 is not None:
+                    self._check_s3_method_order(supplement3_value, attempts, d['unit_key'])
+                    if type(d['upper_bound_fen']) is not int or d['upper_bound_fen'] != preparation_policy3()['METHOD_CASH_FEN']:
+                        raise LimitError('invalid_s3_method_cash_reservation_history')
                 if d['kind'] == 'diagnostic':
                     fields(d, {'attempt_id', 'kind', 'unit_key', 'public_sha256',
                                'upper_bound_fen', 'billing_basis', 'wall_seconds', 'binding'})
@@ -785,9 +1062,10 @@ class BatchLedger:
                     raise LimitError('invalid_diagnostic_operation_history')
                 a['operations'].append(d['operation_id'])
                 a['counters'][d['kind']] = a['counters'].get(d['kind'], 0) + 1
-                if a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID']:
+                if a.get('native_supplement_id') in (PREPARATION['SUPPLEMENT_ID'], S3_SUPPLEMENT_ID):
+                    p = preparation_policy3() if a['native_supplement_id'] == S3_SUPPLEMENT_ID else PREPARATION
                     if (d['kind'] not in EVENT_LIMITS['native']
-                            or a['counters'][d['kind']] > PREPARATION['NATIVE_LIMITS'][d['kind']]):
+                            or a['counters'][d['kind']] > p['NATIVE_LIMITS'][d['kind']]):
                         raise LimitError('invalid_s2_operation_history')
             elif event['event'] in ('finished', 'cost_settled'):
                 a = attempts.get(d['attempt_id'])
@@ -804,7 +1082,7 @@ class BatchLedger:
                 fields(d, {'attempt_id', 'confirmed', 'checkpoint_sha256', 'sealed_checkpoint_sha256',
                            'controller_confirmation_sha256'})
                 a = attempts.get(d['attempt_id'])
-                if (not a or a.get('native_supplement_id') != PREPARATION['SUPPLEMENT_ID']
+                if (not a or a.get('native_supplement_id') not in (PREPARATION['SUPPLEMENT_ID'], S3_SUPPLEMENT_ID)
                         or a['state'] != 'completed' or a.get('preparation_confirmation') is not None
                         or d['confirmed'] is not True
                         or any(not isinstance(d[k], str) or not HEX.fullmatch(d[k]) for k in
@@ -824,19 +1102,23 @@ class BatchLedger:
         native = sum(a['kind'] == 'native' for a in attempts.values())
         supplemental = sum(a.get('native_supplement_id') == NATIVE_SUPPLEMENT_ID for a in attempts.values())
         s2_count = sum(a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID'] for a in attempts.values())
-        original = native - supplemental - s2_count
+        s3_count = sum(a.get('native_supplement_id') == S3_SUPPLEMENT_ID for a in attempts.values())
+        original = native - supplemental - s2_count - s3_count
         activation = self._activation(events)
         additional = 4 if activation is not None else 0
         supplement = self._load_native_supplement(activation['data']['supplement_sha256']) if activation else None
         activation2 = self._activation2(events)
         supplement2 = self._load_native_supplement2(activation2['data']['supplement_sha256']) if activation2 else None
         s2_remaining = (4 if activation2 else 0) - s2_count
+        activation3 = self._activation3(events)
+        supplement3 = self._load_native_supplement3(activation3['data']['supplement_sha256']) if activation3 else None
+        s3_remaining = (1 if activation3 else 0) - s3_count
         unknown = [k for k, a in attempts.items() if a['actual_added_cost_fen'] is None]
         return {'schema_version': 1, 'batch_id': BATCH_ID, 'authorization_sha256': self.auth_sha256,
                 'permissions_recorded': True, 'host_approval_attested': False,
                 'scientific_ready': False, 'formal_runs': 0,
                 'native_attempts_reserved': native,
-                'native_attempts_remaining': max(0, 2 - original) + additional - supplemental + s2_remaining,
+                'native_attempts_remaining': max(0, 2 - original) + additional - supplemental + s2_remaining + s3_remaining,
                 'native_original_attempts_reserved': original, 'native_original_attempts_remaining': max(0, 2 - original),
                 'native_supplemental_attempts_reserved': supplemental,
                 'native_supplemental_attempts_remaining': additional - supplemental,
@@ -852,6 +1134,13 @@ class BatchLedger:
                 'native_supplement2_attempts_remaining': s2_remaining,
                 'native_supplement2_available_grants': [g for g in supplement2['grants'] if g['scope_id'] not in attempts]
                                                      if supplement2 else [],
+                'native_supplement3_active': activation3 is not None,
+                'native_supplement3_id': S3_SUPPLEMENT_ID if activation3 else None,
+                'native_supplement3_sha256': activation3['data']['supplement_sha256'] if activation3 else None,
+                'native_supplement3_attempts_reserved': s3_count,
+                'native_supplement3_attempts_remaining': s3_remaining,
+                'native_supplement3_available_grants': [g for g in supplement3['grants'] if g['scope_id'] not in attempts]
+                                                     if supplement3 else [],
                 'method_units_reserved': len(units), 'method_units_remaining': max(0, 16 - len(units)),
                 'diagnostic_attempts_reserved': sum(a['kind'] == 'diagnostic' for a in attempts.values()),
                 'added_cash_currency': 'CNY', 'added_cash_cap': '100.00',
@@ -919,33 +1208,45 @@ class BatchLedger:
             if attempt_id in attempts:
                 raise LimitError('attempt_already_reserved_do_not_redispatch')
             supplemental, supplemental_id = None, None
+            activation3 = self._activation3(events)
             if kind == 'native':
                 original_used = sum(a['kind'] == 'native' and 'native_supplement_id' not in a
                                     for a in attempts.values())
                 if original_used >= 2:
                     is_s2 = attempt_id.startswith('p1-native-s2-')
-                    activation = self._activation2(events) if is_s2 else self._activation(events)
+                    is_s3 = attempt_id.startswith('p1-native-s3-')
+                    if activation3 is not None and not is_s3:
+                        raise LimitError('s3_only_new_native_scope_authorized')
+                    activation = activation3 if is_s3 else self._activation2(events) if is_s2 else self._activation(events)
                     if activation is None or native_binding is None:
                         raise LimitError('native_attempt_budget_exhausted')
                     supplemental = activation['data']
-                    supplement = (self._load_native_supplement2(supplemental['supplement_sha256'], current=True)
+                    supplement = (self._load_native_supplement3(supplemental['supplement_sha256'], current=True) if is_s3
+                                  else self._load_native_supplement2(supplemental['supplement_sha256'], current=True)
                                   if is_s2 else self._load_native_supplement(supplemental['supplement_sha256']))
-                    supplemental_id = PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID
+                    supplemental_id = S3_SUPPLEMENT_ID if is_s3 else PREPARATION['SUPPLEMENT_ID'] if is_s2 else NATIVE_SUPPLEMENT_ID
                     grant = next((row for row in supplement['grants'] if row['scope_id'] == attempt_id), None)
                     if grant is None or native_binding != {k: grant[k] for k in native_binding}:
                         raise LimitError('native_scope_outside_supplemental_grants')
+                    if is_s2 or is_s3:
+                        policy = preparation_policy3() if is_s3 else PREPARATION
+                        if upper != policy['SCOPE_CASH_FEN']:
+                            raise LimitError('s3_exact_scope_cash_reservation_required' if is_s3 else 's2_exact_scope_cash_reservation_required')
                     if is_s2:
-                        if upper != PREPARATION['SCOPE_CASH_FEN']:
-                            raise LimitError('s2_exact_scope_cash_reservation_required')
                         self._check_s2_order(supplement, attempts, attempt_id)
-                elif attempt_id.startswith('p1-native-s2-'):
-                    raise LimitError('s2_activation_required')
+                elif attempt_id.startswith(('p1-native-s2-', 'p1-native-s3-')):
+                    raise LimitError('s3_activation_required' if attempt_id.startswith('p1-native-s3-') else 's2_activation_required')
                 if native_binding is not None:
                     actual = self._public_binding(f"{native_binding['task_id']}:A:{native_binding['replicate']}")
                     if actual != native_binding['public_sha256']:
                         raise LimitError('native_public_binding_mismatch')
             if kind == 'method' and unit in used:
                 raise LimitError('method_unit_already_reserved_do_not_redispatch')
+            if kind == 'method' and activation3 is not None:
+                supplement3 = self._load_native_supplement3(activation3['data']['supplement_sha256'], current=True)
+                self._check_s3_method_order(supplement3, attempts, unit)
+                if upper != preparation_policy3()['METHOD_CASH_FEN']:
+                    raise LimitError('s3_exact_method_cash_reservation_required')
             if upper + held > 10000:
                 raise LimitError('added_cash_budget_exhausted')
             record = {'attempt_id': attempt_id, 'kind': kind, 'unit_key': unit,
@@ -956,8 +1257,9 @@ class BatchLedger:
                 record.update(native_binding=dict(native_binding), public_sha256=native_binding['public_sha256'],
                               native_supplement_id=supplemental_id,
                               native_supplement_sha256=supplemental['supplement_sha256'])
-                if supplemental_id == PREPARATION['SUPPLEMENT_ID']:
-                    record['wall_seconds'] = PREPARATION['NATIVE_LIMITS']['wall_seconds']
+                if supplemental_id in (PREPARATION['SUPPLEMENT_ID'], S3_SUPPLEMENT_ID):
+                    policy = preparation_policy3() if supplemental_id == S3_SUPPLEMENT_ID else PREPARATION
+                    record['wall_seconds'] = policy['NATIVE_LIMITS']['wall_seconds']
             if not run:
                 return {'dry_run': True, 'dispatch_allowed': False, 'reservation_would_fit': True,
                         'proposed': record, 'status': self._status(events)}
@@ -1028,9 +1330,14 @@ class BatchLedger:
             if elapsed < 0 or elapsed >= a['wall_seconds']:
                 raise LimitError('attempt_wall_budget_exhausted_or_clock_regressed')
             limits = EVENT_LIMITS[a['kind']]
-            if a.get('native_supplement_id') == PREPARATION['SUPPLEMENT_ID']:
-                self._load_native_supplement2(a['native_supplement_sha256'], current=True)
-                limits = {k: PREPARATION['NATIVE_LIMITS'][k] for k in EVENT_LIMITS['native']}
+            if a.get('native_supplement_id') in (PREPARATION['SUPPLEMENT_ID'], S3_SUPPLEMENT_ID):
+                if a['native_supplement_id'] == S3_SUPPLEMENT_ID:
+                    self._load_native_supplement3(a['native_supplement_sha256'], current=True)
+                    policy = preparation_policy3()
+                else:
+                    self._load_native_supplement2(a['native_supplement_sha256'], current=True)
+                    policy = PREPARATION
+                limits = {k: policy['NATIVE_LIMITS'][k] for k in EVENT_LIMITS['native']}
             if kind not in limits:
                 raise LimitError('unsupported_counted_operation')
             if a['kind'] == 'diagnostic' and operation_id != a['binding']['dispatch_id']:

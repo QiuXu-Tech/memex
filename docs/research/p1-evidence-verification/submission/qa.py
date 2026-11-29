@@ -28,7 +28,8 @@ def main() -> None:
     document = fitz.open(PACKAGE / "main.pdf")
     texts = [page.get_text() for page in document]
     text = "\n".join(texts)
-    first = re.sub(r"\s+", " ", texts[0])
+    # Restore line-end hyphenation before matching required disclosure phrases.
+    first = re.sub(r"\s+", " ", re.sub(r"(?<=\w)-\n(?=\w)", "", texts[0]))
     outside = []
     for index, page in enumerate(document):
         for word in page.get_text("words"):
@@ -57,7 +58,10 @@ def main() -> None:
         "first_page_not_ready": "NOT READY" in first,
         "first_page_not_submitted": "NOT SUBMITTED" in first,
         "first_page_ai_disclosure": "AI-use disclosure" in first,
-        "first_page_human_origin_unresolved": "condition remains unresolved" in first,
+        "first_page_substantive_ai_scope": all(phrase in first for phrase in (
+            "method and protocol formulation", "code implementation and review",
+            "not limited to language polishing", "No AI system is an author")),
+        "first_page_final_review_pending": "Final manuscript review and approval remain pending" in first,
         "pdf_author_anonymous": document.metadata.get("author") == "Anonymous",
         "pending_preserved": text.count("PENDING") == derivation["pending_markers_preserved"],
         "bibliography_entries": len(re.findall(r"(?m)^@\w+\s*\{", bibliography)) == derivation["reference_count"],
@@ -90,7 +94,7 @@ def main() -> None:
         "render": {"tool": "pdftoppm", "dpi": 110, "pages_rendered": len(document)},
         "visual_review": {"status": "NOT_YET_RECORDED", "pages_inspected": []},
         "anonymity_limit": "A direct-string and metadata scan is not a human anonymity review.",
-        "scientific_readiness": "NOT_READY", "human_origin": "UNRESOLVED", "submitted": False,
+        "scientific_readiness": "NOT_READY", "final_author_review_and_approval": "PENDING", "submitted": False,
     }
     (HERE / "qa-report.json").write_text(json.dumps(report, indent=2) + "\n")
     (render_dir / "text.txt").write_text("\f".join(texts))
