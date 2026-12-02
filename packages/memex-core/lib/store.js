@@ -90,6 +90,10 @@ function bodyTermHashes(body) {
 const DB_FILE = 'index.db'
 const RECORDS_DIR = 'records'
 
+function evidenceField(key, provenance = 'provenance_json') {
+  return `CASE WHEN json_valid(${provenance}) THEN json_extract(${provenance}, '$.evidence.${key}') ELSE NULL END`
+}
+
 /** Keep SQLite's raw event data private even when the configured root already exists. */
 function preparePrivateDatabase(path) {
   if (process.platform === 'win32') return
@@ -268,6 +272,8 @@ export class LocalStoreCore {
       );
       CREATE INDEX IF NOT EXISTS records_ws_index ON records(workspace_key, kind, status, updated_at);
       CREATE INDEX IF NOT EXISTS records_scope_index ON records(workspace_key, scope, session_id, updated_at);
+      CREATE INDEX IF NOT EXISTS records_evidence_source_index
+        ON records(${evidenceField('source')}, workspace_key, ${evidenceField('version')});
       CREATE TABLE IF NOT EXISTS record_terms (
         record_id TEXT NOT NULL,
         term_hash INTEGER NOT NULL,
@@ -786,7 +792,7 @@ export class LocalStoreCore {
     } else if (filter.excludeSuperseded === true) {
       clauses.push(`${col('status')} != 'superseded'`)
     }
-    const evidence = (key) => `CASE WHEN json_valid(${col('provenance_json')}) THEN json_extract(${col('provenance_json')}, '$.evidence.${key}') ELSE NULL END`
+    const evidence = (key) => evidenceField(key, col('provenance_json'))
     if (filter.excludeExpired === true) {
       const source = evidence('source'), expiry = evidence('validUntil')
       // Unknown or legacy metadata is not an expiry claim. New evidence uses
@@ -845,9 +851,15 @@ export class LocalStoreCore {
     const where = clauses.map(clause => ` AND ${clause}`).join('')
     const cap = Math.min(80, Math.max(16, limit * 8))
     const ftsTerm = term => '"' + term.replaceAll('"', '""') + '"'
+    // For exact provenance, let SQLite narrow the record rows before probing FTS.
+    // CROSS JOIN preserves this access order while applying the same predicates.
+    const scoped = query.source !== undefined
+    const from = scoped
+      ? 'records r INDEXED BY records_evidence_source_index CROSS JOIN records_fts'
+      : 'records_fts JOIN records r'
     const fts = (expression, ranked) => this.#prepareSearch(db, `
-      SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid
-      WHERE records_fts MATCH ? ${where} ${ranked ? 'ORDER BY rank' : ''} LIMIT ?
+      SELECT r.* FROM ${from} ON r.rowid = records_fts.rowid
+      WHERE records_fts MATCH ? ${where} ${ranked ? 'ORDER BY rank' : scoped ? 'ORDER BY r.rowid' : ''} LIMIT ?
     `).all(expression, ...params, cap)
     const boundary = anchors.map(term =>
       new RegExp('(?:^|[^a-z0-9_./:-])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^a-z0-9_./:-]|[.]($|\\s))', 'i'))
