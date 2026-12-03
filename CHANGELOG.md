@@ -6,6 +6,21 @@ same-millisecond records by random ID. Earlier counts remain historical; see
 
 ## Unreleased
 
+No additional changes recorded after v0.66.0.
+
+## 0.66.0 — 2026-12-03
+
+### Added and improved
+- Bring the merged audit, exact context materialization, repeated-compaction recovery and original-event evidence work into a new source release (PRs #4–#8).
+- Add a SQLite source/workspace/version index and narrow source-scoped evidence rows before FTS probes (PR #10). Evidence search remains opt-in.
+- Preserve the original bounded candidate selection when scoped FTS ranks tie across different source versions; add six regressions for ties, filters, legacy index creation, hot/cold originals and updates/deletion.
+- Align all 15 workspace/package versions and correct the obsolete security-support version statement.
+- Add release upgrade/rollback guidance, fresh offline validation evidence and a prioritized research plan covering abstention, full-turn baseline quality, independent workflows, conditional scaling and KV reuse.
+
+Historical 10M/100M/200M latency figures measure the original PR #10 candidate, before the release tie-order repair. They are not a new measurement of this release. See [release notes](docs/releases/v0.66.0.md), [validation](docs/releases/v0.66.0-validation.json) and [research plan](docs/research/2026-12-03/PLAN.zh-CN.md).
+
+### Previously unreleased changes included in this version
+
 ### Fixed — actionable memory write guidance
 - Name the required `kind` field in agent instructions and MCP tool descriptions, and give an actionable error when it is missing. A real agent had to retry a write after omitting it.
 

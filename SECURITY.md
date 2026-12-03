@@ -8,7 +8,7 @@ Please **do not open a public issue** for security problems. Use GitHub's privat
 2. Include: affected version/commit, DSH and Node versions, a minimal reproduction, and the impact you expect.
 3. Never include real archived transcripts, credentials, or personal data in a report — reproduce with synthetic fixtures under `/tmp`.
 
-We aim to acknowledge reports within 5 business days and to publish an advisory with the fix. Supported versions: the latest `0.1.x` release line.
+We aim to acknowledge reports within 5 business days and to publish an advisory with the fix. Supported versions: the latest published Memex release (currently `0.66.0`).
 
 ## Scope notes
 

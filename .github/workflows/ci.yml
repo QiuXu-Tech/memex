@@ -23,7 +23,7 @@ jobs:
       - name: MCP source event locators
         run: node --test ./test/codex-source-locators.mjs
       - name: Evidence gate and retrieval controls
-        run: node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs
+        run: node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs ./test/evidence-source-index.mjs
       - name: SQLite concurrency and recovery
         run: node --import ./test/register.mjs --test ./test/sqlite-consistency.mjs
       - name: Archive integrity, privacy and configuration regression

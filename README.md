@@ -30,11 +30,19 @@ It started as a DeepSeek Harness plugin and is now **agent-agnostic**:
 | **Gemini CLI, Cursor, Cline, Windsurf, Zed, …** | one stdio MCP server (`packages/memex-mcp`), 4 default tools, optional advanced tools + catalog resource |
 | **Any HTTP agent** | the same core can be embedded (`@qiuxu/memex-core`) |
 
-> Status: **0.65.0 (Memex), with unreleased fixes on main** — agent-agnostic core, MCP server, hot-body rescue, Claude Code/Codex adapters, **21 model profiles** (13 family bases + dedicated **GPT-6.1 Sol/Terra/GPT-6 Astra, Claude Opus 5.5/Sonnet 5.5/Fable 5.1/Haiku 5.5, DeepSeek Flash** variants), **365 local unit and integration tests passed on the November 25 main-branch candidate**, and a vLLM paged-KV prefix-cache validation on a Blackwell GPU. DSH `0.2.1-rc.3` for DSH mode; any MCP-capable agent otherwise. Memex stores records locally and adds no telemetry; an agent can send recalled content to its model provider.
+> Status: **0.66.0 — source release**. Agent-agnostic core, MCP server, Claude Code/Codex adapters and DeepSeek Harness bundle. Use Node.js 24+ and the documented POSIX source-install workflow. Experimental evidence search remains opt-in. [Release notes and upgrade guide](docs/releases/v0.66.0.md) · [Validation receipt](docs/releases/v0.66.0-validation.json). Memex stores records locally and adds no telemetry; an agent can send recalled content to its model provider.
 
-## Latest research results — November 25, 2026
+## Current release — December 3, 2026
 
-Our latest research investigates evidence recovery across repeated context compaction and the efficiency of local memory operations.
+v0.66.0 packages the accumulated archive-integrity, context-materialization and original-event retrieval improvements since v0.65.0. It adds the PR #10 source/workspace/version index and a release-review fix for equal-rank candidate selection across source versions. Six targeted regressions cover bounded ties, scope/version/expiry filters, legacy index creation, unchanged hot/cold originals, metadata updates and deletion.
+
+PR #10 reported reduced source-scoped search p95 on 10M, 100M and 200M synthetic archives. Those figures belong to the pre-release-ordering-fix candidate, not a remeasurement of v0.66.0. Read the [measurement conditions and tradeoffs](docs/releases/v0.66.0.md#evidence-and-measurement-boundaries).
+
+The next research priorities are reliable abstention for unscoped misses and a qualified full-turn Raw-RAG comparison on independent workflows. Scaling toward 1B tokens and restarting KV-cache experiments have explicit entry conditions. [中文研究计划](docs/research/2026-12-03/PLAN.zh-CN.md). The P1 methods manuscript remains on its separate research branch; this software release does not establish its formal scientific results.
+
+## Research snapshot — November 25, 2026
+
+This research snapshot investigates evidence recovery across repeated context compaction and the efficiency of local memory operations.
 
 | Evaluation | Reference | Memex |
 | --- | ---: | ---: |
@@ -53,7 +61,7 @@ These results demonstrate the potential of evidence-oriented context management 
 
 **Research transparency:** These are controlled synthetic experiments, not native live-host workflow evaluations. Query-ranked paging is opt-in. Conflicting claims remained alongside supporting evidence in 16/36 probes, and neither answer arm produced unsupported assertions. The findings do not establish universal retrieval accuracy, end-to-end agent speedups, or a reduction in hallucination rates.
 
-- [Latest research report](docs/research/2026-11-25/followup/RESULTS.md)
+- [November 25 research report](docs/research/2026-11-25/followup/RESULTS.md)
 - [Repeated compaction evaluation](docs/context-compaction-evaluation.md)
 - [Paired latency measurements](docs/research/2026-11-25/followup/latency.json)
 - [Validation receipt](docs/research/2026-11-25/followup/validation.json)
@@ -69,7 +77,7 @@ Developed as part of Nobilum's research into more capable and reliable AI agent 
 
 **Integrity follow-up (2026-11-02):** In a separate 25-issue long-discussion replay, 22 pairs completed and 21 had valid final AI ratings: control scored higher in 3, 15 tied, and Memex scored higher in 3. Only 4 further issues ran after the SQLite permissions repair. These are compressed historical triage replays, not evidence of a production correctness or cost benefit. [Results, costs, charts and limits](docs/production-integrity-followup-20261102.md).
 
-## 7B KV strategy comparison (latest)
+## Historical 7B KV strategy comparison
 
 Same real **Qwen2.5-7B-AWQ** model, 8 prefixes ×2 requests (1,856-token prefix), RTX PRO 6000 96GB:
 

@@ -857,9 +857,11 @@ export class LocalStoreCore {
     const from = scoped
       ? 'records r INDEXED BY records_evidence_source_index CROSS JOIN records_fts'
       : 'records_fts JOIN records r'
+    // The source index groups versions differently from FTS row order. Keep
+    // equal-rank candidates in rowid order before LIMIT truncates the set.
     const fts = (expression, ranked) => this.#prepareSearch(db, `
       SELECT r.* FROM ${from} ON r.rowid = records_fts.rowid
-      WHERE records_fts MATCH ? ${where} ${ranked ? 'ORDER BY rank' : scoped ? 'ORDER BY r.rowid' : ''} LIMIT ?
+      WHERE records_fts MATCH ? ${where} ${ranked ? (scoped ? 'ORDER BY rank, r.rowid' : 'ORDER BY rank') : scoped ? 'ORDER BY r.rowid' : ''} LIMIT ?
     `).all(expression, ...params, cap)
     const boundary = anchors.map(term =>
       new RegExp('(?:^|[^a-z0-9_./:-])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^a-z0-9_./:-]|[.]($|\\s))', 'i'))

@@ -1,0 +1,248 @@
+{
+  "release": "v0.66.0",
+  "startedAt": "2026-12-03T03:57:04.365694+00:00",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "node": "v24.22.3",
+  "python": "3.12.16",
+  "testedRuntimeSha256": "26a8876d27f42ba6fdb9c2fb7e50cfd8992d16351d6036ff178845affa33fc1f",
+  "sourceHashConvention": "SHA256 over relative POSIX path UTF-8 + NUL + exact content bytes + NUL for root package.json and all packages files, excluding any modules or node_modules path component; ordered lexicographically by relative path components (Python pathlib.Path ordering).",
+  "scope": "Offline release validation; no paid model or GPU calls; historical 200M timing was not rerun",
+  "checks": [
+    {
+      "name": "Build generated bundle modules",
+      "command": "node scripts/build-bundle.mjs",
+      "exitCode": 0,
+      "durationSeconds": 0.115,
+      "logSha256": "4c212e86003345103636cc54c23f9b55ac4b7a7586d9fdc09812ce2d12783b67",
+      "logFile": "01.log",
+      "counts": {},
+      "explicitSkips": []
+    },
+    {
+      "name": "Check source/bundle parity",
+      "command": "node scripts/check-bundle.mjs",
+      "exitCode": 0,
+      "durationSeconds": 0.114,
+      "logSha256": "cd6c0cb7d66200ede0438c09fb98f7e30698af87c4e75b2540537156cc4c4b26",
+      "logFile": "02.log",
+      "counts": {},
+      "explicitSkips": []
+    },
+    {
+      "name": "Run offline harness",
+      "command": "node --import ./test/register.mjs ./test/run.mjs",
+      "exitCode": 0,
+      "durationSeconds": 46.821,
+      "logSha256": "ec6bc0220f529f29372ab723fd814429a43b31abd024d94784c049346ddbd566",
+      "logFile": "03.log",
+      "counts": {
+        "tests": 197,
+        "pass": 197,
+        "fail": 0
+      },
+      "explicitSkips": [],
+      "limitations": [
+        "The existing body-size guard checks the published 8 MiB limit but intentionally does not allocate an oversized body."
+      ]
+    },
+    {
+      "name": "MCP source event locators",
+      "command": "node --test ./test/codex-source-locators.mjs",
+      "exitCode": 0,
+      "durationSeconds": 0.416,
+      "logSha256": "5fda0b1a0c401d90fc02c2009453bb93e32eecfd32483da6dec0d706b14a8a69",
+      "logFile": "04.log",
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "Evidence gate and retrieval controls",
+      "command": "node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs ./test/evidence-source-index.mjs",
+      "exitCode": 0,
+      "durationSeconds": 0.618,
+      "logSha256": "6de4f53a883943cdd6a6a85bcda5da1e5dedcbc920f7dc52a16ac2ff2cc54392",
+      "logFile": "05.log",
+      "counts": {
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "SQLite concurrency and recovery",
+      "command": "node --import ./test/register.mjs --test ./test/sqlite-consistency.mjs",
+      "exitCode": 0,
+      "durationSeconds": 3.638,
+      "logSha256": "0db9b4dfb75c51303c4f32a198f4cd96fdb9c1180cc786fb90459d5197a463c1",
+      "logFile": "06.log",
+      "counts": {
+        "tests": 39,
+        "pass": 39,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "Archive integrity, privacy and configuration regression",
+      "command": "node --import ./test/register.mjs --test ./test/integrity-regression.mjs",
+      "exitCode": 0,
+      "durationSeconds": 5.694,
+      "logSha256": "a6ae53dd42fad85a8fe14bc4b9cc6a5eca8b2716e1ccbbe24843f2fbbfea1004",
+      "logFile": "07.log",
+      "counts": {
+        "tests": 50,
+        "pass": 50,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "Materializer differential and callback contracts",
+      "command": "npm run test:materializer",
+      "exitCode": 0,
+      "durationSeconds": 0.821,
+      "logSha256": "b4023bb80ff00d09e01c2d6bf4ab185d27e5f53fd2a7c91fdaa285b6c3daeb6b",
+      "logFile": "08.log",
+      "counts": {
+        "tests": 36,
+        "pass": 36,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "Audit findings regression",
+      "command": "npm run test:audit",
+      "exitCode": 0,
+      "durationSeconds": 3.08,
+      "logSha256": "31e3e524fd56f5eaf1c9f6a4ee8243f1074aceb84f1e80cf05a587b701518e73",
+      "logFile": "09.log",
+      "counts": {
+        "tests": 43,
+        "pass": 43,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "explicitSkips": []
+    },
+    {
+      "name": "Pilot loop, review and accounting regressions",
+      "command": "python3 scripts/test-pilot-loop.py\npython3 scripts/test-pilot-review.py\npython3 scripts/test-pilot-review-guard.py\npython3 scripts/test-production-prospective-guard.py\npython3 scripts/test-prospective-candidate-review.py\npython3 scripts/test-prospective-vote-normalize.py\npython3 scripts/test-prospective-real-agent-pilot.py\npython3 scripts/test-prospective-real-agent-pilot-v2.py\npython3 scripts/test-prospective-real-agent-pilot-v3.py\npython3 scripts/test-prospective-real-agent-pilot-v4.py\npython3 scripts/test-prospective-real-agent-pilot-v5.py\npython3 scripts/test-prospective-real-agent-pilot-v6.py\npython3 scripts/test-prospective-real-agent-pilot-v7.py\npython3 scripts/test-prospective-real-agent-pilot-v8.py\npython3 scripts/test-prospective-real-agent-pilot-v9.py\npython3 scripts/test-prospective-real-agent-pilot-v10.py\npython3 scripts/test-prospective-real-agent-pilot-v11.py\npython3 scripts/test-prospective-real-agent-pilot-v12.py\npython3 scripts/test-prospective-real-agent-pilot-v13.py\npython3 scripts/test-prospective-real-agent-pilot-v14.py\npython3 scripts/test-prospective-gateway.py\npython3 scripts/test-prospective-gateway-pilot-v15.py\npython3 scripts/test-prospective-gateway-pilot-v16.py\npython3 scripts/test-prospective-gateway-pilot-v17.py\npython3 scripts/test-prospective-gateway-pilot-v18.py\npython3 scripts/test-prospective-gateway-pilot-v19.py\npython3 scripts/test-prospective-gateway-pilot-v20.py\npython3 scripts/test-prospective-gateway-pilot-v21.py\npython3 scripts/test-prospective-gateway-pilot-v22.py\npython3 scripts/test-prospective-gateway-pilot-v23.py\npython3 scripts/test-prospective-gateway-pilot-v24.py\npython3 scripts/test-prospective-gateway-pilot-v25.py\npython3 scripts/test-prospective-gateway-pilot-v26.py\npython3 scripts/test-prospective-gateway-pilot-v27.py\npython3 scripts/test-prospective-agent-v28.py\npython3 scripts/test-prospective-agent-mcp.py\npython3 scripts/test-prospective-agent-mcp-v2.py\npython3 scripts/test-prospective-agent-mcp-v3.py\npython3 scripts/test-prospective-agent-mcp-v4.py\npython3 scripts/test-prospective-agent-mcp-v5.py\npython3 test/prospective-agent-search-limit.py\npython3 scripts/test-prospective-review-axios-20261102.py\npython3 scripts/test-prospective-review-triage-20261102.py\npython3 scripts/test-prospective-issue-triage-20261102.py\npython3 scripts/test-prospective-issue-triage-recovery-20261102.py\npython3 test/prospective-task-state-runner.py\npython3 test/prospective-task-state-aggregate.py\npython3 test/prospective-agent-search-limit.py\npython3 test/prospective-task-state-canary.py\npython3 test/prospective-task-state-citations.py\npython3 test/prospective-task-state-stream-usage.py\npython3 test/prospective-task-state-tool-health.py\npython3 test/rescue-task-state-reviews.py\npython3 test/aggregate-task-state-rescue.py\npython3 scripts/test-prospective-review-triage-recovery-20261102.py\npython3 scripts/test-aggregate-production-autonomy-20261102.py\npython3 scripts/test-supplement-blind-commitments-20261102.py\npython3 scripts/test-recover-supplement-reviews-20261102.py\npython3 scripts/test-prospective-gateway-review.py\npython3 scripts/test-revalidate-triage-limits-20261102.py\npython3 scripts/test-prospective-gateway-adjudication-v33.py\npython3 scripts/test-prospective-gateway-review-v34.py\npython3 scripts/test-prospective-gateway-pilot-v35.py\npython3 scripts/test-prospective-gateway-posthoc-v15.py\npython3 scripts/test-prospective-gateway-posthoc-v15-budgeted.py\npython3 scripts/test-prospective-gateway-posthoc-v16-budgeted.py\npython3 scripts/test-prospective-gateway-adjudication-v16-fallback.py\npython3 scripts/test-prospective-gateway-fallback-adjudications.py\npython3 scripts/test-prospective-batch17-unstarted-reviews.py\npython3 scripts/test-prospective-budgeted-reference-normalize.py\npython3 scripts/test-prospective-posthoc-rubric-review.py\npython3 scripts/test-prospective-unstarted-adjudication.py\npython3 scripts/test-summarize-prospective-agent-batches.py\npython3 scripts/test-prospective-review-normalize-v2.py\npython3 scripts/test-pilot-citations.py\npython3 scripts/test-pilot-batch-stop.py\npython3 scripts/test-pilot-expanded-ledger.py\npython3 scripts/test-production-pilot-worker.py\npython3 scripts/test-production-pilot-analyze.py\npython3 scripts/test-pilot-autonomy-analyze.py\nif command -v zstd >/dev/null; then python3 scripts/test-pilot-codex-extract.py; else echo \"SKIP Codex extraction test: zstd unavailable\"; fi\n",
+      "exitCode": 0,
+      "durationSeconds": 11.016,
+      "logSha256": "6f0f663c4cf0112407f723e7b65ae1d4d085616aef2aad9c43bcc55f7558fad2",
+      "logFile": "10.log",
+      "counts": {
+        "pythonUnittestCases": 179,
+        "pythonUnittestSuites": 71,
+        "pythonScriptInvocations": 81,
+        "distinctPythonScripts": 80
+      },
+      "explicitSkips": [],
+      "limitations": [
+        "Python unittest counts exclude assert-based scripts; the existing workflow invokes prospective-agent-search-limit.py twice."
+      ]
+    },
+    {
+      "name": "Recall evaluation (synthetic)",
+      "command": "node --import ./test/register.mjs ./scripts/recall-eval.mjs --suite synthetic --threshold 0.9",
+      "exitCode": 0,
+      "durationSeconds": 0.315,
+      "logSha256": "a0d20d2694ad4b0ba6d14786da3f3f9f4565e71a1aa2be73ba80895e0483b855",
+      "logFile": "11.log",
+      "counts": {},
+      "explicitSkips": []
+    },
+    {
+      "name": "Scale smoke (1k records)",
+      "command": "node --import ./test/register.mjs ./scripts/scale-bench.mjs --records 1000 --tokens 1000",
+      "exitCode": 0,
+      "durationSeconds": 0.917,
+      "logSha256": "c9a2e395c476fa3ea53467755c22c5541455a21cb18371abf048ab923a42ed6b",
+      "logFile": "12.log",
+      "counts": {},
+      "explicitSkips": []
+    }
+  ],
+  "completedAt": "2026-12-03T03:58:17.946631+00:00",
+  "allChecksPassed": true,
+  "extraChecks": [
+    {
+      "name": "Release manifests and real stdio MCP version",
+      "checkedAt": "2026-12-03T04:02:34.802184+00:00",
+      "exitCode": 0,
+      "manifestCount": 15,
+      "versions": {
+        "package.json": "0.66.0",
+        "packages/memex/package.json": "0.66.0",
+        "packages/memex-api/package.json": "0.66.0",
+        "packages/memex-checkpoint/package.json": "0.66.0",
+        "packages/memex-claude/package.json": "0.66.0",
+        "packages/memex-codex/package.json": "0.66.0",
+        "packages/memex-command/package.json": "0.66.0",
+        "packages/memex-compress/package.json": "0.66.0",
+        "packages/memex-core/package.json": "0.66.0",
+        "packages/memex-evict/package.json": "0.66.0",
+        "packages/memex-local/package.json": "0.66.0",
+        "packages/memex-mcp/package.json": "0.66.0",
+        "packages/memex-seam/package.json": "0.66.0",
+        "packages/memex-tool/package.json": "0.66.0",
+        "packages/memex-ui/package.json": "0.66.0"
+      },
+      "serverInfo": {
+        "name": "memex",
+        "version": "0.66.0"
+      },
+      "protocolVersion": "2024-11-05",
+      "isolation": "Temporary synthetic root; no test loader or NODE_OPTIONS; provider credentials not inherited.",
+      "entryPoint": "node packages/memex-mcp/bin/server.mjs --root <temporary-store> --levels l3"
+    }
+  ],
+  "nodeTestTotals": {
+    "tests": 391,
+    "pass": 391,
+    "fail": 0,
+    "skipped": 0
+  },
+  "sourceBase": {
+    "main": "49e772bbf60532682771874b7ec96958f4a179e3",
+    "scopedIndexCandidate": "209e7f6b1236bacd6e28c16fb615070cbfa8f967",
+    "orderingRepairIncluded": true
+  },
+  "receiptNotes": [
+    "The candidate runtime digest was checked again after every local CI command completed.",
+    "Log SHA256 fields identify local validation logs; corresponding GitHub PR CI provides separately executed public logs.",
+    "Tests validate software behavior on synthetic fixtures, not formal model quality, Windows installation, live DSH integration or the historical 200M-token benchmark."
+  ],
+  "syntheticRecall": {
+    "cases": 80,
+    "hitAt1": 1.0,
+    "hitAt3": 1.0,
+    "hitAt5": 1.0,
+    "mrr": 1.0,
+    "coldRecall": 1.0,
+    "threshold": 0.9
+  },
+  "scaleSmoke": {
+    "records": 1000,
+    "tokensPerRecord": 1000,
+    "nominalTokens": 1000000,
+    "realModelCalls": 0
+  }
+}
