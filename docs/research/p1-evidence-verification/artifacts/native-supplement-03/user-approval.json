@@ -1,0 +1,18 @@
+{
+  "type": "user_approval",
+  "proposal_id": "P1-S3-20261129",
+  "user_quote": "同意\n你能不能一次性把这些全部弄完",
+  "source": {
+    "kind": "user_message",
+    "reference": "current_conversation"
+  },
+  "recorded_at": "2026-11-29T08:37:49.485644+00:00",
+  "context": {
+    "kind": "reply_to_pending_proposal",
+    "proposal_evidence": {
+      "ref": "docs/research/p1-evidence-verification/NATIVE_SUPPLEMENT3.md",
+      "sha256": "11263a06ce44b1c6c982cca2ba417cd121de3f3f072b6fa4bd4a061fd5edfc6d"
+    },
+    "scope_interpretation": "approve_existing_single_block_without_expansion"
+  }
+}

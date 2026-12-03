@@ -1,0 +1,40 @@
+test_ledger_export_failure_preserves_attempt_and_refreshes_summary (test_paper1_s2_wrapper.SupplementWrapperTests.test_ledger_export_failure_preserves_attempt_and_refreshes_summary) ... FAIL
+test_preset_method_budget_failure_does_not_select_successor_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_preset_method_budget_failure_does_not_select_successor_blocks) ... FAIL
+test_raw_export_rejects_hardlinks_without_copying_aliased_file (test_paper1_s2_wrapper.SupplementWrapperTests.test_raw_export_rejects_hardlinks_without_copying_aliased_file) ... FAIL
+
+======================================================================
+FAIL: test_ledger_export_failure_preserves_attempt_and_refreshes_summary (test_paper1_s2_wrapper.SupplementWrapperTests.test_ledger_export_failure_preserves_attempt_and_refreshes_summary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 199, in test_ledger_export_failure_preserves_attempt_and_refreshes_summary
+    self.assertEqual(report['remaining_blocks_not_dispatched'],3)
+AssertionError: 4 != 3
+
+======================================================================
+FAIL: test_preset_method_budget_failure_does_not_select_successor_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_preset_method_budget_failure_does_not_select_successor_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 216, in test_preset_method_budget_failure_does_not_select_successor_blocks
+    self.assertEqual(self.calls,list(self.m.policy.BLOCK_ORDER))
+AssertionError: Lists differ: [('w-101', 1)] != [('w-101', 1), ('w-101', 2), ('w-102', 1), ('w-102', 2)]
+
+Second list contains 3 additional elements.
+First extra element 1:
+('w-101', 2)
+
+- [('w-101', 1)]
++ [('w-101', 1), ('w-101', 2), ('w-102', 1), ('w-102', 2)]
+
+======================================================================
+FAIL: test_raw_export_rejects_hardlinks_without_copying_aliased_file (test_paper1_s2_wrapper.SupplementWrapperTests.test_raw_export_rejects_hardlinks_without_copying_aliased_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 235, in test_raw_export_rejects_hardlinks_without_copying_aliased_file
+    with self.assertRaisesRegex(ValueError,'export_hardlink_forbidden'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.142s
+
+FAILED (failures=3)

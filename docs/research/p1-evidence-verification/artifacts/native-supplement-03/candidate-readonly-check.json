@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s3-candidate-readonly-check",
+  "checked_date": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "candidate_sha256": "a5852cd5eb1507364ced633104e160b074ecb6ee11fec229b848260c7f85a5a9",
+  "approval": null,
+  "execution_authorized": false,
+  "activation_performed": false,
+  "dry_activation_rejection": "s3_user_approval_required",
+  "journal_events": 96,
+  "journal_head_sha256": "2e87efa67a511583a577215d4c2bcf5acc70bbb307d1916814ca541a6e2fc25f",
+  "journal_file_hashes_before": {
+    "events.jsonl": "74af8c949dac2164790fc435c512884ed1407fb82ed2910d580b85f49af1c0c7",
+    "HEAD.json": "e2a51465397e249369dcb10a09610035dd63757bf3abaf0e7b41eab0ef7f6f3b"
+  },
+  "journal_file_hashes_after": {
+    "events.jsonl": "74af8c949dac2164790fc435c512884ed1407fb82ed2910d580b85f49af1c0c7",
+    "HEAD.json": "e2a51465397e249369dcb10a09610035dd63757bf3abaf0e7b41eab0ef7f6f3b"
+  },
+  "ledger_bytes_unchanged": true,
+  "committed_cash_upper_bound": "19.80",
+  "actual_added_cash_total": null,
+  "method_units_reserved": 0,
+  "method_units_remaining": 16,
+  "task_public_bindings_verified": [
+    "w-101:A:1",
+    "w-101:C:1",
+    "w-101:D:1"
+  ],
+  "ledger_writes": 0,
+  "model_requests": 0,
+  "runtime_replacement_code_installed": false,
+  "builder_staging_dependency_repair": "Initial public-binding check needed adjacent experiment.py; added the same reviewed source before rerunning the read-only builder. No candidate or ledger event was written by the failed check.",
+  "scope_specifications": {
+    "sha256": "12e9537129c1d95de80d5548cdacabcdff4254183eefb2ab6aef3da29ef5887f",
+    "count": 4,
+    "original_method_identities_and_paths_unchanged": true,
+    "historical_scope_source_sha256": "74d23d08e0c99d8b71df61c118b80eb43bf0a931a79fdfd4fe18624508e97f39",
+    "staged_code_hashes_verified": true,
+    "installed_runtime_constructor_rechecked": false,
+    "execution_preflight_performed": false
+  },
+  "scope": "New review documents and unapproved candidate only; original execution journal remains canonical."
+}

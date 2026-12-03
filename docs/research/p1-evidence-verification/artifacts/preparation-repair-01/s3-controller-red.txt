@@ -1,0 +1,104 @@
+test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash (test_paper1_s3_controller.S3ControllerTests.test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash) ... ok
+test_boolean_or_quote_without_bound_record_is_not_approval (test_paper1_s3_controller.S3ControllerTests.test_boolean_or_quote_without_bound_record_is_not_approval) ... ok
+test_exact_record_quote_and_source_are_required (test_paper1_s3_controller.S3ControllerTests.test_exact_record_quote_and_source_are_required) ... ok
+test_http_consumes_public_count_and_nonprovider_tools_cannot_borrow_slots (test_paper1_s3_controller.S3ControllerTests.test_http_consumes_public_count_and_nonprovider_tools_cannot_borrow_slots) ... ERROR
+test_known_input_overshoot_is_blocked_and_not_a_cash_settlement (test_paper1_s3_controller.S3ControllerTests.test_known_input_overshoot_is_blocked_and_not_a_cash_settlement) ... ERROR
+test_method_order_stops_on_failure_and_cannot_add_B_or_another_block (test_paper1_s3_controller.S3ControllerTests.test_method_order_stops_on_failure_and_cannot_add_B_or_another_block) ... ok
+test_native_failure_or_completed_without_seal_never_opens_method_gate (test_paper1_s3_controller.S3ControllerTests.test_native_failure_or_completed_without_seal_never_opens_method_gate) ... ok
+test_new_profile_cannot_bind_old_scope_or_method_or_common_profile (test_paper1_s3_controller.S3ControllerTests.test_new_profile_cannot_bind_old_scope_or_method_or_common_profile) ... ok
+test_new_seal_binds_new_parent_while_old_S2_is_still_historical (test_paper1_s3_controller.S3ControllerTests.test_new_seal_binds_new_parent_while_old_S2_is_still_historical) ... ERROR
+test_new_source_drift_blocks_admission_without_invalidating_old_history (test_paper1_s3_controller.S3ControllerTests.test_new_source_drift_blocks_admission_without_invalidating_old_history) ... ok
+test_old_ids_wrong_block_replay_and_second_activation_are_rejected (test_paper1_s3_controller.S3ControllerTests.test_old_ids_wrong_block_replay_and_second_activation_are_rejected) ... ok
+test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash (test_paper1_s3_controller.S3ControllerTests.test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash) ... ok
+test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits (test_paper1_s3_controller.S3ControllerTests.test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits) ... ok
+test_unapproved_candidate_has_no_activation_or_journal_mutation (test_paper1_s3_controller.S3ControllerTests.test_unapproved_candidate_has_no_activation_or_journal_mutation) ... ok
+test_unapproved_controller_admission_creates_no_state (test_paper1_s3_controller.S3ControllerTests.test_unapproved_controller_admission_creates_no_state) ... ERROR
+test_wrong_sealed_parent_or_missing_io_policy_does_not_open_method (test_paper1_s3_controller.S3ControllerTests.test_wrong_sealed_parent_or_missing_io_policy_does_not_open_method) ... ERROR
+
+======================================================================
+ERROR: test_http_consumes_public_count_and_nonprovider_tools_cannot_borrow_slots (test_paper1_s3_controller.S3ControllerTests.test_http_consumes_public_count_and_nonprovider_tools_cannot_borrow_slots)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 143, in test_http_consumes_public_count_and_nonprovider_tools_cannot_borrow_slots
+    controller = self.admitted3(); self.call3(controller, 'fixture-http')
+                 ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 42, in admitted3
+    controller = M.CanonicalPairedController({self.scope: self.s3_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 264, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 323, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_known_input_overshoot_is_blocked_and_not_a_cash_settlement (test_paper1_s3_controller.S3ControllerTests.test_known_input_overshoot_is_blocked_and_not_a_cash_settlement)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 131, in test_known_input_overshoot_is_blocked_and_not_a_cash_settlement
+    controller = self.admitted3()
+                 ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 42, in admitted3
+    controller = M.CanonicalPairedController({self.scope: self.s3_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 264, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 323, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_new_seal_binds_new_parent_while_old_S2_is_still_historical (test_paper1_s3_controller.S3ControllerTests.test_new_seal_binds_new_parent_while_old_S2_is_still_historical)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 101, in test_new_seal_binds_new_parent_while_old_S2_is_still_historical
+    controller, checkpoint, path = self.prepared3()
+                                   ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 57, in prepared3
+    controller = self.admitted3()
+                 ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 42, in admitted3
+    controller = M.CanonicalPairedController({self.scope: self.s3_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 264, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 323, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_unapproved_controller_admission_creates_no_state (test_paper1_s3_controller.S3ControllerTests.test_unapproved_controller_admission_creates_no_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 85, in test_unapproved_controller_admission_creates_no_state
+    controller = M.CanonicalPairedController({self.scope: self.s3_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 264, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 323, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_wrong_sealed_parent_or_missing_io_policy_does_not_open_method (test_paper1_s3_controller.S3ControllerTests.test_wrong_sealed_parent_or_missing_io_policy_does_not_open_method)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 115, in test_wrong_sealed_parent_or_missing_io_policy_does_not_open_method
+    controller, checkpoint, path = self.prepared3()
+                                   ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 57, in prepared3
+    controller = self.admitted3()
+                 ^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_controller.py", line 42, in admitted3
+    controller = M.CanonicalPairedController({self.scope: self.s3_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 264, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/runtime_controller.py", line 323, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+----------------------------------------------------------------------
+Ran 16 tests in 5.699s
+
+FAILED (errors=5)

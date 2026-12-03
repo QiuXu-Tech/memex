@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "status": "NOT_READY_NOT_SUBMITTED",
+  "canonical_source": "../manuscript.md",
+  "canonical_source_sha256": "df519f04af475bd3a0941e16b4719b13d8f96024d1be5d07724d34af8d683633",
+  "canonical_bibliography": "../references.bib",
+  "canonical_bibliography_sha256": "77ccc281ef95fd7dd9a822ee9aa7bc5248935889ebabb8cfc10d4d27b1592ca7",
+  "canonical_files_modified": false,
+  "template_commit": "7bf90efe3a0debbba703c05c43f3ff7e4d4a2992",
+  "source_revision_when_initialized": "19497ff",
+  "pending_markers_preserved": 56,
+  "reference_count": 16,
+  "scientific_text_policy": "Preserve the canonical working draft; no new results, author facts, or claims of readiness.",
+  "transformations": [
+    "Remove canonical A4/11pt/custom-margin/font/header metadata; use official default 10pt review style.",
+    "Separate abstract, body, and appendices; use automatic section numbering and natbib/BibTeX.",
+    "Allow a source filename to break at path punctuation without shrinking its font or changing a style dimension.",
+    "Keep generated section headings with following content using local page-break guards.",
+    "Add visible NOT READY/NOT SUBMITTED text and a first-page AI-use disclosure.",
+    "Replace the identifying project bibliography entry with an explicitly anonymized project record.",
+    "Withhold the exact legacy project commit in review prose; retain canonical provenance unchanged.",
+    "Do not add human names, affiliations, author contributions, acknowledgments, or funding claims."
+  ],
+  "optional_author_contributions_section": "OMITTED",
+  "final_author_review_and_approval": "PENDING",
+  "human_anonymity_review": "NOT_RECORDED",
+  "generated": {
+    "abstract.md": "a1697c38ae3b9a84bc9fcd7c16e105e76bb60caa6259211602b39b35525cbda8",
+    "abstract.tex": "810e53418fcc19c74cab16d93baa75609e8d65f29a6bab0c94b6dd9c9caa490c",
+    "appendices.md": "b51cc8cd78ed6653171cc30f93da7c74839f9fe8cbe027754011ef64e3ddca49",
+    "appendices.tex": "1a5cb9d71f7c6018ae53798c30bcfcab0d202f169a92bf2aee9f540fcaa1e9b6",
+    "body.md": "9a97b5ce6a94d0ccf70402e61584ebec521a589578eca6398dbd251d3553f01c",
+    "body.tex": "d9a9123117dd3636860a2f0d6e71c92a157a01f43458ed3388e8d1c18c3025b8",
+    "main.tex": "6280d3e09fd94b66516b5ea9e95e07a86df371d04509cb272e580e2b4a41fe63",
+    "references.bib": "7349e23f911508ff113f095eefc7586ac479178985fc2177cd7d470109b14d0f",
+    "status.md": "82cf6baec65199c86bcd23267376ba258c985c1cc60115f1779f1848ba1531a7",
+    "status.tex": "c21a25a1ff72ae4faaf16d0af8fdbc625c8bbc2d43437b17beac5bb8d1712a99"
+  }
+}

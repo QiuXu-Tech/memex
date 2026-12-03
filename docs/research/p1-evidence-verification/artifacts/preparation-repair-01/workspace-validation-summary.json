@@ -1,0 +1,87 @@
+{
+  "baseline_upstream_commit": "2bc3be3f51dace9bc3fab7adacc365f41eead05c",
+  "canonical_ledger_writes": 0,
+  "checked_at_utc": "2026-11-29T07:37:16.867659+00:00",
+  "full_integrated_suite_claimed": false,
+  "green_distinct_tests": 81,
+  "historical_s2_artifacts_modified": false,
+  "integration_boundary": "The root agent separately validates and freezes the complete S3 runner, profile, ledger and checkpoint changes. These offline tests authorize no model call and do not establish a successful new preparation.",
+  "kind": "p1-offline-workspace-protocol-repair-validation",
+  "modified_code_and_tests": [
+    {
+      "path": "scripts/paper1/public_workspace.py",
+      "sha256": "1648767ef59334ba3a58d364e014045bf66e57268475a2937fd514420e81381a"
+    },
+    {
+      "path": "scripts/paper1/native_backend.py",
+      "sha256": "6d645c0df41ebffc6e3c93e1ca6af8df2252ea9a45beb1ed943788d9f20959b8"
+    },
+    {
+      "path": "scripts/paper1/native_permit.py",
+      "sha256": "28269a8e0331979a97899d5decb78b98a5482ebb2c401fd875e8e25170986773"
+    },
+    {
+      "path": "test/test_paper1_workspace_io_policy.py",
+      "sha256": "7a9ac9cef6f6f966b736192b6a83f7cad9084267297a2f7adc59b46668206888"
+    },
+    {
+      "path": "test/test_paper1_native_permit_s3.py",
+      "sha256": "9fe0b65cf5ee41136738c3f2217ec30ee03303a3ed9b50be3590d101b4ab963c"
+    }
+  ],
+  "native_checkpoints_created": 0,
+  "native_host_turns": 0,
+  "provider_requests": 0,
+  "red_initial_workspace_test_sha256": "53fd6a714af2d6fa4f31e33e6c746fd6a9732aa7073f7325bfd26ec034af2660",
+  "schema_version": 1,
+  "scientific_ready": false,
+  "supporting_artifacts": [
+    {
+      "path": "root-cause-summary.json",
+      "sha256": "649b7078174c95ed52f148aa794f2636af9aae0838a41944308d0580ad59c940"
+    },
+    {
+      "path": "workspace-io-binding.json",
+      "sha256": "f3e859e2491ba207f34fb205c97c4eddd6251ef2eaa40a91c263bafe97260895"
+    }
+  ],
+  "test_evolution_note": "The initial red all-fork fixture used the old profile because the S3 constructor/profile did not yet exist. The final fixture binds the new S3 profile and explicitly rejects missing S3 I/O or S2/new-I/O mixing. No regression assertion was weakened.",
+  "validation": [
+    {
+      "errors": 0,
+      "exit_code": 1,
+      "failures": 11,
+      "path": "workspace-io-red.txt",
+      "sha256": "191b2b8d2180148f047cfdd0aa6ec7a3d6f48e30c89629c19ba88edf8e337e76",
+      "skips": 0,
+      "tests": 11
+    },
+    {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "path": "workspace-io-green.txt",
+      "sha256": "b3c36d36ac202347ee89c8ec3f57e921c63fa1127d3ae3ad86d7d5e5cd655928",
+      "skips": 0,
+      "tests": 56
+    },
+    {
+      "errors": 0,
+      "exit_code": 1,
+      "failures": 3,
+      "path": "optional-s3-permit-red.txt",
+      "sha256": "4f3c2fe3f2074af864cdf5930300fc6d4f2fc360b02ebbfafffd05598736789f",
+      "skips": 0,
+      "tests": 3
+    },
+    {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "path": "optional-s3-permit-green.txt",
+      "sha256": "2fff97c38f413550a895dc87f5639f064cafbf5dbd28d66ae06098e412428e20",
+      "skips": 0,
+      "tests": 25
+    }
+  ]
+}

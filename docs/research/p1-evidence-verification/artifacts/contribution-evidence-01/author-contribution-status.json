@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "kind": "p1-author-contribution-presentation-status",
+  "recorded_date_local": "2026-11-29",
+  "local_timezone": "Asia/Shanghai",
+  "proposed_author_count": 1,
+  "author_instruction": "omit_unnecessary_detailed_personal_contribution_statements",
+  "optional_author_contributions_section": "omitted",
+  "anonymous_review_version_has_named_contribution_section": false,
+  "private_contribution_evidence_record_available": true,
+  "original_intake_snapshot": "../native-supplement-02/author-account-status.json",
+  "original_intake_preserved": true,
+  "ai_use_disclosure": "retained_accurately_and_separately",
+  "final_manuscript_review": "pending",
+  "final_submission_consent": false,
+  "scientific_ready": false,
+  "submission_performed": false,
+  "new_experiments_performed": false,
+  "existing_pdf_and_source_zip_rebuilt": false
+}

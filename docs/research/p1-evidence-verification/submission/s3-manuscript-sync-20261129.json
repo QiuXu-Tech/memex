@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "status": "S3_DEVELOPMENT_RECORD_SYNCHRONIZED_DOCUMENTS_REBUILT_NOT_READY",
+  "checked_at_utc": "2026-11-29T08:50:55.414816+00:00",
+  "previous_canonical_source_sha256": "c92624f9eb039d588a8e4380c965d56762db4770aa531072dba116f41b6a85ab",
+  "canonical_source_sha256": "df519f04af475bd3a0941e16b4719b13d8f96024d1be5d07724d34af8d683633",
+  "changed_scope": [
+    "Section 5.3: successful task-bound S3 preparation and incomplete A protocol after local budget rejection",
+    "Appendix C: S3 execution evidence provenance"
+  ],
+  "unchanged_scientific_regions": {
+    "status_and_abstract": true,
+    "main_method_and_related_work": true,
+    "planned_evaluation_and_formal_result_tables": true,
+    "discussion": true,
+    "limitations": true,
+    "reproducibility_and_conclusion": true,
+    "appendix_acceptance_requirements": true,
+    "front_matter_and_status": true
+  },
+  "pending_markers_before": 56,
+  "pending_markers_after": 56,
+  "reference_count": 16,
+  "evidence_file_sha256": {
+    "artifacts/native-supplement-03/execution-summary.json": "207bdafe87bee13f00e4dc02aa6f64f36e6c413647e9e9e159348e9f38c1f655"
+  },
+  "historical_evidence_file_checks": {
+    "artifacts/native-supplement-01/observations.json": true,
+    "artifacts/native-supplement-02/execution-report.md": true,
+    "artifacts/native-supplement-02/execution-result.json": true,
+    "artifacts/native-supplement-02/budget-trajectory.json": true,
+    "ANNOTATION_V2.md": true,
+    "artifacts/remaining-completion-01/oracle-qualification-01/README.md": true
+  },
+  "historical_evidence_files_unchanged": true,
+  "s3_facts_checked": {
+    "native_provider_requests": 13,
+    "confirmed_checkpoint_sha256": "b2a6e0a5108052e4cb1651d08a92319fdf07d703507bafae9ce7c63d7d308548",
+    "sealed_checkpoint_sha256": "4e4d63ba5c0d241d7a723c5ace06deaae9f01feaf7017130284f352eab1bbc1c",
+    "A_provider_requests": 4,
+    "A_protocol_status": "capture_incomplete",
+    "C_D_dispatched": false,
+    "B_dispatched": false,
+    "method_quality_scored": false,
+    "formal_results": 0,
+    "cash_reservation_upper_bound_cny": "27.00",
+    "actual_charges_cny": null
+  },
+  "canonical_pdf_sha256": "69f1844af2245f8b449472f430ed99bb5dee34830aa3d739989f039cf6f40535",
+  "review_pdf_sha256": "c904caea1bdf3f181f4baed65b1f9d43e84d5e76ab4417ce11149ff447af00ab",
+  "document_source_zip_sha256": "f658e4217e6f805b89a710a92a5b723f346cbb155df382df44a40974a9d958b3",
+  "document_generation_model_calls": 0,
+  "underlying_s3_provider_requests": 17,
+  "author_final_review_and_approval": "PENDING",
+  "submission_performed": false
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "status": "REBUILT_DOCUMENT_SOURCE_ONLY_NOT_READY",
+  "checked_at_utc": "2026-11-29T08:49:53.686453+00:00",
+  "archive_sha256": "f658e4217e6f805b89a710a92a5b723f346cbb155df382df44a40974a9d958b3",
+  "extracted_members": 22,
+  "outside_project_directory": true,
+  "original_project_files_required": false,
+  "commands": [
+    [
+      "python3",
+      "build.py",
+      "--isolated-format",
+      "--texmf",
+      "{/usr/share/texlive/texmf-dist,/usr/share/texmf,/etc/texmf,/var/lib/texmf}",
+      "--font-map",
+      "/usr/share/texmf/fonts/map/dvips/lm/lm.map",
+      "--font-map",
+      "/usr/share/texlive/texmf-dist/fonts/map/dvips/amsfonts/cm.map",
+      "--font-map",
+      "/usr/share/texlive/texmf-dist/fonts/map/dvips/amsfonts/symbols.map",
+      "--keep-build"
+    ]
+  ],
+  "exit_code": 0,
+  "pages": 28,
+  "checks": {
+    "page_count_equal": true,
+    "page_text_equal": true,
+    "page_sizes_equal": true,
+    "all_page_pixels_equal": true
+  },
+  "pixel_comparison": {
+    "renderer": "PyMuPDF",
+    "dpi": 110,
+    "page_results": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "original_pdf_sha256": "c904caea1bdf3f181f4baed65b1f9d43e84d5e76ab4417ce11149ff447af00ab",
+  "rebuilt_pdf_sha256": "10035680cd61f6e36369b338abd78e4524316502132bbc40d764dffe83dc35e6",
+  "compiler_checks": {
+    "undefined_citations": 0,
+    "missing_characters": 0,
+    "overfull_boxes": 0,
+    "underfull_boxes": 2,
+    "rerun_requests": 0
+  },
+  "comparison_limit": "Same installed TeX environment; creation metadata may differ. This verifies document reproduction, not an empirical study.",
+  "submitted": false
+}
