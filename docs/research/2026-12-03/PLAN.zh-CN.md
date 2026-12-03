@@ -106,7 +106,7 @@
 - 原始请求作为查询；`cl100k_base` 256-token chunk、32-token overlap；dense top128，候选全部 rerank，最终 top15。
 - 启用 full-turn expansion；`dedup_turns_on_display=false`，保留重复 turn 与排序。
 - `budget-matched` 在 full-turn 展开之后执行冻结的 5,000-token 前缀规则，并标记截断；`faithful` 保留完整展开，在安全上限处明确失败。
-- 15 个 chunk 不等于总 reader 输入 3,840 token；预算必须覆盖展开内容、包装、原始请求与元数据等完整序列化包。
+- 15 个 chunk 不等于总 reader 输入 3,840 token。5,000-token 规则指 `cl100k_base` 参考计量下的 context 展示额度；包含原始请求、包装和元数据的完整 reader 输入，另用 reader 的冻结 tokenizer 计量并单独做预算准入，不能静默改变既定前缀规则。
 - 冻结 embedding/reranker/reader 的模型、revision、精度、模板、tokenizer、索引、硬件与软件；0.6B、4B、商业模型属于不同基线身份。
 
 ### 资格工作
