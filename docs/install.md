@@ -5,12 +5,12 @@ layout: default
 
 # Local source installation
 
-memex is installed from a local checkout; it is not published to npm. Use Node.js 24+ and npm with a POSIX shell. The installation regression is exercised locally with Node.js 25.9.0; it does not establish Windows compatibility or every Node.js minor version.
+memex is installed from a local checkout; it is not published to npm. Use Node.js 24+ and npm with a POSIX shell. The v0.66.0 installation regression is exercised with Node.js 24.22.3 on Linux; it does not establish native Windows compatibility, live client UI acceptance or every Node.js minor version.
 
 ## 1. Link the source packages
 
 ```bash
-git clone https://github.com/QiuXu-Tech/memex.git
+git clone --branch v0.66.0 https://github.com/QiuXu-Tech/memex.git
 cd memex
 npm run bootstrap              # creates node_modules/@qiuxu/* links to this checkout's packages
 ```
