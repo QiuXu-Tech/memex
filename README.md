@@ -5,40 +5,43 @@
 
 **Beyond the context window. Back to the evidence.**
 
-Memex is an open-source, agent-agnostic extra-context layer designed to help AI agents maintain access to their working history, recover original evidence, and continue complex tasks beyond the limits of a model's native context window.
+> **DeepSeek Harness (DSH) users:** DSH Cordis bundle packaging and profile installation are maintained on the dedicated [`dsh-plugin`](https://github.com/QiuXu-Tech/memex/tree/dsh-plugin) branch (`git checkout dsh-plugin`).
+
+Memex is an open-source, agent-agnostic extra-context and traceable evidence layer designed to help AI agents maintain access to their working history, recover original evidence, and continue complex tasks beyond the limits of a model's native context window.
 
 Instead of relying entirely on increasingly compressed summaries, Memex treats context as a structured storage and retrieval hierarchy. Eligible earlier information can be archived locally, retrieved when relevant, and brought back into the model's active context within a configurable evidence budget. The goal is not simply to give AI agents more memory, but to make their accumulated context more useful, accessible, and verifiable.
 
 - **Long-horizon continuity:** Recover earlier requirements, decisions, tool outputs, and technical evidence across extended development sessions.
-- **Evidence-oriented retrieval:** Retrieve supporting source material rather than relying exclusively on generated summaries.
+- **Evidence-oriented retrieval & verification:** Retrieve supporting source material and optionally verify entity/scope/freshness sufficiency (`supported` / `ambiguous` / `insufficient` / `stale`) rather than relying exclusively on generated summaries.
 - **Budget-aware context materialization:** Select and reconstruct relevant context under configurable token budgets.
 - **Hierarchical storage:** Combine session-private L2 archives, workspace-shared L3 archives, and lossless cold-tier compression.
-- **Efficient local retrieval:** SQLite-backed hybrid search, lexical ranking, and optimized record access.
-- **Agent-independent integration:** DeepSeek Harness, Claude Code, OpenAI Codex, and other MCP-compatible agents share one core.
+- **Efficient local retrieval:** SQLite-backed FTS5 + lexical hybrid search, source/version indexing, and optimized record access.
+- **Agent-independent integration:** Claude Code, OpenAI Codex, Gemini CLI, Cursor, and other MCP-compatible or embedded Node/HTTP agents share one zero-dependency core.
 
 Capture, retrieval, and window selection do not guarantee that every relevant fact is included.
 
-**Context, not just memory.** DSH can archive eligible text spans and retain compaction source-event envelopes. Selected records can be paged back under a context budget; referenced external attachment bytes are not guaranteed to be captured. Read the concept: [Extra context, not just memory](docs/context-layer.md). Next direction: [Context materialization](docs/context-materialization.md) — exact window materialization and transformer context-specialist variants. Implemented: canonical events, materialized resident window (optional in the repository checkpoint; host profiles can enable it), trained transformer encoder reference, runnable paged-KV/prefix host, structural fidelity eval. **A-route validated on GPU:** vLLM 0.10.2 + Qwen2.5-0.5B reused a 2,498-token stable prefix via native paged-KV prefix cache (99.2% second-request prefix hit). A separate KV-tensor probe paged 720 blocks CPU↔GPU and reconstructed the cache **exactly** (paged-vs-direct logit diff 0.0). A **custom vLLM KV connector** now stores materialized prefixes externally; 8/8 second requests hit at 0.5B, **Qwen2.5-3B**, and **real Qwen2.5-7B-AWQ** (36 layers, 420MB KV, 91% GPU utilization; steady store 0.147s → hit 0.094s). End-to-end: a real materializer window was stored through the connector and hit on the second request (1,488 KV tokens, 0.018s hit).
+**Context, not just memory.** Host integrations and hooks can archive eligible text spans and retain compaction source-event envelopes in SQLite. Selected records can be paged back under a context budget; referenced external attachment bytes are not guaranteed to be captured. Read the concept: [Extra context, not just memory](docs/context-layer.md). Next direction: [Context materialization](docs/context-materialization.md) — exact window materialization and transformer context-specialist variants. Implemented: canonical events, materialized resident window (optional in the repository checkpoint; host profiles can enable it), trained transformer encoder reference, runnable paged-KV/prefix host, structural fidelity eval. Historical GPU KV-cache experiments on vLLM 0.10.2 (Qwen2.5-0.5B / 3B / 7B-AWQ) and the upstream vLLM `OffloadingConnector` differential audit are documented in [docs/research/kv-cold-path-v1/DIFFERENTIAL.md](docs/research/kv-cold-path-v1/DIFFERENTIAL.md).
 
-It started as a DeepSeek Harness plugin and is now **agent-agnostic**:
-
-| Agent | Integration |
+| Agent / Environment | Integration |
 |---|---|
-| **DeepSeek Harness** | native Cordis bundle (L1 eviction seam, Web panel, 9 HTTP routes, four core memory tools) |
-| **Claude Code** | MCP server + `SessionStart` / `UserPromptSubmit` / `PreCompact` hooks + `CLAUDE.md` manual |
-| **OpenAI Codex** | MCP server + `AGENTS.md` manual + `config.toml` snippet |
-| **Gemini CLI, Cursor, Cline, Windsurf, Zed, …** | one stdio MCP server (`packages/memex-mcp`), 4 default tools, optional advanced tools + catalog resource |
-| **Any HTTP agent** | the same core can be embedded (`@qiuxu/memex-core`) |
+| **Claude Code** | MCP server + `SessionStart` / `UserPromptSubmit` / `PreCompact` hooks + `CLAUDE.md` manual (`@qiuxu/memex-claude`) |
+| **OpenAI Codex** | MCP server + `AGENTS.md` manual + `config.toml` snippet (`@qiuxu/memex-codex`) |
+| **Gemini CLI, Cursor, Cline, Windsurf, Zed, …** | one stdio MCP server (`@qiuxu/memex-mcp`), 4 default tools, optional maintenance tools + `--evidence-verify` + `memory://catalog` |
+| **Custom Node / HTTP agents** | embed `@qiuxu/memex-core` (`MemoryStore`, `createMemexEngine`, `verifySearchEvidence`) |
+| **DeepSeek Harness** | dedicated Cordis bundle on the [`dsh-plugin`](https://github.com/QiuXu-Tech/memex/tree/dsh-plugin) branch |
 
-> Status: **0.66.0 — source release**. Agent-agnostic core, MCP server, Claude Code/Codex adapters and DeepSeek Harness bundle. Use Node.js 24+ and the documented POSIX source-install workflow. Experimental evidence search remains opt-in. [Release notes and upgrade guide](docs/releases/v0.66.0.md) · [Validation receipt](docs/releases/v0.66.0-validation.json). Memex stores records locally and adds no telemetry; an agent can send recalled content to its model provider.
+> Status: **0.66.0 — source release** (+ post-v0.66.0 R0/R1/K1/R5 offline R&D). Agent-agnostic core, stdio MCP server, and Claude Code / Codex adapters on `main`. Use Node.js 24+ and the documented POSIX source-install workflow. Experimental evidence search and four-state verification remain opt-in. [Release notes and upgrade guide](docs/releases/v0.66.0.md) · [Validation receipt](docs/releases/v0.66.0-validation.json). Memex stores records locally and adds no telemetry; an agent can send recalled content to its model provider.
 
-## Current release — December 3, 2026
+## Current release & December 2026 R&D progress
 
-v0.66.0 packages the accumulated archive-integrity, context-materialization and original-event retrieval improvements since v0.65.0. It adds the PR #10 source/workspace/version index and a release-review fix for equal-rank candidate selection across source versions. Six targeted regressions cover bounded ties, scope/version/expiry filters, legacy index creation, unchanged hot/cold originals, metadata updates and deletion.
+v0.66.0 (December 3, 2026) packages the accumulated archive-integrity, context-materialization and original-event retrieval improvements since v0.65.0. It adds the PR #10 source/workspace/version index and a release-review fix (`ORDER BY rank, r.rowid`) for equal-rank candidate selection across source versions. Read the [measurement conditions and tradeoffs](docs/releases/v0.66.0.md#evidence-and-measurement-boundaries) and [中文研究计划](docs/research/2026-12-03/PLAN.zh-CN.md).
 
-PR #10 reported reduced source-scoped search p95 on 10M, 100M and 200M synthetic archives. Those figures belong to the pre-release-ordering-fix candidate, not a remeasurement of v0.66.0. Read the [measurement conditions and tradeoffs](docs/releases/v0.66.0.md#evidence-and-measurement-boundaries).
+Post-v0.66.0 offline R&D milestones landed on `main` (targeting `v0.67` opt-in):
 
-The next research priorities are reliable abstention for unscoped misses and a qualified full-turn Raw-RAG comparison on independent workflows. Scaling toward 1B tokens and restarting KV-cache experiments have explicit entry conditions. [中文研究计划](docs/research/2026-12-03/PLAN.zh-CN.md). The P1 methods manuscript remains on its separate research branch; this software release does not establish its formal scientific results.
+- **R0 — Unified evidence, family-exposure & budget register:** Reconciled repository artifacts into six explicit states (`verified_artifact`, `historical_unreproduced`, `offline_unverified`, `candidate_only`, `deprecated`, `planned`) with automated SHA-256 blob verification and quarantined unverified handoff items. [Status report](docs/research/2026-12-03/evidence-status.md) · [Register JSON](docs/research/2026-12-03/research-register.json).
+- **R1 — Opt-in unscoped recall & four-state evidence verification (`unscoped-evidence-v1`):** Added `verifySearchEvidence` (`supported` / `ambiguous` / `insufficient` / `stale`) in `@qiuxu/memex-core` and `--evidence-verify` in `@qiuxu/memex-mcp` without changing default `v0.66.0` outputs. On a family-disjoint frozen holdout (`N=600`: 300 answerable + 300 unanswerable across 6 failure categories; 60 families), `C2_full_verification` recorded **0/300 (0.00%)** unanswerable false acceptances (exact one-sided 95% Clopper-Pearson upper bound **0.99%**), **297/300 (99.00%)** answerable Top-5 recall (**+19.33 pp** vs `v0.66.0`; 3/300 same-family neighbor mismatches retained, 0/300 false rejections), **0/8** cross-scope contract violations, and **+9.95%** warm local stdio MCP `p95` overhead (`8.77 ms` → `9.64 ms`). Evaluates retrieval/verification without a live paid LLM reader. [Protocol](docs/research/unscoped-evidence-v1/PROTOCOL.md) · [Frozen results](docs/research/unscoped-evidence-v1/RESULTS.md).
+- **R5 — Post-`v0.66.0` archive-scale remeasurement (`archive-scale-v1`):** Added realistic mixed-length bilingual benchmark `scripts/archive-scale-v1.mjs` exercising identifier collisions, cross-scope distractors, cold reopen, live incremental writes (`p95 = 1.05 ms`), and concurrency `1 / 4 / 16` at `500K` and `10M` visible tokens, documenting the `ORDER BY rank, r.rowid` shared-source trade-off under `EXPLAIN QUERY PLAN`. [Protocol](docs/research/archive-scale-v1/PROTOCOL.md) · [10M report](docs/research/archive-scale-v1/RESULTS.md).
+- **K1 — KV cold-path differential & restart protocol (`kv-cold-path-v1`):** Audited Memex's historical vLLM `0.10.2` external KV connector against current upstream vLLM `OffloadingConnector` (`CPUOffloadingSpec` / `TieringOffloadingSpec`); live GPU benchmarks remain explicitly `NOT EXECUTED` until GPU entry gates are met. [Differential](docs/research/kv-cold-path-v1/DIFFERENTIAL.md) · [Protocol](docs/research/kv-cold-path-v1/PROTOCOL.md).
 
 ## Research snapshot — November 25, 2026
 
@@ -267,97 +270,77 @@ Synthetic **10,000,000-token archive** (2,000 records ×5,000 tokens; 50% cold),
 - Wilson 95% CI for memex accuracy: **91.2–100%**; baseline/distractor: **0–8.8%**
 - Exact FACT-id metric; synthetic, one stochastic run, 40 probes; the seed was not recorded. Full methods, limitations, and reproduction: [docs/long-context-10m.md](docs/long-context-10m.md), raw aggregate: [long-context-10m.json](docs/assets/benchmarks/long-context-10m.json)
 
+
 ## Why
 
-Long conversations and long-running projects hit the same wall: the native context window is finite. The usual answers are lossy — truncate, or summarize and lose the details that turn out to matter later. memex treats conversation history like a cache hierarchy instead:
+Long conversations and long-running projects hit the same wall: the native context window is finite. The usual answers are lossy — truncate, or summarize and lose the details that turn out to matter later. Memex treats conversation history like a cache hierarchy instead:
 
 | Level | What it is | Capacity | Semantics |
 |---|---|---|---|
-| **L1** | The model's native context window | model window | untouched; eviction removes the oldest balanced span |
+| **L1** | The model's native context window | model window | active prompt context; host hooks or eviction seams archive older spans |
 | **L2** | Session-private archive | 10M tokens / session | Memex filters reads by workspace and session id |
 | **L3** | Workspace-shared archive | 100M tokens / cwd | Memex sessions in the same workspace can read it |
 
 These are logical storage scopes, not operating-system security boundaries: a process with access to the database or record files can inspect them directly.
 
-- **L2 and L3 are independent, sticky switches** — once enabled a level cannot be turned off (recorded context never silently disappears).
-- **Stored source events**: DSH compaction retains captured event envelopes in SQLite alongside a rendered record, without an LLM on the critical path; rendered excerpts and referenced external files may be incomplete.
-- **Capacity compression on demand**: when a pool is near full the model asks the user first; compression then applies a **cold tier** (lossless, zero-LLM) and optionally **bounded map-reduce digests** (batched, resumable, never one giant prompt).
-- **Cheap recall**: hybrid keyword retrieval (FTS + card fields + bounded cold abstracts + lexical rerank), ~1–5 ms on realistic archives, tens of tokens per hit.
-- **Model-specific adaptation**: profiles tuned per model family — context window, chars/token ratio, injection format (XML/Markdown/plain), catalog/recall budgets, digest prompt style, bilingual CJK guidance **and retrieval rerank weights** (title/tags/summary/useWhen/abstract/body/recency/bm25) passed into hybrid search. 13 family bases plus **dedicated GPT-6.1 Sol / Claude Opus 5.5 / Claude Sonnet 5.5 / DeepSeek Flash** profiles with vendor-current context limits and reasoning-mode guidance. See [docs/model-profiles.md](docs/model-profiles.md) and the [cold-start + long-horizon profile validation](docs/profile-validation.md).
+- **L2 and L3 are independent, sticky switches** — once enabled in stateful host profiles, a level is not silently turned off; MCP adapters enforce explicit per-process `--levels` visibility.
+- **Stored source events**: transcript/compaction hooks retain captured event envelopes in SQLite alongside rendered records, without requiring an LLM on the critical path; rendered excerpts and referenced external files may be incomplete.
+- **Capacity compression on demand**: lossless **cold tier** compression (zero-LLM) and optional **bounded map-reduce digests** (batched, resumable, never one giant prompt).
+- **Cheap recall + opt-in verification**: hybrid keyword retrieval (FTS5 + card fields + bounded cold abstracts + lexical rerank), ~1–10 ms on local archives, with opt-in four-state sufficiency verification (`verifyEvidence: true` / `--evidence-verify`).
+- **Model-specific adaptation**: profiles tuned per model family — context window, chars/token ratio, injection format (XML/Markdown/plain), catalog/recall budgets, digest prompt style, bilingual CJK guidance **and retrieval rerank weights** (title/tags/summary/useWhen/abstract/body/recency/bm25) passed into hybrid search. 13 family bases plus **dedicated GPT-6.1 Sol / Claude Opus 5.5 / Claude Sonnet 5.5 / DeepSeek Flash** profiles. See [docs/model-profiles.md](docs/model-profiles.md) and [docs/profile-validation.md](docs/profile-validation.md).
 - **Hot-body rescue**: identifier-like body tokens are indexed (`record_terms`) so facts that never made it into a title/summary are still found when card matches fill the limit; a `body` rerank weight ranks them. On the controlled fixture this took hot-body hit@1/@5 from **0%/0% to 100%/100%**.
 
 ## Features
 
-- **Agent-agnostic core** (`@qiuxu/memex-core`): markdown + SQLite store, hot/cold tiers, hybrid retrieval and capacity compression with zero host dependencies. DSH, MCP and CLI adapters share one record vocabulary.
-- **MCP server** (`@qiuxu/memex-mcp`): stdio JSON-RPC, **4 default tools** (`memory_search/open/write/set_status`); `--all-tools` advertises 6 additional maintenance tools. The `memory://catalog` resource and model-tailored instructions remain available.
+- **Agent-agnostic core** (`@qiuxu/memex-core`): markdown + SQLite store, hot/cold tiers, hybrid retrieval, opt-in four-state evidence verifier (`./evidence-verifier`), and capacity compression with zero external runtime dependencies.
+- **MCP server** (`@qiuxu/memex-mcp`): stdio JSON-RPC, **4 default tools** (`memory_search`, `memory_open`, `memory_write`, `memory_set_status`); `--all-tools` advertises 6 additional maintenance tools, and `--evidence-verify` enables four-state evidence verification on search responses. Exposes `memory://catalog` and model-tailored instructions.
 - **Claude Code adapter** (`@qiuxu/memex-claude`): one command registers MCP, merges `.claude/settings.json` hooks and injects a model-tailored `CLAUDE.md` manual; `PreCompact` copies the transcript into session-private parts when L2 is enabled, `Stop` saves completed assistant responses as untrusted checkpoints, and `UserPromptSubmit` auto-recalls relevant previews from earlier sessions.
 - **Codex adapter** (`@qiuxu/memex-codex`): `AGENTS.md` manual + `codex mcp add` / `config.toml` entry.
 - **Model profiles**: per-family windows, token-estimation ratios, injection budgets and digest prompts; overridable by the integration.
-- **L1 eviction** through the shipped `compaction/prune` + surface-replace seam; no custom session events, no replacement of the compaction backend.
 - **Sticky L2/L3 levels** with a session-private/shared split, capture policy (deepest enabled level wins) and per-level capacities.
-- **Hybrid retrieval** shared by `memory_search` and auto-recall: latin identifiers, quoted spans, CJK n-grams, stopword filtering, FTS + LIKE legs, bounded cold abstracts, lexical rerank with recency.
+- **Hybrid retrieval** shared by `memory_search` and auto-recall: latin identifiers, quoted spans, CJK n-grams, stopword filtering, FTS + LIKE legs, bounded cold abstracts, lexical rerank with recency, and entity-conjunction candidate rescue under verification mode.
 - **Cold tier + compression**: `memory_compress` with `cold` (lossless, zero LLM) and `digest` (bounded batched summaries, 2-way concurrency, retry/fallback, `ids:` enforcement, cold quota GC).
-- **Capacity consent protocol**: `[EXTRA CONTEXT CAPACITY]` notice at 80% hot usage tells the model to ask the user before compressing.
-- **Sensitive-content policy**: secret-looking spans (keys/tokens/passwords) are forced into private L2, or eviction is skipped when only L3 is available.
-- **Observability**: `compression_runs` history, `GET /api/memory.metrics`, `/memory status`, and optional `memory_index`.
-- **Operations**: restore/回热, cold GC, backup/verify/restore (SQLite `VACUUM INTO` + sha256 manifest).
-- **UI**: composer context-ring inner arc (teal = L2 capture, blue = L3), a popover mode row, a full memory panel with compression/restore buttons and capacity warnings.
-
-## Demo
-
-![memex panel and compression flow](docs/assets/demo.gif)
-
-*A condensed illustration of the context-ring popover, the capacity notice, a lossless compression run, and the memory panel (rendered animation, not a screen recording).*
+- **Sensitive-content policy**: secret-looking spans (keys/tokens/passwords) are routed to private L2 when available.
+- **Operations**: restore, cold GC, and atomic backup/verify/restore (`SQLite VACUUM INTO` + SHA-256 manifest via `scripts/memory-backup.mjs`).
 
 ## Architecture (short version)
 
 ```
-Any agent (DSH · Claude Code · Codex · Cursor · …)
- ├─ adapters: DSH bundle / MCP server / Claude hooks / Codex CLI
+Any agent (Claude Code · Codex · Gemini CLI · Cursor · Custom HTTP/Node · …)
+ ├─ adapters: MCP stdio server / Claude hooks / Codex CLI / direct @qiuxu/memex-core API
  │      • one shared agent-agnostic core, one record vocabulary
  │      • model profile → budgets, injection format, manual, digest prompt
  │
-DSH agent session
- ├─ L1 (native window) ── evict oldest balanced span ──► extra context
- │      • compaction/prune shadow price + user/message surfaceOp replace
- │      • receipt message keeps the model oriented
+Agent session & local store ($MEMEX_HOME, default ~/.memex)
+ ├─ L1 (native window) ── hooks / compaction / explicit writes ──► extra context
  ├─ L2 session archive (10M)  ─┐
- ├─ L3 workspace archive (100M)┘   sticky, verbatim, scoped
+ ├─ L3 workspace archive (100M)┘   scoped, traceable, hot + cold tiers
  │
- ├─ retrieval: memory_search / memory_open (optional memory_grep; hybrid FTS + cold abstracts)
- ├─ capacity: hot/cold accounting, memory_compress (cold/digest), quota GC
- └─ Web: context ring + memory panel via /api/memory.* (9 owner-scoped routes)
+ ├─ retrieval: memory_search / memory_open (FTS5 + source/version index + cold abstracts)
+ ├─ verification (opt-in): supported | ambiguous | insufficient | stale
+ └─ capacity & ops: hot/cold accounting, memory_compress (cold/digest), backup/verify/restore
 ```
 
-Full design: [docs/architecture.md](docs/architecture.md). Measured results: [docs/evaluation.md](docs/evaluation.md). Hosted docs: <https://qiuxu-tech.github.io/memex/>. Security policy: [SECURITY.md](SECURITY.md). Upstreaming plan: [docs/upstream.md](docs/upstream.md).
+Full design: [docs/architecture.md](docs/architecture.md). Measured results: [docs/evaluation.md](docs/evaluation.md). Hosted docs: <https://qiuxu-tech.github.io/memex/>. Security policy: [SECURITY.md](SECURITY.md).
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `packages/memex` | installable DSH bundle (patch + exports; `modules/` is generated and git-ignored) |
-| `packages/memex-core` | **agent-agnostic core**: vocabulary, query terms, store/retrieval/compression, model profiles, manual + engine facade |
+| `packages/memex-core` | **agent-agnostic core**: vocabulary, query terms, store/retrieval/compression, evidence verifier, model profiles, manual + engine facade |
 | `packages/memex-mcp` | **universal MCP stdio server** (Claude Code, Codex, Gemini CLI, Cursor, Cline, …) |
-| `packages/memex-claude` | Claude Code integration: `init` (MCP+hooks+CLAUDE.md) and hook handlers |
+| `packages/memex-claude` | Claude Code integration: `init` (MCP + hooks + `CLAUDE.md`) and hook handlers |
 | `packages/memex-codex` | Codex integration: `AGENTS.md` manual + MCP config snippet/writer |
-| `packages/memex-seam` | DSH `ctx.memory` service over the core (re-exports its vocabulary) |
-| `packages/memex-local` | SQLite + markdown store: hot/cold tiers, FTS, compression history |
-| `packages/memex-checkpoint` | checkpoint policy: archive/receipt/catalog/recall, capacity notice |
-| `packages/memex-tool` | four core tools, optional maintenance tools and the stable memory manual prompt section |
-| `packages/memex-command` | `/memory on|off|status|compress|restore|gc|search|remember|pin|…` |
-| `packages/memex-evict` | L1 → L2/L3 eviction policy (sensitive-content aware) |
-| `packages/memex-compress` | capacity compression (cold + digest) and compression history |
-| `packages/memex-api` | nine `/api/memory.*` HTTP routes for the panel |
-| `packages/memex-ui` | Web client half: panel + context-ring bridge |
-| `test/` | offline harness (197 core tests; no `node_modules`; stubs for host packages) |
-| `scripts/` | build/check bundle, scale & recall benchmarks, backup/verify/restore |
+| `packages/memex-local` | SQLite + markdown store wrapper over `@qiuxu/memex-core` |
+| `packages/memex-*` (`seam`, `checkpoint`, `tool`, `command`, `evict`, `compress`, `api`, `ui`, `memex`) | host-seam workspace packages verified by the offline harness and packaged for DeepSeek Harness on the [`dsh-plugin`](https://github.com/QiuXu-Tech/memex/tree/dsh-plugin) branch |
+| `test/` | offline test suites (core, SQLite consistency, archive integrity, evidence gate & unscoped verification, materializer, install & security audits) |
+| `scripts/` | workspace linker, recall & archive-scale benchmarks, R0/R1 verifiers, backup/verify/restore |
 
 ## Requirements
 
 - **Node.js 24+** (`node:sqlite`, ESM) — for every integration.
-- **DeepSeek Harness `0.2.1-rc.3`** only for DSH mode (this repo is an extension, not a fork).
-- **An MCP-capable agent** for universal mode (Claude Code, Codex, Gemini CLI, Cursor, Cline, Windsurf, Zed, …).
-- No npm dependencies for the offline test suite; the MCP server and adapters need only the core package.
+- **An MCP-capable client or Node.js host** (Claude Code, OpenAI Codex, Gemini CLI, Cursor, Cline, Windsurf, Zed, …).
+- Zero external npm runtime dependencies for `@qiuxu/memex-core`, `@qiuxu/memex-mcp`, and the offline test suite.
 
 ## Quick start — any MCP agent
 
@@ -372,55 +355,25 @@ node packages/memex-claude/bin/cli.mjs init --project /absolute/path/to/project 
 # Codex: writes AGENTS.md + prints/installs the MCP config
 node packages/memex-codex/bin/cli.mjs init --project /absolute/path/to/project --model gpt-6.1-sol --write-config
 
-# Any MCP client: point it at the stdio server
+# Any MCP client: point it at the stdio server (add --evidence-verify for opt-in 4-state verification)
 node packages/memex-mcp/bin/server.mjs --root ~/.memex --model deepseek-flash --levels l3
 ```
 
-Run these source-install commands with Node.js 24+ and npm on a POSIX shell. Keep the checkout at its installed path: generated client configurations refer to its absolute entry paths. MCP and the adapters use source packages and require `bootstrap`; building the DSH bundle alone does not install those links. No test loader or provider credential is needed. Verify this local installation contract with `node --test test/audit-install.mjs`; it creates temporary source, home, project and store directories and makes no model API calls. See [the install guide](docs/install.md) for scope and limitations.
+Run these source-install commands with Node.js 24+ and npm on a POSIX shell. Keep the checkout at its installed path: generated client configurations refer to its absolute entry paths. No test loader or provider credential is needed. Verify this local installation contract with `node --test test/audit-install.mjs`; it creates temporary source, home, project and store directories and makes no model API calls. See [the install guide](docs/install.md) for scope and limitations.
 
-See [docs/integrations.md](docs/integrations.md), [Claude Code](docs/integrations/claude-code.md), [Codex](docs/integrations/codex.md), [generic MCP clients](docs/integrations/mcp.md) and [model profiles](docs/model-profiles.md).
+See [docs/integrations.md](docs/integrations.md), [Claude Code](docs/integrations/claude-code.md), [Codex](docs/integrations/codex.md), [generic MCP clients](docs/integrations/mcp.md) and [model profiles](docs/model-profiles.md). For DeepSeek Harness plugin installation and Cordis row configuration, switch to the [`dsh-plugin`](https://github.com/QiuXu-Tech/memex/tree/dsh-plugin) branch.
 
-MCP writes are marked untrusted because an agent's assertion is not itself verification; existing records keep their labels. Search results show bounded summaries and trust labels. For a focused query, `memory_search` can also include up to 2,000 characters of the top record with `openTop: true`. Check that the result is relevant, and use `memory_open` to continue a truncated preview.
+MCP writes are marked untrusted because an agent's assertion is not itself verification; existing records keep their labels. Search results show bounded summaries and trust labels. For a focused query, `memory_search` can also include up to 2,000 characters of the top record with `openTop: true`, or attach structured sufficiency checks with `verifyEvidence: true` (`--evidence-verify`). Check that the result is relevant, and use `memory_open` to continue a truncated preview.
 
-## Install (DSH local bundle)
+## Use & maintenance
 
-memex ships as a DSH **bundle** (a patch plus runtime modules). It is not published to npm; install it as a linked local bundle in a DSH profile:
-
-```bash
-git clone https://github.com/QiuXu-Tech/memex.git
-cd memex
-npm run bootstrap                  # installs local workspace package links
-node scripts/build-bundle.mjs        # generates packages/memex/modules
-node scripts/check-bundle.mjs        # verifies generated modules match sources
-```
-
-1. Register `packages/memex` as an installed bundle in your DSH profile (see [docs/install.md](docs/install.md) for the profile/plugin-manager and manual-patch options).
-2. Reload the profile. It contributes eight rows (`memory`, `memory-checkpoint`, `memory-tools`, `memory-evict`, `memory-compress`, `memory-api`, `memory-ui`, `memory-commands`) with the config in `packages/memex/cordis.patch.yml`.
-3. Open a session: the composer context ring gains an “额外上下文” popover row with **L2 / L3** switches (off by default; sticky once on).
-
-> Some local DSH builds require the client row to be addressed by a `file:` URL instead of the `@qiuxu/memex/ui` subpath; docs/install.md has the fallback row.
-
-## Use
-
-- **Enable**: ring popover / memory panel → `L2 本会话` or `L3 工作区`; or `/memory on l2|l3|both`. Levels are sticky.
-- **Use memory**: MCP defaults to `memory_search`, `memory_open`, `memory_write` and `memory_set_status`; add `--all-tools` for maintenance tools. DSH uses the same four core names; set `advancedTools: true` on its `memory-tools` row for grep, index and restore. Compression remains a separate DSH tool.
-- **Capacity**: at 80% hot usage the model receives a bilingual capacity notice and asks the user first; `/memory compress [l2|l3] [ratio]` or the panel button runs the lossless cold compression; `memory_compress strategy=digest` additionally produces bounded batch summaries.
-- **Maintain**: `/memory status` (hot/cold/history), `/memory restore <id>`, `/memory gc <keepTokens>`, `node --import ./test/register.mjs scripts/memory-backup.mjs backup|verify|restore`.
-
-## Configuration (row config via the bundle patch)
-
-| Row | Config fields |
-|---|---|
-| `memory` (backend) | `root`, `capacityTokens` (L3, 100M), `sessionCapacityTokens` (L2, 10M), `defaultLevels` (`none|l2|l3|both`), `settingsTtlDays` (90) |
-| `memory-checkpoint` | `autoArchive`, `autoRecall`, `catalogMaxChars`, `recallMaxChars`, `cardModel`, `materializer`, `materializerMaxTokens`, `materializerPageTokenCap`, `materializerHybridRerank`, `materializerQueryExpansion`, `materializerLearnedTopK`, `materializerLearnedPageMaxTokens`, `capacityNoticeRatio` (0.8), `capacityNoticeCooldownMs` (10 min) |
-| `memory-evict` | `evictAtRatio` (0.6), `retainRatio` (0.35), `maxChars` (250k), `captureLevel` (`deepest|l2`), `sensitivePolicy` (`auto|off`) |
-| `memory-compress` | `batchRecords` (20), `batchChars` (120k), `maxBatches` (6), `minAgeMs` (1h), `minDigestTokens` (2000), `coldQuotaTokens` (0 = unlimited) |
-
-HTTP API: `GET /api/memory.index|record|search|metrics`, `POST /api/memory.status|level|compress|restore|gc` (owner-scoped by the host; document-relative paths).
+- **Core MCP tools**: `memex-mcp` defaults to `memory_search`, `memory_open`, `memory_write` and `memory_set_status`; add `--all-tools` for maintenance tools (`memory_grep`, `memory_index`, `memory_restore`, `memory_compress`, `memory_gc`, `memory_status`).
+- **Evidence verification (opt-in)**: pass `--evidence-verify` on `memex-mcp` (or `verifyEvidence: true` in `memory_search` / `engine.search`) to evaluate candidate sufficiency (`supported`, `ambiguous`, `insufficient`, `stale`) before treating lexical hits as supporting evidence.
+- **Backup & verify**: `node --import ./test/register.mjs scripts/memory-backup.mjs backup|verify|restore` snapshots `index.db` (`VACUUM INTO`) alongside markdown/cold files and verifies SHA-256 manifests.
 
 ## Evaluation
 
-The public benchmark below is the historical v0.30.0 run; later materializer/selection experiments are in `docs/context-materialization.md` and are not a rerun of the public benchmark suite. The November 25, 2026 follow-up passed **365 local unit and integration tests**: **197 core**, **39 SQLite consistency**, **50 integrity and isolation**, **36 materializer**, and **43 audit** tests, plus separate build, parity, recall, scale, and differential checks. See [the final report](docs/research/2026-11-25/followup/RESULTS.md) and [validation receipt](docs/research/2026-11-25/followup/validation.json).
+The public benchmark below is the historical v0.30.0 run; later materializer, compaction, unscoped-verification, and post-v0.66.0 archive-scale experiments are documented in `docs/context-materialization.md`, `docs/research/unscoped-evidence-v1/RESULTS.md`, and `docs/research/archive-scale-v1/RESULTS.md`. See also [the November 25 follow-up report](docs/research/2026-11-25/followup/RESULTS.md) and [validation receipt](docs/research/2026-11-25/followup/validation.json).
 
 | Metric | Result |
 |---|---|
@@ -438,22 +391,24 @@ Reproduction commands, including the required saved summary and cold target rati
 
 ## Privacy
 
-- Memex records are stored locally in `$DSH_HOME/memories` (SQLite index + markdown files + `cold/` tier), with no Memex telemetry. An agent's model calls can transmit prompts containing recalled memory; host integrations may have their own network behavior.
+- Memex records are stored locally in `$MEMEX_HOME` (default `~/.memex`: SQLite `index.db` + markdown files + `cold/` tier), with no Memex telemetry. An agent's model calls can transmit prompts containing recalled memory; host integrations may have their own network behavior.
 - Archives are raw conversation/tool output — treat them with the same care as your transcripts. L3 is intentionally shared across sessions in the same working directory; sensitive-looking spans are routed to L2 when possible.
-- Backup files contain the same data: store them securely (`scripts/memory-backup.mjs` writes a sha256 manifest).
+- Backup files contain the same data: store them securely (`scripts/memory-backup.mjs` writes a SHA-256 manifest).
 
 ## Development
 
 ```bash
-node scripts/build-bundle.mjs                        # generate bundle modules
-node scripts/check-bundle.mjs                        # source/bundle parity
-node --import ./test/register.mjs ./test/run.mjs     # offline core harness (197 tests)
+npm run bootstrap                                    # link workspace packages
+npm run build && npm run check                       # build & verify runtime module parity
+node --import ./test/register.mjs ./test/run.mjs     # offline core & seam harness
+node --test ./test/unscoped-evidence-verification.mjs
+python3 scripts/test-r0-register.py
 node --import ./test/register.mjs scripts/recall-eval.mjs --suite all
-node --import ./test/register.mjs scripts/scale-bench.mjs
+node --import ./test/register.mjs scripts/archive-scale-v1.mjs --preset smoke
 ```
 
-The test harness stubs the host packages (`@deepseek-ai/*`) with ESM loader hooks, so it needs no `node_modules` and no DSH install; it spawns the MCP server and adapter CLIs to test the universal path end-to-end. See [test/README.md](test/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Upstream package export: `node scripts/export-upstream.mjs` (see [docs/upstream.md](docs/upstream.md)).
+The offline test harness stubs host packages with ESM loader hooks so it needs no external `node_modules`, and spawns the stdio MCP server and adapter CLIs to test the universal path end-to-end. See [test/README.md](test/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE) © QiuXu-Tech. Not affiliated with or endorsed by DeepSeek; DeepSeek Harness is a separate project and is not bundled here.
+[MIT](LICENSE) © QiuXu-Tech.

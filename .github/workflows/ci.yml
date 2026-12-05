@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dsh-plugin]
   pull_request:
 
 jobs:
@@ -22,8 +22,8 @@ jobs:
         run: node --import ./test/register.mjs ./test/run.mjs
       - name: MCP source event locators
         run: node --test ./test/codex-source-locators.mjs
-      - name: Evidence gate and retrieval controls
-        run: node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs ./test/evidence-source-index.mjs
+      - name: Evidence gate, retrieval controls and unscoped verification
+        run: node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs ./test/evidence-source-index.mjs ./test/unscoped-evidence-verification.mjs
       - name: SQLite concurrency and recovery
         run: node --import ./test/register.mjs --test ./test/sqlite-consistency.mjs
       - name: Archive integrity, privacy and configuration regression
@@ -32,8 +32,9 @@ jobs:
         run: npm run test:materializer
       - name: Audit findings regression
         run: npm run test:audit
-      - name: Pilot loop, review and accounting regressions
+      - name: Pilot loop, review, R0 register and accounting regressions
         run: |
+          python3 scripts/test-r0-register.py
           python3 scripts/test-pilot-loop.py
           python3 scripts/test-pilot-review.py
           python3 scripts/test-pilot-review-guard.py

@@ -5,73 +5,41 @@ layout: default
 
 # Local source installation
 
-memex is installed from a local checkout; it is not published to npm. Use Node.js 24+ and npm with a POSIX shell. The v0.66.0 installation regression is exercised with Node.js 24.22.3 on Linux; it does not establish native Windows compatibility, live client UI acceptance or every Node.js minor version.
+Memex is installed from a local checkout; it is not published to npm. Use Node.js 24+ and npm with a POSIX shell. The v0.66.0 installation regression is exercised with Node.js 24+ on Linux; it does not establish native Windows compatibility, live client UI acceptance, or every Node.js minor version.
+
+> **DeepSeek Harness (DSH) plugin users:** DSH Cordis bundle packaging and profile registration live on the dedicated [`dsh-plugin`](https://github.com/QiuXu-Tech/memex/tree/dsh-plugin) branch (`git checkout dsh-plugin`).
 
 ## 1. Link the source packages
 
 ```bash
-git clone --branch v0.66.0 https://github.com/QiuXu-Tech/memex.git
+git clone https://github.com/QiuXu-Tech/memex.git
 cd memex
 npm run bootstrap              # creates node_modules/@qiuxu/* links to this checkout's packages
 ```
 
-`bootstrap` is repeatable and links the core, MCP server, Claude Code and Codex adapters and sibling workspace packages. It does not download registry dependencies or call a model. These source entry points do not need DSH, a provider key, a generated bundle, or `test/register.mjs`. A bundle build alone does not create the repository-root links needed by source entry points.
+`bootstrap` is repeatable and links the core (`@qiuxu/memex-core`), stdio MCP server (`@qiuxu/memex-mcp`), Claude Code and Codex adapters, and sibling workspace packages. It does not download registry dependencies or call a model. Source entry points do not need a provider key, a generated host bundle, or `test/register.mjs`.
 
-Keep this checkout at its installed path: generated configurations contain absolute Node and entry paths. If you move it, regenerate or update the client configuration and inspect any existing Memex entry retained by the adapter.
+Keep this checkout at its installed path: generated client configurations contain absolute Node and entry paths. If you move it, regenerate or update the client configuration and inspect any existing Memex entry retained by the adapter.
 
-Choose the [Claude Code](integrations/claude-code.md), [Codex](integrations/codex.md), or [generic MCP](integrations/mcp.md) integration. For DSH, continue below.
+## 2. Configure your agent client
 
-## 2. Build the DSH bundle
+Choose one or more integrations backed by the same local store (`$MEMEX_HOME`, default `~/.memex`):
 
-The DSH integration is a **bundle** for DeepSeek Harness `0.2.1-rc.3`, installed into a DSH profile as a linked local package. After the common bootstrap step:
+- **[Claude Code](integrations/claude-code.md)**:
+  ```bash
+  node packages/memex-claude/bin/cli.mjs init --project /absolute/path/to/project --model claude-sonnet-5-5
+  ```
+- **[OpenAI Codex](integrations/codex.md)**:
+  ```bash
+  node packages/memex-codex/bin/cli.mjs init --project /absolute/path/to/project --model gpt-6.1-sol --write-config
+  ```
+- **[Generic stdio MCP client](integrations/mcp.md)** (Gemini CLI, Cursor, Cline, Windsurf, Zed, …):
+  ```bash
+  node packages/memex-mcp/bin/server.mjs --root ~/.memex --model deepseek-flash --levels l3
+  ```
+  Pass `--evidence-verify` (optional `--verify-mode c2_full_verification`) to attach opt-in four-state evidence verification (`supported` / `ambiguous` / `insufficient` / `stale`) to `memory_search` responses.
 
-```bash
-node scripts/build-bundle.mjs   # writes packages/memex/modules + @qiuxu/* symlinks
-node scripts/check-bundle.mjs   # sources and generated modules must match
-```
-
-`packages/memex/modules/` and `packages/memex/node_modules/` are generated; do not commit or edit them.
-
-## 3. Register the DSH bundle
-
-Use your DSH profile's plugin manager to install the **bundle package path**:
-
-```
-/absolute/path/to/memex/packages/memex
-```
-
-The profile links the package and reads its `dsh.bundle.patch` (`packages/memex/cordis.patch.yml`), which contributes eight rows:
-
-| Row | Module | Purpose |
-|---|---|---|
-| `memory` | `@qiuxu/memex/local` | backend (`ctx.memory`) |
-| `memory-checkpoint` | `@qiuxu/memex/checkpoint` | archive/receipt/catalog/recall, capacity notice |
-| `memory-tools` | `@qiuxu/memex/tools` | four core tools + optional maintenance tools and manual section |
-| `memory-evict` | `@qiuxu/memex/evict` | L1 eviction policy |
-| `memory-compress` | `@qiuxu/memex/compress` | cold/digest compression |
-| `memory-api` | `@qiuxu/memex/api` | nine `/api/memory.*` routes |
-| `memory-ui` | `@qiuxu/memex/ui` | Web panel + ring bridge |
-| `memory-commands` | `@qiuxu/memex/commands` | `/memory` command |
-
-The `memory-tools` row exposes search, open, write and set-status by default. To expose the existing grep, index and restore tools as well, set `advancedTools: true` in that row’s config. Compression is registered separately by `memory-compress`.
-
-If your client-plugin loader requests a manifest whose package name must match the row specifier, some local DSH builds need the UI row addressed as a file URL instead of the subpath:
-
-```yaml
-- id: memory-ui
-  name: 'file:///absolute/path/to/memex/packages/memex/modules/memory-ui/index.js'
-  config: {}
-```
-
-## 4. Reload and enable DSH
-
-Reload the profile (or restart DSH). In a session:
-
-1. Open the composer context ring → “额外上下文” → enable **L2 本会话** and/or **L3 工作区** (sticky once on, both off by default).
-2. The memory panel button (“记忆”) appears in the composer tool row; the `/memory` command is available.
-3. Optional config lives in the bundle patch per-row (see README) — override it in your profile patch to tune eviction ratios, compression batches, or notice thresholds.
-
-## 5. Verify
+## 3. Verify local installation
 
 From the repository root, run the installation regression without a test loader:
 
@@ -79,6 +47,4 @@ From the repository root, run the installation regression without a test loader:
 node --test test/audit-install.mjs
 ```
 
-It starts from a separate source copy with no `node_modules`, runs `npm run bootstrap`, initializes adapters under empty temporary user directories with provider credentials absent, and launches fresh MCP processes from the generated Claude JSON and Codex TOML entries. It verifies initialize, tools/list, write, search, open, set-status and restart persistence, plus preservation of unrelated configuration/manual content. All projects and records are synthetic. It does not launch an actual Claude/Codex agent, exercise client approval UI, or verify a live DSH profile.
-
-In DSH, check `/memory status` after registration and reload. Data lives under `$DSH_HOME/memories` (`index.db`, `records/`, `cold/`). The existing loader-based offline suite is a separate check of host behavior, not an installation prerequisite or proof of live profile registration.
+It starts from a separate source copy with no `node_modules`, runs `npm run bootstrap`, initializes adapters under empty temporary user directories with provider credentials absent, and launches fresh MCP processes from the generated Claude JSON and Codex TOML entries. It verifies `initialize`, `tools/list`, `memory_write`, `memory_search`, `memory_open`, `memory_set_status`, and restart persistence, plus preservation of unrelated configuration and manual content. All projects and records are synthetic; it makes no model API calls.

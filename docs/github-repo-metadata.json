@@ -1,0 +1,22 @@
+{
+  "repository": "QiuXu-Tech/memex",
+  "branch_architecture": {
+    "main": "Agent-agnostic extra-context and traceable evidence layer (core, stdio MCP server, Claude Code & Codex adapters, research benchmarks)",
+    "dsh-plugin": "Dedicated DeepSeek Harness (Cordis) plugin bundle branch synced one-way from main"
+  },
+  "github_about": {
+    "description": "Agent-agnostic extra-context and traceable evidence layer for long-running AI agents: SQLite + FTS5 hybrid recall, L2/L3 archives, lossless cold tier, and MCP server.",
+    "homepage": "https://qiuxu-tech.github.io/memex/",
+    "topics": [
+      "ai-agents",
+      "context-management",
+      "evidence-retrieval",
+      "fts5",
+      "long-context",
+      "mcp",
+      "memory",
+      "sqlite"
+    ]
+  },
+  "gh_cli_sync_command": "gh repo edit QiuXu-Tech/memex --description \"Agent-agnostic extra-context and traceable evidence layer for long-running AI agents: SQLite + FTS5 hybrid recall, L2/L3 archives, lossless cold tier, and MCP server.\" --remove-topic deepseek-harness --remove-topic dsh-plugin --add-topic mcp --add-topic evidence-retrieval"
+}
