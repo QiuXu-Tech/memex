@@ -4,6 +4,8 @@ packages/memex/modules/
 # Local install / dependency artifacts
 node_modules/
 *.log
+__pycache__/
+*.py[cod]
 
 # OS / editor noise
 .DS_Store

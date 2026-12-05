@@ -1,0 +1,532 @@
+{
+  "schema_version": "memex-r0-exposure-register-1.0",
+  "generated_date": "2026-12-05",
+  "plan_reference": "docs/research/2026-12-03/PLAN.zh-CN.md",
+  "isolation_invariants": [
+    "Same-family variants (changed/unchanged, renamed IDs, paraphrased prompts, version-relabeled templates) collapse to a single family_id and never split across dev and holdout.",
+    "Historical cohorts (E01-E24, Q001-Q602, Marigold Narrows / Indigo Lantern probes) are locked to regression-only status and excluded from R1 holdout N=600, R3 pilot N=16, and R4 confirmatory N.",
+    "Development-exposed real seeds (w-101 / pallets/flask#5010, w-102 / psf/requests#6027) are excluded from unexposed R3 pilot task counts.",
+    "Quarantined offline materials (J25 / J-series, C06, dual-4B 2026-12-02 handoff) cannot enter any independent pilot or holdout split prior to full artifact readback.",
+    "Prepared blank review packets (2 per package in catalog.json) never count as completed independent human reviews (currently 0)."
+  ],
+  "families": [
+    {
+      "family_id": "D01",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-201",
+        "d-201-unchanged"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D02",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-202"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D03",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-203"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D04",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-204"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D05",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-205"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D06",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-206"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D07",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-207"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "D08",
+      "category": "p1_synthetic_development_family",
+      "source_project": "synthetic/fixture-suite",
+      "member_ids": [
+        "d-208"
+      ],
+      "deduplication_rule": "Counterfactual/changed/unchanged variants (e.g. d-201 & d-201-unchanged) belong to one family and never count as separate independent tasks.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "study_lead",
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "psf/requests#5367",
+      "category": "p1_real_repository_family",
+      "source_project": "psf/requests",
+      "member_ids": [
+        "psf__requests-5414"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_blocked_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Blocked in qualification (bounded_limitation)."
+    },
+    {
+      "family_id": "psf/requests#6027",
+      "category": "p1_real_repository_family",
+      "source_project": "psf/requests",
+      "member_ids": [
+        "psf__requests-6028",
+        "w-102"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "w-101/w-102 seeds were used in S1-S3 development runs and cannot re-enter R3/R4 as unexposed independent tasks."
+    },
+    {
+      "family_id": "pallets/flask#5010",
+      "category": "p1_real_repository_family",
+      "source_project": "pallets/flask",
+      "member_ids": [
+        "pallets__flask-5014",
+        "w-101"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "development_exposed",
+      "used_by_roles": [
+        "data_runtime_maintainer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "w-101/w-102 seeds were used in S1-S3 development runs and cannot re-enter R3/R4 as unexposed independent tasks."
+    },
+    {
+      "family_id": "pytest-dev/pytest#5257",
+      "category": "p1_real_repository_family",
+      "source_project": "pytest-dev/pytest",
+      "member_ids": [
+        "pytest-dev__pytest-5262"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "pytest-dev/pytest#7981",
+      "category": "p1_real_repository_family",
+      "source_project": "pytest-dev/pytest",
+      "member_ids": [
+        "pytest-dev__pytest-7982"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "pytest-dev/pytest#7392",
+      "category": "p1_real_repository_family",
+      "source_project": "pytest-dev/pytest",
+      "member_ids": [
+        "pytest-dev__pytest-7432"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "pylint-dev/pylint#4901",
+      "category": "p1_real_repository_family",
+      "source_project": "pylint-dev/pylint",
+      "member_ids": [
+        "pylint-dev__pylint-4970"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_blocked_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Blocked in qualification (setup_blocked)."
+    },
+    {
+      "family_id": "pylint-dev/pylint#6964",
+      "category": "p1_real_repository_family",
+      "source_project": "pylint-dev/pylint",
+      "member_ids": [
+        "pylint-dev__pylint-7080"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "sphinx-doc/sphinx#9364",
+      "category": "p1_real_repository_family",
+      "source_project": "sphinx-doc/sphinx",
+      "member_ids": [
+        "sphinx-doc__sphinx-9367"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_blocked_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Blocked in qualification (bounded_limitation)."
+    },
+    {
+      "family_id": "sphinx-doc/sphinx#8720",
+      "category": "p1_real_repository_family",
+      "source_project": "sphinx-doc/sphinx",
+      "member_ids": [
+        "sphinx-doc__sphinx-8721"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "sympy/sympy#14710",
+      "category": "p1_real_repository_family",
+      "source_project": "sympy/sympy",
+      "member_ids": [
+        "sympy__sympy-14711"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "sympy/sympy#19608",
+      "category": "p1_real_repository_family",
+      "source_project": "sympy/sympy",
+      "member_ids": [
+        "sympy__sympy-19637"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_blocked_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Blocked in qualification (bounded_limitation)."
+    },
+    {
+      "family_id": "pydata/xarray#4627",
+      "category": "p1_real_repository_family",
+      "source_project": "pydata/xarray",
+      "member_ids": [
+        "pydata__xarray-4629"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "pydata/xarray#6444",
+      "category": "p1_real_repository_family",
+      "source_project": "pydata/xarray",
+      "member_ids": [
+        "pydata__xarray-6461"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "mwaskom/seaborn#2967",
+      "category": "p1_real_repository_family",
+      "source_project": "mwaskom/seaborn",
+      "member_ids": [
+        "mwaskom__seaborn-3069"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "mwaskom/seaborn#3174",
+      "category": "p1_real_repository_family",
+      "source_project": "mwaskom/seaborn",
+      "member_ids": [
+        "mwaskom__seaborn-3187"
+      ],
+      "deduplication_rule": "Bound to upstream repository + issue/PR/fix-commit lineage; renaming task IDs or altering prompt phrasing on the same issue/commit stays in the same family.",
+      "exposure_class": "environment_qualified_unexposed",
+      "used_by_roles": [
+        "task_acquirer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": true,
+      "allowed_in_r4_confirmatory": false,
+      "notes": "Environment qualified; eligible as source substrate for constructing new R3 workflows subject to evaluator isolation."
+    },
+    {
+      "family_id": "HIST-ER-E01-E24",
+      "category": "historical_evidence_recovery_cohort",
+      "source_project": "synthetic/codex-evidence-recovery-20261126",
+      "member_ids": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10",
+        "E11",
+        "E12",
+        "E13",
+        "E14",
+        "E15",
+        "E16",
+        "E17",
+        "E18",
+        "E19",
+        "E20",
+        "E21",
+        "E22",
+        "E23",
+        "E24"
+      ],
+      "deduplication_rule": "All 24 paired tasks (8 reused scenarios + 16 2026-11-26 QA scenarios) are historically exposed and closed.",
+      "exposure_class": "historical_exposed",
+      "used_by_roles": [
+        "retrieval_and_evaluation_engineer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "HIST-RET-20261126-AND-PROBES",
+      "category": "historical_retrieval_and_absent_probes",
+      "source_project": "synthetic/context-scale-20261126",
+      "member_ids": [
+        "Q001..Q602",
+        "probe:Marigold Narrows post recovery confirmation signature",
+        "probe:Indigo Lantern signed maintenance waiver",
+        "probe:unknown-receipt-824901",
+        "probe:\"Marigold Narrows\" confirmation",
+        "entities:Fern Lantern,Alder Circuit,Sable Orchard,Heliotrope Pier,Indigo Lantern,Marigold Narrows"
+      ],
+      "deduplication_rule": "Historical entities and probes remain fixed regressions only; excluded from R1 independent dev (240) and holdout (600) family pools.",
+      "exposure_class": "historical_regression_only",
+      "used_by_roles": [
+        "retrieval_engineer"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    },
+    {
+      "family_id": "QUARANTINE-20261202-J-SERIES-AND-C06",
+      "category": "unverified_offline_handoff",
+      "source_project": "unknown_pending_readback",
+      "member_ids": [
+        "J25",
+        "J-series",
+        "C06",
+        "dual-4B-20261202",
+        "workflow-expansion-20261202"
+      ],
+      "deduplication_rule": "Quarantined until offline host files, commit hashes, and exposure logs are read back and audited.",
+      "exposure_class": "quarantined_pending_verification",
+      "used_by_roles": [
+        "pending_audit"
+      ],
+      "allowed_in_r1_dev": false,
+      "allowed_in_r1_holdout": false,
+      "allowed_in_r3_independent_pilot": false,
+      "allowed_in_r4_confirmatory": false
+    }
+  ]
+}

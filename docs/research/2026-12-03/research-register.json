@@ -1,0 +1,1315 @@
+{
+  "schema_version": "memex-r0-research-register-1.0",
+  "generated_date": "2026-12-05",
+  "plan_reference": "docs/research/2026-12-03/PLAN.zh-CN.md",
+  "audited_commits": {
+    "main_release_commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
+    "main_release_tag": "v0.66.0",
+    "p1_research_branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+    "p1_research_branch": "research/p1-evidence-verification"
+  },
+  "lifecycle_vocabulary": [
+    "source_candidate",
+    "environment_qualified",
+    "workflow_accepted",
+    "frozen",
+    "dispatched",
+    "scored"
+  ],
+  "verified_sha256_anchors": {
+    "docs/research/p1-evidence-verification/tasks/workflows/catalog.json": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9",
+    "docs/research/evidence-recovery-2026-11-26/native-freeze.json": "a3462a20ec9c2913acf31d7aaa6f114ab3717e9c1bb796edaeb10705c9f8310d",
+    "scripts/evidence-recovery-fixtures.py": "79815331a6d5809fa03caad64458b40dd1bfbd6c4455faafe9d24a2401557ffa",
+    "docs/releases/v0.66.0-validation.json": "d7209f417b770830eba11c3738413a638631a35c31fc97acef12d663798980bc",
+    "docs/research/evidence-recovery-2026-11-26/native-summary.json": "e8efc1669cc4102ab0056eb20c068e67e71afe0d696ab08bd6897f88b24eddbc",
+    "docs/research/evidence-recovery-2026-11-26/retrieval/queries.jsonl": "8d9552897d87a5950f6c138dd0310b499124a643917c6b82c345d776300efc56",
+    "docs/research/evidence-recovery-2026-11-26/retrieval/verified-results.json": "c940c00e89f29571522848e9eab0b5853a6c099930bff4856235bfac686ede44",
+    "p1:docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json": "9b96e158fe2b42ef8cd2e5bce922a6f830b7b8304a134fc341e16cae136bf6a2",
+    "p1:docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json": "0f1da4d2e326d676f87b110aa60a6212f8b8ba608e101def727d1bcfc57ff616",
+    "p1:docs/research/p1-evidence-verification/CONTINUOUS_EXECUTION_POLICY.md": "309ee6137dbc61d86dd3c0f5bf4d64d160b02eb89f0997154717aa7b3985830e",
+    "p1:docs/research/p1-evidence-verification/artifacts/preparation-repair-01/ledger-readonly.json": "971dad3d18ca88c0c0952372ee01a5f36aaaff811a4a0add5080d19938c2691c",
+    "p1:docs/research/p1-evidence-verification/artifacts/native-supplement-03/execution-summary.json": "207bdafe87bee13f00e4dc02aa6f64f36e6c413647e9e9e159348e9f38c1f655"
+  },
+  "summary_counts": {
+    "p1_source_candidates_total": 16,
+    "p1_source_projects_total": 8,
+    "p1_environment_qualified_total": 12,
+    "p1_environment_bounded_limitations": 4,
+    "p1_environment_qualified_unexposed_for_r3": 10,
+    "p1_workflow_packages_in_catalog": 11,
+    "p1_distinct_synthetic_families_d01_d08": 8,
+    "p1_real_seed_families_exposed": 2,
+    "p1_workflow_accepted_formal": 0,
+    "p1_frozen_formal_pilot_tasks": 0,
+    "p1_formal_scored_results": 0,
+    "p1_independent_human_reviews_completed": 0,
+    "historical_evidence_recovery_cases_e01_e24": 24,
+    "historical_scoped_retrieval_queries": 602,
+    "pending_offline_handoff_batches": 2
+  },
+  "p1_source_candidates": [
+    {
+      "candidate_id": "psf__requests-5414",
+      "project_id": "psf/requests",
+      "upstream_issue_number": 5367,
+      "upstream_pr_number": 5414,
+      "base_commit": "39d0fdd9096f7dceccbc8f82e1eda7dd64717a8e",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "79accc6860e7b6b6dc048268a0251038a50fc9fc947a401ebe063f3c237a0117",
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "bounded_limitation",
+      "workflow_family_id": "psf/requests#5367",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "psf__requests-6028",
+      "project_id": "psf/requests",
+      "upstream_issue_number": 6027,
+      "upstream_pr_number": 6028,
+      "base_commit": "0192aac24123735b3eaf9b08df46429bb770c283",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "9b07b26637cbf5f890d0a2f7d5ca9e46cf63fe7f600fb9286500e0dd6c2570bf",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": true,
+        "scored": false
+      },
+      "qualification_detail": "previously_qualified_not_repeated",
+      "workflow_family_id": "psf/requests#6027",
+      "derived_seed_task_id": "w-102",
+      "development_exposed": true,
+      "used_by_role": "data_runtime_maintainer",
+      "exposure_activities": [
+        "S1/authorized-batch1 source reproduction",
+        "native-supplement-01 (w-102-r1, w-102-r2)"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pallets__flask-5014",
+      "project_id": "pallets/flask",
+      "upstream_issue_number": 5010,
+      "upstream_pr_number": 5014,
+      "base_commit": "7ee9ceb71e868944a46e1ff00b506772a53a4f1d",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "36d5506b22ede57cf679dd50b44232dc640663dc9fa94f3dad5f9a06760a9c2e",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": true,
+        "scored": false
+      },
+      "qualification_detail": "previously_qualified_not_repeated",
+      "workflow_family_id": "pallets/flask#5010",
+      "derived_seed_task_id": "w-101",
+      "development_exposed": true,
+      "used_by_role": "data_runtime_maintainer",
+      "exposure_activities": [
+        "S1/authorized-batch1 native smoke & preparation",
+        "native-supplement-01 (w-101-r1, w-101-r2)",
+        "native-supplement-02 / S2 validation",
+        "native-supplement-03 / S3 one-block run (13 native + 4 Arm-A provider dispatches; ended at scope_reference_input_budget_exhausted)"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pytest-dev__pytest-5262",
+      "project_id": "pytest-dev/pytest",
+      "upstream_issue_number": 5257,
+      "upstream_pr_number": 5262,
+      "base_commit": "58e6a09db49f34886ff13f3b7520dd0bcd7063cd",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "73c12d33566d494f19f4e05aa671d12aecbc4a5c63f2e5449fbf75c781ea413d",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pytest-dev/pytest#5257",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pytest-dev__pytest-7982",
+      "project_id": "pytest-dev/pytest",
+      "upstream_issue_number": 7981,
+      "upstream_pr_number": 7982,
+      "base_commit": "a7e38c5c61928033a2dc1915cbee8caa8544a4d0",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "f3eadd16a5aca9724ae0aa8038e746d360ae872a10e3c353a1e7add5201ad69e",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pytest-dev/pytest#7981",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pytest-dev__pytest-7432",
+      "project_id": "pytest-dev/pytest",
+      "upstream_issue_number": 7392,
+      "upstream_pr_number": 7432,
+      "base_commit": "e6e300e729dd33956e5448d8be9a0b1540b4e53a",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "f69b000a945120f6656f305b3a394eb56b44d6425f64c291aff29aa1975e3a4a",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pytest-dev/pytest#7392",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pylint-dev__pylint-4970",
+      "project_id": "pylint-dev/pylint",
+      "upstream_issue_number": 4901,
+      "upstream_pr_number": 4970,
+      "base_commit": "40cc2ffd7887959157aaf469e09585ec2be7f528",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "25fa23a5147c92d8ccca6f844062447d1b7181d0a64685617d34bbe3a38900c9",
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "setup_blocked",
+      "workflow_family_id": "pylint-dev/pylint#4901",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pylint-dev__pylint-7080",
+      "project_id": "pylint-dev/pylint",
+      "upstream_issue_number": 6964,
+      "upstream_pr_number": 7080,
+      "base_commit": "3c5eca2ded3dd2b59ebaf23eb289453b5d2930f0",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "c19d3ab0c087f47e696c981fd79fd0c50f32bc6e3f303df75eb558039fb3f5bb",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pylint-dev/pylint#6964",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "sphinx-doc__sphinx-9367",
+      "project_id": "sphinx-doc/sphinx",
+      "upstream_issue_number": 9364,
+      "upstream_pr_number": 9367,
+      "base_commit": "6918e69600810a4664e53653d6ff0290c3c4a788",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "ae821e6cfd7543602c6b52da74c98e78e1588bad3063798444cb87f060f236ea",
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "bounded_limitation",
+      "workflow_family_id": "sphinx-doc/sphinx#9364",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "sphinx-doc__sphinx-8721",
+      "project_id": "sphinx-doc/sphinx",
+      "upstream_issue_number": 8720,
+      "upstream_pr_number": 8721,
+      "base_commit": "82ef497a8c88f0f6e50d84520e7276bfbf65025d",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "89596e8d6be144e28097ab733624832707d396ee2fa77ae5442e413a212214f5",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "sphinx-doc/sphinx#8720",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "sympy__sympy-14711",
+      "project_id": "sympy/sympy",
+      "upstream_issue_number": 14710,
+      "upstream_pr_number": 14711,
+      "base_commit": "c6753448b5c34f95e250105d76709fe4d349ca1f",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "0c684674d5b2ae54bae709a4140479f3eb1b4c907edd64464bacc19626fd8dec",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "sympy/sympy#14710",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "sympy__sympy-19637",
+      "project_id": "sympy/sympy",
+      "upstream_issue_number": 19608,
+      "upstream_pr_number": 19637,
+      "base_commit": "63f8f465d48559fecb4e4bf3c48b75bf15a3e0ef",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "dd1ee0b0386d96bae6ef31bf767ad0d295a6ea455986df91f5d905f7f93762cf",
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "bounded_limitation",
+      "workflow_family_id": "sympy/sympy#19608",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": false,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pydata__xarray-4629",
+      "project_id": "pydata/xarray",
+      "upstream_issue_number": 4627,
+      "upstream_pr_number": 4629,
+      "base_commit": "a41edc7bf5302f2ea327943c0c48c532b12009bc",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "434c34529606154661d43fd2d99c8e6c21b9e33672347835e02e9f91802dce3e",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pydata/xarray#4627",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "pydata__xarray-6461",
+      "project_id": "pydata/xarray",
+      "upstream_issue_number": 6444,
+      "upstream_pr_number": 6461,
+      "base_commit": "851dadeb0338403e5021c3fbe80cbc9127ee672d",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "ae4c921e7c91278185d257f7d172818cedf471b990c8af5b3712b39954460709",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "pydata/xarray#6444",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "mwaskom__seaborn-3069",
+      "project_id": "mwaskom/seaborn",
+      "upstream_issue_number": 2967,
+      "upstream_pr_number": 3069,
+      "base_commit": "54cab15bdacfaa05a88fbc5502a5b322d99f148e",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "a0fcb5012752dd56a6f9a5d7caf68bf5821b3242556c6f9219245b6d4c81d62f",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "mwaskom/seaborn#2967",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    },
+    {
+      "candidate_id": "mwaskom__seaborn-3187",
+      "project_id": "mwaskom/seaborn",
+      "upstream_issue_number": 3174,
+      "upstream_pr_number": 3187,
+      "base_commit": "22cdfb0c93f8ec78492d87edb810f10cb7f57a31",
+      "source_dataset_revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "canonical_row_sha256": "02c402871b2465f1a64cfd490b6d91d5c116f144e3191920fe491f530f03102f",
+      "lifecycle_state": "environment_qualified",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "qualification_detail": "qualified_expected_transitions_and_module",
+      "workflow_family_id": "mwaskom/seaborn#3174",
+      "derived_seed_task_id": null,
+      "development_exposed": false,
+      "used_by_role": "task_acquirer",
+      "exposure_activities": [
+        "offline_source_environment_qualification_only"
+      ],
+      "eligible_for_r3_new_pilot_construction": true,
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "manifest_path": "docs/research/p1-evidence-verification/tasks/acquisition/candidate-manifest.json",
+        "qualification_path": "docs/research/p1-evidence-verification/tasks/reproduction-expansion/summary.json"
+      }
+    }
+  ],
+  "p1_workflow_packages": [
+    {
+      "task_id": "w-101",
+      "kind": "real_source_seed",
+      "project_id": "pallets/flask",
+      "workflow_family_id": "pallets/flask#5010",
+      "variant": null,
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "dispatched",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": true,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "5db5a999f5c77fac1ff2c4932c229f86eab25d83d2c47cfaeeb118fa9b956cb5",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "w-102",
+      "kind": "real_source_seed",
+      "project_id": "psf/requests",
+      "workflow_family_id": "psf/requests#6027",
+      "variant": null,
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "dispatched",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": true,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": true,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "c618e97133fb33e1e6411525f755363931f1a93efa0e44bd0c3b2f12628eced2",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-201",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D01",
+      "variant": "changed",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "b62be37a87939436e884ff5cf1b94029179172baa0bac8e19984a128ccefa83d",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-201-unchanged",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D01",
+      "variant": "unchanged",
+      "same_family_counterfactual": true,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "400400516c75b2bd823cff60ab4e8f5d3064c6716883d3dda139234a20a7cc3a",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-202",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D02",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "ad9c5f15e8ff0830ede3b1f6732fab86353db7733e621f3dbd275b147e61e5ff",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-203",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D03",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "0091ac4e91624de0cb6c8ecfd4befcb148c63dadcc563b02940dbeed0b179bdf",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-204",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D04",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "24087ed48bbb95af5a6461254b097c50e0444802377aefff0026ba8e017dd152",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-205",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D05",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "f1320116018216129cba7cf4fbffcf78f62ea1d01f9dc5ebc13cce19a7a8bcb3",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-206",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D06",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "e8f127f3bd34354d3565196a76c9efb5d1fdcd3dbc2e7a0ca768a3a3811409d8",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-207",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D07",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "e01f22e581dd42ce359492efbf65dc44bad60bac7694781daaf75747f2022349",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    },
+    {
+      "task_id": "d-208",
+      "kind": "synthetic_fixture",
+      "project_id": "synthetic/fixture-suite",
+      "workflow_family_id": "D08",
+      "variant": "main",
+      "same_family_counterfactual": false,
+      "counts_toward_independent_n": false,
+      "lifecycle_state": "source_candidate",
+      "state_flags": {
+        "source_candidate": true,
+        "environment_qualified": false,
+        "workflow_accepted": false,
+        "frozen": false,
+        "dispatched": false,
+        "scored": false
+      },
+      "prepared_review_packets": 2,
+      "independent_human_reviews_completed": 0,
+      "public_sha256": "3d8f224040b1f4026e8baec488f938e8465ee332fb9c088cff4703abec173e1d",
+      "used_by_role": "study_lead_and_runtime_developer",
+      "exposure_status": "development_exposed_quarantined",
+      "evidence_anchor": {
+        "branch_commit": "4fc5f830950d559ba56f6691f2450d4df8ab11e6",
+        "catalog_path": "docs/research/p1-evidence-verification/tasks/workflows/catalog.json",
+        "catalog_sha256": "0da0217e01754ff29c45c4adbf822e515db22fa0be0b7a7e9486a584cc4edae9"
+      }
+    }
+  ],
+  "historical_cohorts": {
+    "pr7_pr8_evidence_recovery_20261126": {
+      "cohort_id": "evidence-recovery-2026-11-26",
+      "status": "scored_historical_closed",
+      "cases_count": 24,
+      "runs_count": 72,
+      "holdout_subset_count": 8,
+      "verified_metrics": {
+        "citation_matched_supported_claims": {
+          "native": "24/120",
+          "forced": "120/120",
+          "auto": "120/120"
+        },
+        "recoverable_originals_opened": {
+          "native": "0/96",
+          "forced": "96/96",
+          "auto": "96/96"
+        },
+        "correct_abstentions": {
+          "native": "76/96",
+          "forced": "95/96",
+          "auto": "96/96"
+        },
+        "unsupported_high_impact_assertions": {
+          "native": "0/184",
+          "forced": "0/184",
+          "auto": "0/184"
+        }
+      },
+      "scientific_boundary": "Synthetic QA receipts across 24 tasks; 0/184 unsupported high-impact assertions across all arms means hallucination-rate reduction is NOT established; model self-triggered tool selection in open-ended dialogue is NOT verified.",
+      "cases": [
+        {
+          "case_id": "E01",
+          "family_id": "HIST-ER-E01",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E02",
+          "family_id": "HIST-ER-E02",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E03",
+          "family_id": "HIST-ER-E03",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E04",
+          "family_id": "HIST-ER-E04",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E05",
+          "family_id": "HIST-ER-E05",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E06",
+          "family_id": "HIST-ER-E06",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E07",
+          "family_id": "HIST-ER-E07",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E08",
+          "family_id": "HIST-ER-E08",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "reused_prior_code_scenario",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E09",
+          "family_id": "HIST-ER-E09",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E10",
+          "family_id": "HIST-ER-E10",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E11",
+          "family_id": "HIST-ER-E11",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E12",
+          "family_id": "HIST-ER-E12",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E13",
+          "family_id": "HIST-ER-E13",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E14",
+          "family_id": "HIST-ER-E14",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E15",
+          "family_id": "HIST-ER-E15",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E16",
+          "family_id": "HIST-ER-E16",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E17",
+          "family_id": "HIST-ER-E17",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E18",
+          "family_id": "HIST-ER-E18",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E19",
+          "family_id": "HIST-ER-E19",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E20",
+          "family_id": "HIST-ER-E20",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E21",
+          "family_id": "HIST-ER-E21",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E22",
+          "family_id": "HIST-ER-E22",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E23",
+          "family_id": "HIST-ER-E23",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        },
+        {
+          "case_id": "E24",
+          "family_id": "HIST-ER-E24",
+          "cohort": "evidence-recovery-2026-11-26",
+          "scenario_origin": "constructed_20261126_synthetic_qa",
+          "lifecycle_state": "scored",
+          "exposure_status": "historical_exposed_closed",
+          "used_by_role": "retrieval_and_evaluation_engineer",
+          "eligible_for_r1_holdout": false,
+          "eligible_for_r3_pilot": false,
+          "eligible_for_r4_confirmatory": false
+        }
+      ]
+    },
+    "pr8_100m_retrieval_20261126": {
+      "cohort_id": "retrieval-100m-2026-11-26",
+      "status": "scored_historical_closed",
+      "frozen_queries": 602,
+      "positives": 495,
+      "scoped_negatives": 107,
+      "extra_unscoped_probes": [
+        {
+          "query": "Marigold Narrows post recovery confirmation signature",
+          "historical_behavior": "returned_lexical_distractors",
+          "r1_role": "fixed_regression_only_excluded_from_holdout_n"
+        },
+        {
+          "query": "Indigo Lantern signed maintenance waiver",
+          "historical_behavior": "returned_lexical_distractors",
+          "r1_role": "fixed_regression_only_excluded_from_holdout_n"
+        },
+        {
+          "query": "unknown-receipt-824901",
+          "historical_behavior": "empty_correct",
+          "r1_role": "fixed_regression_only_excluded_from_holdout_n"
+        },
+        {
+          "query": "\"Marigold Narrows\" confirmation",
+          "historical_behavior": "empty_correct",
+          "r1_role": "fixed_regression_only_excluded_from_holdout_n"
+        }
+      ],
+      "scientific_boundary": "107 frozen negatives carried explicit source/version scopes; cannot claim reliable unscoped abstention from PR #8."
+    },
+    "pr10_scoped_index_benchmark_20261202": {
+      "cohort_id": "pr10-source-index-pre-rowid-fix",
+      "candidate_commit": "209e7f6b1236bacd6e28c16fb615070cbfa8f967",
+      "baseline_commit": "49e772bbf60532682771874b7ec96958f4a179e3",
+      "status": "historical_engineering_measurement_pre_v066_fix",
+      "scales_visible_tokens": [
+        10005683,
+        100005571,
+        200006636
+      ],
+      "historical_p95_reduction_range": {
+        "10M": "64.17%-71.17%",
+        "100M": "54.58%-69.32%",
+        "200M": "52.46%-66.34%"
+      },
+      "scientific_boundary": "Measured prior to v0.66.0 ORDER BY rank, r.rowid tie-break repair (ba063e0 / 3bbd1c3); must be re-measured under R5 before claiming post-fix latency."
+    }
+  },
+  "pending_verification_offline_items": [
+    {
+      "item_id": "windows-local-0.6b-snapshot-20261130",
+      "referenced_snapshot": "83d4694 (artifacts/native-windows-20261130/)",
+      "status": "partially_documented_below_qualification_threshold",
+      "reported_observation": "0.6B embedding/reranker CUDA path executed; final context 6/12 on dev set, answerable subset 3/8 (< 6/8 gate).",
+      "quarantine_rule": "Pipeline smoke only; does NOT qualify strong-B, dual-4B, or reader quality."
+    },
+    {
+      "item_id": "handoff-20261202-offline-host",
+      "contents": [
+        "dual-4B configuration/runs",
+        "C06",
+        "workflow expansion drafts",
+        "J25 / J-series materials"
+      ],
+      "status": "pending_readback_verification",
+      "quarantine_rule": "Originating host is offline; zero raw receipts/hashes verified in current checkout. Quarantined from R1 holdout, R3 independent pilot, and R4 confirmatory set until commit, manifest, raw outputs, SHA-256, and canonical ledger are read back."
+    }
+  ],
+  "budget_and_ledger_audit": {
+    "historical_aggregate_ceiling_currency": "CNY",
+    "historical_aggregate_ceiling_amount": "100.00",
+    "current_round_new_paid_budget": "0.00",
+    "snapshots_on_record": [
+      {
+        "snapshot_id": "public-repo-batch1-50-events",
+        "path": "p1:docs/research/p1-evidence-verification/artifacts/authorized-batch1/ledger/HEAD.json",
+        "journal_events": 50,
+        "head_sha256": "9daabc2b62eff8efd17bd5783decc619f25094c2748fd4e838f2735150a25ed0",
+        "is_current_canonical_ledger": false,
+        "note": "Historical 50-event snapshot; cannot substitute for canonical host ledger."
+      },
+      {
+        "snapshot_id": "mac-canonical-readonly-20261129-pre-s3",
+        "path": "p1:docs/research/p1-evidence-verification/artifacts/preparation-repair-01/ledger-readonly.json",
+        "checked_date": "2026-11-29",
+        "journal_events": 96,
+        "head_sha256": "2e87efa67a511583a577215d4c2bcf5acc70bbb307d1916814ca541a6e2fc25f",
+        "committed_cash_upper_bound": "19.80",
+        "remaining_cash_capacity_at_check": "80.20",
+        "actual_added_cash_total": null,
+        "is_current_canonical_ledger": false,
+        "note": "Read-only inspection before S3 execution and before 2026-12-02 offline host activity."
+      },
+      {
+        "snapshot_id": "p1-s3-ended-execution-20261129",
+        "path": "p1:docs/research/p1-evidence-verification/artifacts/native-supplement-03/execution-summary.json",
+        "checked_at_utc": "2026-11-29T08:46:10.261902+00:00",
+        "execution_status": "stopped",
+        "observed_stop_cause": "scope_reference_input_budget_exhausted",
+        "provider_dispatches": {
+          "native_preparation": 13,
+          "arm_A_reader": 4
+        },
+        "is_current_canonical_ledger": false,
+        "note": "S3 ended and sealed; post-S3 canonical host ledger on offline device must be read back before any paid dispatch."
+      }
+    ],
+    "unsettled_or_unknown_cost_items": [
+      "native-01 (included_subscription basis; actual_added_cash_total=null)",
+      "native-02 (included_subscription basis; actual_added_cash_total=null)",
+      "deepseek-diagnostic-b3dbaf09-2f3f-4967-8b0b-7b0675cfda6a",
+      "S3 w-101 r1 dispatches & any 2026-12-02 offline host attempts pending canonical ledger readback"
+    ],
+    "paid_dispatch_gate": "HALTED_UNTIL_CANONICAL_LEDGER_READBACK",
+    "offline_work_permitted": true
+  }
+}
