@@ -11,6 +11,7 @@
     "./model-profiles": "./lib/model-profiles.js",
     "./manual": "./lib/manual.js",
     "./engine": "./lib/engine.js",
+    "./evidence-verifier": "./lib/evidence-verifier.js",
     "./context-materializer": "./lib/context-materializer.js",
     "./context-events": "./lib/context-events.js",
     "./context-pager": "./lib/context-pager.js",

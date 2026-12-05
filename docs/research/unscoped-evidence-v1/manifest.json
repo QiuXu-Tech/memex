@@ -1,0 +1,31 @@
+{
+  "schema_version": "unscoped-evidence-v1-manifest-1.0",
+  "created_date": "2026-12-05",
+  "baseline_release": "v0.66.0",
+  "splits": {
+    "dev": {
+      "total": 240,
+      "answerable": 120,
+      "unanswerable": 120,
+      "families": 24,
+      "unanswerable_per_category": 20
+    },
+    "holdout": {
+      "total": 600,
+      "answerable": 300,
+      "unanswerable": 300,
+      "families": 60,
+      "unanswerable_per_category": 50
+    },
+    "historical_regressions": 2,
+    "scoped_contract_regressions": 12
+  },
+  "total_archive_records": 1084,
+  "sha256": {
+    "queries_jsonl": "76a01ff98143ed905837973d4cfb55ac406ccf4910858352810919328a34ae7f",
+    "isolated_evaluator_key_jsonl": "f031c6bfd76ecc734d5da06a93f3f4cf95f59d7dd215c2c84194efaa078c700b",
+    "isolated_archive_spec_json": "8538ff97b603fe32efa87131b08c871bc3c7258523646a1a5132fb4f70f3cabe",
+    "protocol_md": "4fb6a52d65f6537bf4ef8120322a569854857efe42aad2bda374782d0f04fb50"
+  },
+  "license_and_leakage_policy": "100% synthetic bilingual engineering records under MIT license; zero third-party or private user transcripts; gold labels isolated in evaluation/isolated-unscoped-v1/."
+}

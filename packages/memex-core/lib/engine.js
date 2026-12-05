@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { LocalStoreCore } from './store.js'
 import { materializeStoreContext } from './context-pager.js'
+import { EVIDENCE_VERIFY_MODES, verifySearchEvidence } from './evidence-verifier.js'
 import { contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '../index.js'
 import { profileTokens, resolveModelProfile } from './model-profiles.js'
 
@@ -29,24 +30,7 @@ export function defaultMemoryRoot() {
   return existsSync(legacy) && !existsSync(preferred) ? legacy : preferred
 }
 
-/**
- * Facade over one memory root for one agent session.
- */
 export class AgentMemory {
-  /**
-   * @param {object} options - Engine options.
-   * @param {string} [options.root] - Storage root (default `$MEMEX_HOME` or `~/.memex`).
-   * @param {string} [options.cwd] - Workspace directory used to derive the workspace key.
-   * @param {string} [options.workspaceKey] - Explicit workspace key.
-   * @param {string} [options.sessionId] - Session identity (for L2).
-   * @param {string[]} [options.levels] - Enabled levels (`l2`/`l3`).
-   * @param {string} [options.model] - Model id used to resolve the profile.
-   * @param {string} [options.agent] - Integration name recorded in provenance.
-   * @param {number} [options.capacityTokens] - L3 capacity (default 100M).
-   * @param {number} [options.sessionCapacityTokens] - L2 capacity (default 10M).
-   * @param {object} [options.profileOverrides] - Per-integration model-profile overrides
-   *   (e.g. `{ rerank: { tags: 1.9 }, windowTokens: 128000 }`).
-   */
   constructor(options = {}) {
     this.root = options.root ?? defaultMemoryRoot()
     this.cwd = options.cwd ?? process.cwd()
@@ -69,13 +53,11 @@ export class AgentMemory {
     this.close = this.close.bind(this)
   }
 
-  /** Current sticky levels for this session. */
   get levels() {
     const sticky = this.store.getLevels(this.sessionId)
     return { l2: sticky.l2 && this.requestedLevels.has('l2'), l3: sticky.l3 && this.requestedLevels.has('l3') }
   }
 
-  /** Scopes visible under the current levels. */
   get scopes() {
     return memoryVisibleScopes(this.levels)
   }
@@ -84,21 +66,14 @@ export class AgentMemory {
     return { workspaceKey: this.workspaceKey, scopes: this.scopes, sessionId: this.sessionId }
   }
 
-  /** Scope a new record should be captured into (deepest enabled level). */
   captureScope() {
     return memoryCaptureScope(this.levels) ?? 'workspace'
   }
 
-  /** Estimated tokens for a text under the effective model profile. */
   tokens(text) {
     return profileTokens(text, this.profile)
   }
 
-  /**
-   * Store one record.
-   * @param {object} input - Record input (kind/title/body required).
-   * @returns {object} Stored record card.
-   */
   write(input) {
     const scope = input?.scope === 'session' || input?.scope === 'workspace' ? input.scope : this.captureScope()
     if (!this.scopes.includes(scope)) throw new Error(`memory: ${scope} scope is not enabled`)
@@ -123,20 +98,25 @@ export class AgentMemory {
     })
   }
 
-  /** Ranked card-level search over the visible levels. */
-  search({ query, limit, kind, status, source, version, includeExpired, sourceEvents = false, evidenceSearch = false } = {}) {
+  /** Ranked card-level search over the visible levels, with optional opt-in evidence verification. */
+  search({ query, limit, kind, status, source, version, includeExpired, sourceEvents = false, evidenceSearch = false, verifyEvidence = false, verifyMode, asOf } = {}) {
     if (source !== undefined && (typeof source !== 'string' || !source.trim())) throw new TypeError('memory: source must be a non-empty string')
     if (version !== undefined && (typeof version !== 'string' || !version.trim() || source === undefined)) throw new TypeError('memory: version requires a non-empty source and version')
     if (includeExpired !== undefined && typeof includeExpired !== 'boolean') throw new TypeError('memory: includeExpired must be a boolean')
     if (typeof sourceEvents !== 'boolean') throw new TypeError('memory: sourceEvents must be a boolean')
     if (typeof evidenceSearch !== 'boolean') throw new TypeError('memory: evidenceSearch must be a boolean')
+    if (typeof verifyEvidence !== 'boolean') throw new TypeError('memory: verifyEvidence must be a boolean')
+    if (verifyMode !== undefined && !EVIDENCE_VERIFY_MODES.includes(verifyMode)) {
+      throw new TypeError(`memory: verifyMode must be one of ${EVIDENCE_VERIFY_MODES.join(', ')}`)
+    }
+    const effectiveLimit = limit ?? this.profile.maxSearchResults
     const result = this.store.search({
       query,
       evidenceSearch,
       workspaceKey: this.workspaceKey,
       scopes: this.scopes,
       sessionId: this.sessionId,
-      limit: limit ?? this.profile.maxSearchResults,
+      limit: effectiveLimit,
       rerank: this.profile.rerank,
       maxTerms: this.profile.queryTerms?.maxTerms,
       ...(kind === undefined ? {} : { kind }),
@@ -145,6 +125,32 @@ export class AgentMemory {
       ...(version === undefined ? {} : { version }),
       ...(includeExpired === undefined ? {} : { includeExpired }),
     })
+    if (verifyEvidence) {
+      const { rescuedCards = [], ...verification } = verifySearchEvidence({
+        store: this.store,
+        visibility: this.visibilityFilter(),
+        request: { query, source, version, includeExpired, asOf, verifyMode },
+        hits: result.hits,
+      })
+      if (verification.accepted && verification.acceptedIds.length > 0) {
+        const seen = new Set(result.hits.map((h) => h.id))
+        const merged = [...result.hits]
+        for (const card of rescuedCards) {
+          if (!seen.has(card.id)) {
+            seen.add(card.id)
+            merged.push(card)
+          }
+        }
+        const acceptedSet = new Set(verification.acceptedIds)
+        result.hits = [
+          ...merged.filter((h) => acceptedSet.has(h.id)),
+          ...merged.filter((h) => !acceptedSet.has(h.id)),
+        ].slice(0, effectiveLimit)
+      }
+      result.total = result.hits.length
+      verification.candidateIds = result.hits.map((h) => h.id)
+      result.verification = verification
+    }
     if (sourceEvents) {
       const patterns = memoryQueryTerms(query, 8).sort((left, right) => right.length - left.length)
         .map(term => ({ anchor: /[\d._:/-]/.test(term),
@@ -157,8 +163,10 @@ export class AgentMemory {
     return result
   }
 
-  // Search only the canonical events behind the already visible card hits.
-  // Return an offset into the same JSON representation as openEvent.
+  verifyEvidence(options = {}) {
+    return this.search({ ...options, verifyEvidence: true })
+  }
+
   #findSourceEvent(card, patterns) {
     const seqs = card.provenance?.shadowedSeqs
     if (!Array.isArray(seqs) || seqs.length === 0 || patterns.length === 0) return undefined
@@ -172,8 +180,6 @@ export class AgentMemory {
       seen.add(eventIndex)
       const raw = JSON.stringify(part.rawEvent)
       for (const token of raw.matchAll(/"(?:[^"\\]|\\.)*"/g)) {
-        // JSON property names and protocol metadata must not outrank a
-        // distinctive query term in a captured text value.
         if (raw[token.index + token[0].length] === ':') continue
         const value = JSON.parse(token[0])
         let score = 0
@@ -197,11 +203,6 @@ export class AgentMemory {
     return best?.locator
   }
 
-  /**
-   * Read one record body.
-   * @param {{id: string, offset?: number, limit?: number, maxChars?: number, charOffset?: number}} request - Line window and optional character offset within it.
-   * @returns {object|undefined} Record with bounded body slice.
-   */
   open({ id, offset, limit, maxChars, charOffset } = {}) {
     const record = this.store.get(id, this.visibilityFilter())
     if (record === undefined) return undefined
@@ -229,7 +230,6 @@ export class AgentMemory {
     }
   }
 
-  /** Read one captured DSH source event without bypassing record visibility. */
   openEvent({ id, eventIndex, charOffset, maxChars } = {}) {
     const record = this.store.get(id, this.visibilityFilter())
     if (record === undefined) return undefined
@@ -241,7 +241,6 @@ export class AgentMemory {
     return contextEventPage(record, event, eventIndex, { charOffset: charOffset ?? 0, maxChars: max })
   }
 
-  /** Literal/regex grep across stored bodies. */
   grep({ pattern, limit, id } = {}) {
     return this.store.grep({
       pattern,
@@ -253,12 +252,6 @@ export class AgentMemory {
     })
   }
 
-  /** Catalog text + accounting for the visible levels. */
-  /**
-   * Materialize a resident extra-context window from the current store.
-   * This is the pager API; DSH injection can opt in later without changing
-   * non-DSH adapters.
-   */
   materializeContext(options = {}) {
     return materializeStoreContext({
       store: this.store,
@@ -285,8 +278,6 @@ export class AgentMemory {
   }
 
   index({ maxChars } = {}) {
-    // Use the profile's catalog budget (tokens × chars/token) as the default
-    // prompt-space allocation instead of a fixed 2.4k chars.
     const budgetChars = Math.round((this.profile.catalogTokens ?? 900) * (this.profile.charsPerToken ?? 4))
     const effectiveMaxChars = Math.max(2400, Math.min(24_000, maxChars ?? budgetChars))
     const catalog = this.store.catalog({
@@ -299,7 +290,6 @@ export class AgentMemory {
     return { catalog, facets, levels: this.levels, scopes: this.scopes, profile: this.profile.id, root: this.root }
   }
 
-  /** Card-level listing over the visible levels. */
   list({ kind, status, limit, sort, includeStatus, includeExpired } = {}) {
     return this.store.list({
       workspaceKey: this.workspaceKey,
@@ -314,22 +304,18 @@ export class AgentMemory {
     })
   }
 
-  /** Remove a record (hot or cold) and its index rows. */
   forget(id) {
     return this.store.forget(id, this.visibilityFilter())
   }
 
-  /** Update lifecycle status (pinned records are always catalogued). */
   setStatus(id, status) {
     return this.store.setStatus(id, status, this.visibilityFilter())
   }
 
-  /** Move a cold record back to the hot pool. */
   restore(id) {
     return this.store.restoreCold(id, this.visibilityFilter())
   }
 
-  /** Lossless cold compression for one visible level. */
   compress({ level = '', targetRatio = 0.6, limit, minAgeMs } = {}) {
     const scope = level === 'l2' ? 'session' : level === 'l3' ? 'workspace' : this.captureScope()
     if (!this.scopes.includes(scope)) throw new Error(`memory: ${scope} scope is not enabled`)
@@ -355,7 +341,6 @@ export class AgentMemory {
     return report
   }
 
-  /** Durable stats for adapters/health output. */
   stats() {
     const { facets, levels, scopes } = this.index()
     return { root: this.root, agent: this.agent, model: this.modelId || this.profile.id, profile: this.profile.id, workspaceKey: this.workspaceKey, sessionId: this.sessionId, levels, scopes, facets }
@@ -370,7 +355,6 @@ export class AgentMemory {
   }
 }
 
-/** Convenience factory. */
 export function createAgentMemory(options) {
   return new AgentMemory(options)
 }

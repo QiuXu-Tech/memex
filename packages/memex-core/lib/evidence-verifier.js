@@ -1,0 +1,786 @@
+/**
+ * Opt-in unscoped evidence verification and abstention layer (R1 / v0.67 candidate).
+ *
+ * Separates candidate retrieval ("records lexically related to the query") from
+ * evidence acceptance ("opened record verifies entity identity, scope, validity,
+ * completeness, and claim-predicate support without active conflict").
+ *
+ * Status contract:
+ *  - `supported`: >=1 visible, active, non-expired, complete record supports the
+ *    queried entity and claim predicates without unresolved active conflict.
+ *  - `ambiguous`: >=2 visible, active, non-expired supporting records conflict
+ *    in version or asserted value without supersession.
+ *  - `stale`: matching entity evidence exists in visible scope only in expired,
+ *    superseded, or explicitly revoked/withdrawn state.
+ *  - `insufficient`: candidates are empty or fail entity identity, near-name
+ *    boundaries, scope/environment qualifiers, completeness, or predicate support.
+ *
+ * @module @qiuxu/memex-core/evidence-verifier
+ */
+import { readFileSync } from 'node:fs'
+import { estimateTokens, memoryQueryTerms } from '../index.js'
+import { recordBodyFromFile } from './store.js'
+
+export const EVIDENCE_VERIFICATION_STATUSES = Object.freeze([
+  'supported',
+  'ambiguous',
+  'insufficient',
+  'stale',
+])
+
+export const EVIDENCE_VERIFY_MODES = Object.freeze([
+  'c0_retrieval_only',
+  'c1_entity_scope',
+  'c2_full_verification',
+])
+
+const MAX_ACTIVE_BODY_READS = 3
+const MAX_PROMISING_HEADER_READS = 12
+const MAX_ENTITY_RESCUE_ROWS = 10
+const MAX_STALE_PROBE_ROWS = 8
+const PREPARED_CACHE = new WeakMap()
+
+function prepareCached(db, sql) {
+  let map = PREPARED_CACHE.get(db)
+  if (map === undefined) {
+    map = new Map()
+    PREPARED_CACHE.set(db, map)
+  }
+  let stmt = map.get(sql)
+  if (stmt === undefined) {
+    stmt = db.prepare(sql)
+    if (map.size >= 32) map.delete(map.keys().next().value)
+    map.set(sql, stmt)
+  }
+  return stmt
+}
+
+const EN_LEADING_SCAFFOLD = new Set([
+  'what', 'where', 'when', 'which', 'who', 'whom', 'whose', 'why', 'how',
+  'find', 'show', 'check', 'verify', 'confirm', 'get', 'read', 'tell', 'give',
+  'list', 'report', 'lookup', 'search', 'locate', 'describe', 'explain',
+  'does', 'did', 'do', 'is', 'are', 'was', 'were', 'has', 'have', 'had',
+  'can', 'could', 'should', 'would', 'will', 'please', 'for', 'in', 'on',
+  'at', 'from', 'to', 'of', 'by', 'with', 'about', 'under', 'after', 'before',
+  'during', 'the', 'a', 'an', 'our', 'current', 'latest', 'active', 'actual',
+])
+
+const EN_SCAFFOLD_WORDS = new Set([
+  ...EN_LEADING_SCAFFOLD,
+  'that', 'this', 'these', 'those', 'there', 'their', 'them', 'they', 'it', 'its',
+  'we', 'us', 'you', 'your', 'be', 'been', 'being', 'as', 'or', 'and', 'if', 'whether',
+  'into', 'over', 'between', 'across', 'through', 'within', 'without', 'still',
+  'used', 'using', 'uses', 'use', 'set', 'configured', 'recorded', 'documented',
+  'stated', 'specified', 'defined', 'available', 'applicable', 'assigned', 'value',
+  'values', 'detail', 'details', 'info', 'information', 'many', 'much', 'long',
+])
+
+const PREDICATE_SYNONYM_GROUPS = [
+  ['sign', 'signed', 'signing', 'signature', 'signatures', 'seal', 'stamp', 'witness', '签署', '签名', '签章', '封印'],
+  ['waive', 'waived', 'waiver', 'exemption', '豁免', '免除'],
+  ['approve', 'approved', 'approval', 'authorize', 'authorized', 'authorization', 'grant', 'granted', 'permit', 'allowance', '批准', '审批', '授权', '许可', '准许'],
+  ['timeout', 'timeouts', 'ttl', 'hold', 'deadline', 'duration', 'interval', 'window', '超时', '时限', '有效期', '窗口', '保持时间'],
+  ['port', 'ports', 'listen', 'listening', 'endpoint', 'socket', '端口', '监听'],
+  ['limit', 'limits', 'cap', 'ceiling', 'quota', 'threshold', 'max', 'maximum', 'budget', '上限', '阈值', '限额', '配额', '最大'],
+  ['retry', 'retries', 'backoff', 'attempt', 'attempts', '重试', '退避'],
+  ['checksum', 'digest', 'hash', 'sha256', 'integrity', '校验和', '哈希', '摘要'],
+  ['version', 'revision', 'release', 'tag', 'commit', '版本', '修订'],
+  ['recover', 'recovered', 'recovery', 'restore', 'restored', 'failover', '恢复', '回滚', '容灾'],
+  ['rollback', 'revert', 'fallback', '回退', '回滚', '降级'],
+  ['export', 'exported', 'exporter', 'dump', '导出'],
+  ['intake', 'ingest', 'ingestion', 'import', '接入', '导入', '入库'],
+  ['continuity', 'ledger', 'register', 'journal', 'manifest', 'catalog', '台账', '账本', '登记册', '清单'],
+  ['checkpoint', 'checkpoints', 'handoff', 'milestone', '检查点', '交接'],
+  ['contract', 'agreement', 'policy', 'protocol', '合同', '协议', '策略', '规范'],
+  ['owner', 'maintainer', 'lead', 'steward', 'operator', '负责人', '维护者', '值班'],
+  ['token', 'secret', 'credential', 'key', 'certificate', '令牌', '密钥', '凭据', '证书'],
+  ['status', 'state', 'outcome', 'result', 'receipt', 'ticket', '状态', '结果', '回执', '工单'],
+  ['confirm', 'confirmed', 'confirmation', 'verified', 'verification', 'ack', 'acknowledgment', '确认', '核验', '回执确认'],
+  ['maintenance', 'upkeep', 'servicing', '维护', '检修'],
+  ['encrypt', 'encrypted', 'encryption', 'cipher', 'tls', 'mtls', '加密'],
+  ['backup', 'snapshot', 'archive', 'retention', '备份', '快照', '归档', '保留期'],
+  ['rate', 'throttle', 'qps', 'rps', 'throughput', '限流', '吞吐', '速率'],
+  ['queue', 'buffer', 'backlog', 'drain', '队列', '积压'],
+  ['lease', 'lock', 'fencing', '租约', '锁'],
+]
+
+const TERM_TO_GROUP = new Map()
+for (const group of PREDICATE_SYNONYM_GROUPS) {
+  for (const word of group) TERM_TO_GROUP.set(word.toLowerCase(), group)
+}
+
+const CJK_TRAILING_PREDICATES = [
+  '签名', '签署', '豁免', '授权', '审批', '批准', '确认', '合同', '协议', '台账', '账本',
+  '登记册', '检查点', '配置', '端口', '超时', '时限', '阈值', '上限', '限额', '配额',
+  '状态', '版本', '回执', '证书', '令牌', '密钥', '校验和', '哈希', '摘要', '负责人',
+  '维护者', '记录', '日志', '策略', '规范', '限流', '重试', '退避', '租约', '备份',
+  '保留期', '恢复', '回滚', '导出', '加密', '归档', '快照', '队列', '连接', '监听',
+]
+
+const CJK_QUESTION_TAILS = /(?:是多少|是什么|为多少|有哪些|是否已|是否|有无|怎么|如何|多少|吗|呢|？|\?)+$/u
+const CJK_TEMPORAL_MODIFIERS = /(?:当前|目前|最新|现行|历史)+$/u
+
+const ENV_EXCLUSIVE_RULES = [
+  {
+    queryPattern: /\b(?:production|prod)\b|生产环境|生产集群|线上环境/iu,
+    contradictPattern: /\b(?:staging[- ]only|sandbox[- ]only|dev[- ]only|test[- ]only|non-production|not\s+(?:applicable|valid|approved)\s+for\s+production|do\s+not\s+(?:use|apply)\s+in\s+production)\b|仅限(?:测试|预发|沙箱|开发)环境|非生产环境|严禁用于生产|不适用于生产/iu,
+  },
+  {
+    queryPattern: /\bstaging\b|预发环境/iu,
+    contradictPattern: /\b(?:sandbox[- ]only|dev[- ]only|not\s+applicable\s+to\s+staging)\b|仅限(?:开发|沙箱)环境|不适用于预发/iu,
+  },
+]
+
+const TRUNCATION_PATTERNS = [
+  /\[(?:truncated|incomplete(?:\s+record)?|corrupted|partial\s+capture)\]/i,
+  /\.\.\.\s*\((?:log\s+)?truncated\b/i,
+  /…\s*\((?:log\s+)?truncated\b/i,
+  /\bREDACTED_INCOMPLETE\b/,
+  /<\s*(?:missing|truncated|incomplete)\s*>/i,
+  /\[(?:日志截断|记录不完整|数据残缺|未完整采集|内容截断)\]/u,
+]
+
+const MENTION_ONLY_DISCLAIMERS = [
+  /\brelated\s+local\s+review\s+only\b/i,
+  /\bcross-check\s+their\s+terminology\b/i,
+  /\bmention(?:ed)?\s+for\s+terminology\s+reference\s+only\b/i,
+  /\bno\s+signed\s+copy\s+(?:is\s+)?on\s+file\b/i,
+  /\bpending\s+signature\s*[—–-]\s*not\s+yet\s+signed\b/i,
+  /\bdraft\s+discussion\s+only\s*[,;—–-]\s*not\s+(?:approved|authoritative|enforced)\b/i,
+  /\bnot\s+recorded\s+in\s+this\s+(?:archive|workspace|ledger)\b/i,
+  /\bplaceholder\s+reference\s+only\s*[,;—–-]\s*see\s+external\b/i,
+  /仅作术语对照/u,
+  /仅供参考[，,；;—–-]*不构成(?:正式|有效)?(?:授权|依据|签署)/u,
+  /尚未(?:完成)?(?:正式)?(?:签署|审批|批准)/u,
+  /未归档正式(?:文本|副本|回执)/u,
+  /草案讨论稿[，,；;—–-]*未经批准/u,
+]
+
+const REVOCATION_PATTERNS = [
+  /\b(?:authorization|waiver|grant|token|certificate|approval|allowance|contract|key)\s+(?:was\s+|has\s+been\s+|is\s+)?(?:revoked|withdrawn|rescinded|invalidated|terminated)\b/i,
+  /\bstatus\s*[:=]\s*["']?(?:revoked|withdrawn|rescinded|expired)\b/i,
+  /(?:授权|豁免|审批|证书|令牌|密钥|许可|协议)已(?:撤销|作废|收回|吊销|终止)/u,
+  /状态\s*[:=：]\s*(?:已撤销|已作废|已收回|已过期失效)/u,
+]
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function hasExactTokenBoundary(lowerText, lowerTerm) {
+  if (!lowerTerm) return false
+  if (/^[a-z0-9][a-z0-9_.:/-]*$/.test(lowerTerm)) {
+    return new RegExp(`(?<![a-z0-9_.-])${escapeRegex(lowerTerm)}(?![a-z0-9_.-])`, 'i').test(lowerText)
+  }
+  return lowerText.includes(lowerTerm)
+}
+
+function matchesMorphological(lowerText, lowerTerm) {
+  if (hasExactTokenBoundary(lowerText, lowerTerm)) return true
+  const group = TERM_TO_GROUP.get(lowerTerm)
+  if (group && group.some((syn) => hasExactTokenBoundary(lowerText, syn.toLowerCase()))) return true
+  if (/^[a-z]{5,}$/.test(lowerTerm)) {
+    const stem = lowerTerm.endsWith('ies')
+      ? lowerTerm.slice(0, -3) + 'y'
+      : lowerTerm.endsWith('es') && lowerTerm.length >= 6
+        ? lowerTerm.slice(0, -2)
+        : lowerTerm.endsWith('s')
+          ? lowerTerm.slice(0, -1)
+          : lowerTerm.slice(0, Math.max(5, lowerTerm.length - 2))
+    if (hasExactTokenBoundary(lowerText, stem)) return true
+    const prefix = lowerTerm.slice(0, Math.max(5, Math.ceil(lowerTerm.length * 0.75)))
+    return new RegExp(`(?<![a-z0-9])${escapeRegex(prefix)}[a-z]{0,4}(?![a-z0-9])`, 'i').test(lowerText)
+  }
+  return false
+}
+
+export function analyzeEvidenceQuery(rawQuery) {
+  const source = String(rawQuery ?? '').trim()
+  const quotes = []
+  let stripped = source
+  for (const match of source.matchAll(/(?:"([^"\n]{2,160})"|“([^”\n]{2,160})”|「([^」\n]{2,160})」)/gu)) {
+    const phrase = (match[1] ?? match[2] ?? match[3] ?? '').trim()
+    if (phrase.length >= 2) quotes.push(phrase.toLowerCase())
+    stripped = stripped.replace(match[0], ' ')
+  }
+
+  const anchors = []
+  const anchorSeen = new Set()
+  const anchorComponentWords = new Set()
+  const pushAnchor = (raw) => {
+    const clean = raw.replace(/^[.:/-]+|[.:/-]+$/g, '').toLowerCase()
+    if (clean.length < 2 || anchorSeen.has(clean)) return
+    anchorSeen.add(clean)
+    anchors.push(clean)
+    for (const part of clean.split(/[-_./:]+/)) {
+      if (part) anchorComponentWords.add(part)
+    }
+  }
+
+  let withoutCompoundAnchors = stripped
+  for (const match of stripped.matchAll(/[A-Za-z0-9]+(?:[-_./:][A-Za-z0-9]+)+/g)) {
+    const tok = match[0].toLowerCase()
+    const parts = tok.split(/[-_./:]/).filter(Boolean)
+    const hasDigit = /[0-9]/.test(tok)
+    if (!hasDigit && parts.length >= 2 && parts.every((p) => TERM_TO_GROUP.has(p) || EN_SCAFFOLD_WORDS.has(p))) {
+      continue
+    }
+    pushAnchor(tok)
+    withoutCompoundAnchors = withoutCompoundAnchors.replace(match[0], ' ')
+  }
+
+  for (const match of withoutCompoundAnchors.matchAll(/[A-Za-z0-9\u4e00-\u9fff]*[0-9][A-Za-z0-9]*/gu)) {
+    const tok = match[0]
+    const cjkSplit = tok.match(/^([\u4e00-\u9fff]+)([A-Za-z0-9]+)$/u)
+    const asciiPart = cjkSplit ? cjkSplit[2] : (!/[\u4e00-\u9fff]/u.test(tok) ? tok : '')
+    if (asciiPart) {
+      pushAnchor(asciiPart)
+      withoutCompoundAnchors = withoutCompoundAnchors.replace(asciiPart, ' ')
+    }
+  }
+
+  const entities = []
+  const entityWordSet = new Set()
+  const tokens = withoutCompoundAnchors.split(/\s+/).filter(Boolean)
+  let currentSpan = []
+  const flushSpan = () => {
+    while (currentSpan.length > 0 && EN_LEADING_SCAFFOLD.has(currentSpan[0].toLowerCase())) {
+      currentSpan.shift()
+    }
+    if (currentSpan.length > 0) {
+      const phrase = currentSpan.join(' ')
+      entities.push({
+        phrase: phrase.toLowerCase(),
+        tokens: currentSpan.map((w) => w.toLowerCase()),
+        kind: 'en_proper',
+      })
+      for (const w of currentSpan) entityWordSet.add(w.toLowerCase())
+    }
+    currentSpan = []
+  }
+  tokens.forEach((rawTok, idx) => {
+    const clean = rawTok.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9'-]+$/g, '').replace(/'s$/i, '')
+    const isCapitalized = /^[A-Z][a-zA-Z0-9-]{1,}$/.test(clean)
+    if (isCapitalized && !(idx === 0 && EN_LEADING_SCAFFOLD.has(clean.toLowerCase()))) {
+      currentSpan.push(clean)
+    } else {
+      flushSpan()
+    }
+  })
+  flushSpan()
+
+  const subjectTerms = []
+  const predicateTerms = []
+  for (const match of withoutCompoundAnchors.matchAll(/[A-Za-z]{3,}/g)) {
+    const word = match[0].toLowerCase()
+    if (EN_SCAFFOLD_WORDS.has(word) || anchorSeen.has(word) || anchorComponentWords.has(word)) continue
+    if (entityWordSet.has(word)) continue
+    if (TERM_TO_GROUP.has(word)) {
+      if (!predicateTerms.includes(word)) predicateTerms.push(word)
+    } else if (!subjectTerms.includes(word)) {
+      subjectTerms.push(word)
+    }
+  }
+
+  const cleanedCjkSource = stripped.replace(CJK_QUESTION_TAILS, '')
+  for (const pred of CJK_TRAILING_PREDICATES) {
+    if (cleanedCjkSource.includes(pred) && !predicateTerms.includes(pred)) {
+      predicateTerms.push(pred)
+    }
+  }
+  for (const runMatch of cleanedCjkSource.matchAll(/[\u4e00-\u9fff]{2,24}/gu)) {
+    const run = runMatch[0]
+    const deSplit = run.split(/(?:的|关于|对于|针对)/u).map((s) => s.trim()).filter((s) => s.length >= 2)
+    if (deSplit.length >= 1) {
+      let candidateEntity = deSplit[0]
+        .replace(/^(?:请问|查询|查看|核实|确认|获取|读取|告诉我|我们|当前|最新|目前|现行)/u, '')
+        .replace(/(?:在|于)$/u, '')
+        .replace(/在?(?:生产环境|测试环境|预发环境|线上环境|沙箱环境)$/u, '')
+        .replace(CJK_TEMPORAL_MODIFIERS, '')
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const pred of CJK_TRAILING_PREDICATES) {
+          if (candidateEntity.length > pred.length + 1 && candidateEntity.endsWith(pred)) {
+            candidateEntity = candidateEntity.slice(0, -pred.length).replace(CJK_TEMPORAL_MODIFIERS, '')
+            changed = true
+          }
+        }
+      }
+      if (candidateEntity.length >= 2 && !CJK_TRAILING_PREDICATES.includes(candidateEntity)) {
+        if (!entities.some((e) => e.phrase === candidateEntity)) {
+          entities.push({
+            phrase: candidateEntity,
+            tokens: [candidateEntity],
+            kind: 'cjk_subject',
+          })
+        }
+      }
+    }
+  }
+
+  return {
+    raw: source,
+    quotes,
+    anchors,
+    entities,
+    subjectTerms,
+    predicateTerms,
+    fallbackTerms: memoryQueryTerms(source, 12).map((t) => t.toLowerCase()),
+  }
+}
+
+function parseStructuredReceipt(body) {
+  const trimmed = String(body ?? '').trim()
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null
+  try {
+    const parsed = JSON.parse(trimmed)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function isRecordIncomplete(card, body) {
+  if (card?.provenance?.incomplete === true || card?.provenance?.truncated === true) return true
+  const text = `${card?.title ?? ''}\n${card?.summary ?? ''}\n${body ?? ''}`
+  if (TRUNCATION_PATTERNS.some((re) => re.test(text))) return true
+  const receipt = parseStructuredReceipt(body)
+  if (receipt) {
+    if (receipt.complete === false || receipt.truncated === true) return true
+    if (receipt.status === 'unknown') return true
+    if (receipt.type === 'test_result' && receipt.status === 'passed' && (!Number.isSafeInteger(receipt.exitCode) || receipt.executed === false)) {
+      return true
+    }
+  }
+  const trimmed = String(body ?? '').trim()
+  if (trimmed.startsWith('{') && !trimmed.endsWith('}')) return true
+  return false
+}
+
+function isRecordRevokedOrExpired(card, body, asOfMs) {
+  if (card?.status === 'superseded') return { stale: true, reason: 'superseded_only' }
+  const ev = card?.provenance?.evidence
+  if (ev?.revoked === true) return { stale: true, reason: 'revoked_evidence' }
+  if (typeof ev?.validUntil === 'string') {
+    const expiry = Date.parse(ev.validUntil)
+    if (Number.isFinite(expiry) && expiry <= asOfMs) return { stale: true, reason: 'expired_evidence' }
+  }
+  const receipt = parseStructuredReceipt(body)
+  if (receipt) {
+    if (receipt.status === 'revoked' || receipt.status === 'withdrawn' || receipt.status === 'rescinded') {
+      return { stale: true, reason: 'revoked_evidence' }
+    }
+    if (typeof receipt.expiresAt === 'string') {
+      const exp = Date.parse(receipt.expiresAt)
+      if (Number.isFinite(exp) && exp <= asOfMs) return { stale: true, reason: 'expired_evidence' }
+    }
+  }
+  const fullText = `${card?.title ?? ''}\n${card?.summary ?? ''}\n${body ?? ''}`
+  if (REVOCATION_PATTERNS.some((re) => re.test(fullText))) {
+    return { stale: true, reason: 'revoked_evidence' }
+  }
+  return { stale: false, reason: null }
+}
+
+function checkEntityAndScope(card, body, parsed, request) {
+  if (request.source !== undefined && card?.provenance?.evidence?.source !== request.source.trim()) {
+    return { ok: false, reason: 'scope_or_version_mismatch' }
+  }
+  if (request.version !== undefined && card?.provenance?.evidence?.version !== request.version.trim()) {
+    return { ok: false, reason: 'scope_or_version_mismatch' }
+  }
+
+  const fullText = `${card?.id ?? ''}\n${card?.title ?? ''}\n${card?.summary ?? ''}\n${card?.useWhen ?? ''}\n${body ?? ''}`
+  const lower = fullText.toLowerCase()
+
+  for (const rule of ENV_EXCLUSIVE_RULES) {
+    if (rule.queryPattern.test(parsed.raw) && rule.contradictPattern.test(fullText)) {
+      return { ok: false, reason: 'scope_or_version_mismatch' }
+    }
+  }
+
+  for (const quote of parsed.quotes) {
+    if (!lower.includes(quote)) return { ok: false, reason: 'missing_quoted_literal' }
+  }
+
+  for (const anchor of parsed.anchors) {
+    if (!hasExactTokenBoundary(lower, anchor)) {
+      const partial = lower.includes(anchor) || anchor.split(/[-_./:]/).some((part) => part.length >= 3 && lower.includes(part))
+      return { ok: false, reason: partial ? 'near_name_mismatch' : 'missing_entity' }
+    }
+  }
+
+  for (const ent of parsed.entities) {
+    if (ent.kind === 'en_proper') {
+      const allTokensPresent = ent.tokens.every((t) => hasExactTokenBoundary(lower, t))
+      if (!allTokensPresent) {
+        const anyTokenPresent = ent.tokens.some((t) => hasExactTokenBoundary(lower, t))
+        return { ok: false, reason: anyTokenPresent ? 'near_name_mismatch' : 'missing_entity' }
+      }
+      if (ent.tokens.length >= 2) {
+        const nearSpan = new RegExp(ent.tokens.map(escapeRegex).join('[\\s\\-_/:]{1,6}'), 'i')
+        if (!nearSpan.test(lower)) return { ok: false, reason: 'near_name_mismatch' }
+      }
+    } else if (!lower.includes(ent.phrase)) {
+      const prefix2 = ent.phrase.slice(0, 2)
+      const suffix2 = ent.phrase.slice(-2)
+      const nearCjk = (prefix2.length === 2 && lower.includes(prefix2)) || (suffix2.length === 2 && lower.includes(suffix2))
+      return { ok: false, reason: nearCjk ? 'near_name_mismatch' : 'missing_entity' }
+    }
+  }
+
+  if (parsed.subjectTerms.length > 0) {
+    const matchedSubjects = parsed.subjectTerms.filter((t) => matchesMorphological(lower, t))
+    if (matchedSubjects.length < parsed.subjectTerms.length) {
+      return {
+        ok: false,
+        reason: matchedSubjects.length > 0 || parsed.entities.length > 0 ? 'near_name_mismatch' : 'missing_entity',
+      }
+    }
+  }
+
+  if (parsed.entities.length === 0 && parsed.anchors.length === 0 && parsed.quotes.length === 0 && parsed.subjectTerms.length === 0) {
+    const matchedFallback = parsed.fallbackTerms.filter((t) => matchesMorphological(lower, t))
+    if (matchedFallback.length === 0) return { ok: false, reason: 'missing_entity' }
+  }
+
+  return { ok: true, reason: null, fullText, lower }
+}
+
+function hasPredicateTopicCoverage(lower, parsed) {
+  if (parsed.predicateTerms.length === 0) return true
+  const matched = parsed.predicateTerms.filter((term) => matchesMorphological(lower, term))
+  const required = parsed.predicateTerms.length <= 2
+    ? parsed.predicateTerms.length
+    : Math.ceil(parsed.predicateTerms.length * 0.75)
+  return matched.length >= required
+}
+
+function checkPredicatesAndCompleteness(card, body, parsed, fullText, lower) {
+  if (!hasPredicateTopicCoverage(lower, parsed)) {
+    return { ok: false, reason: 'partial_evidence' }
+  }
+  if (MENTION_ONLY_DISCLAIMERS.some((re) => re.test(fullText))) {
+    return { ok: false, reason: 'partial_evidence' }
+  }
+  if (isRecordIncomplete(card, body)) {
+    return { ok: false, reason: 'truncated_or_incomplete' }
+  }
+  return { ok: true, reason: null }
+}
+
+function hasActiveConflict(supportedRecords) {
+  if (supportedRecords.length <= 1) return false
+  const supersededIds = new Set()
+  for (const item of supportedRecords) {
+    const sup = item.card?.links?.supersedes
+    if (Array.isArray(sup)) for (const id of sup) supersededIds.add(String(id))
+    else if (typeof sup === 'string' && sup) supersededIds.add(sup)
+  }
+  const active = supportedRecords.filter((item) => !supersededIds.has(item.card.id))
+  if (active.length <= 1) return false
+
+  const bySource = new Map()
+  for (const item of active) {
+    const src = item.card?.provenance?.evidence?.source
+    const ver = item.card?.provenance?.evidence?.version
+    if (src && ver) {
+      const versions = bySource.get(src) ?? new Set()
+      versions.add(ver)
+      bySource.set(src, versions)
+      if (versions.size > 1) return true
+    }
+    if (item.card?.provenance?.conflictUnresolved === true) return true
+  }
+
+  const receipts = active.map((item) => parseStructuredReceipt(item.body)).filter(Boolean)
+  if (receipts.length >= 2) {
+    const signatures = new Set(receipts.map((r) => JSON.stringify([r.version ?? null, r.status ?? null, r.value ?? null])))
+    if (signatures.size > 1) return true
+  }
+  return false
+}
+
+export function verifySearchEvidence({ store, visibility, request, hits }) {
+  const mode = EVIDENCE_VERIFY_MODES.includes(request.verifyMode) ? request.verifyMode : 'c2_full_verification'
+  const candidateIds = hits.map((h) => h.id)
+
+  if (mode === 'c0_retrieval_only') {
+    const top = hits[0]
+    return {
+      mode,
+      status: top ? 'supported' : 'insufficient',
+      accepted: Boolean(top),
+      acceptedIds: top ? [top.id] : [],
+      candidateIds,
+      reason: top ? 'retrieval_hit_unverified' : 'no_candidates',
+      inspectedCount: top ? 1 : 0,
+      bytesRead: 0,
+      evidenceTokens: top ? estimateTokens(`${top.title} ${top.summary}`) : 0,
+      rescuedCards: [],
+    }
+  }
+
+  const asOfMs = typeof request.asOf === 'string' && Number.isFinite(Date.parse(request.asOf))
+    ? Date.parse(request.asOf)
+    : Date.now()
+  const parsed = analyzeEvidenceQuery(request.query)
+
+  let bytesRead = 0
+  let inspectedCount = 0
+  const supported = []
+  const staleMatches = []
+  const failureReasons = []
+  const inspectedIds = new Set()
+  const rescuedCards = []
+
+  const readCandidateBody = (card) => {
+    try {
+      const raw = readFileSync(card.path, 'utf8')
+      bytesRead += Buffer.byteLength(raw, 'utf8')
+      return recordBodyFromFile(raw)
+    } catch {
+      const rec = store.get(card.id, visibility)
+      const body = rec?.body ?? ''
+      bytesRead += Buffer.byteLength(body, 'utf8')
+      return body
+    }
+  }
+
+  const evaluateCandidate = (card, forceRead = false) => {
+    if (inspectedIds.has(card.id)) return
+    if (request.source !== undefined && card?.provenance?.evidence?.source !== request.source.trim()) {
+      failureReasons.push('scope_or_version_mismatch')
+      return
+    }
+    if (request.version !== undefined && card?.provenance?.evidence?.version !== request.version.trim()) {
+      failureReasons.push('scope_or_version_mismatch')
+      return
+    }
+
+    const headerLower = `${card.id} ${card.title} ${card.summary} ${card.useWhen} ${card.snippet ?? ''}`.toLowerCase()
+    const headerPromising = parsed.anchors.some((a) => headerLower.includes(a))
+      || parsed.entities.some((e) => e.tokens.some((t) => headerLower.includes(t)))
+      || parsed.subjectTerms.some((t) => headerLower.includes(t))
+
+    const sameSourceAsSupported = supported.length > 0
+      && card?.provenance?.evidence?.source !== undefined
+      && supported.some((s) => s.card?.provenance?.evidence?.source === card.provenance.evidence.source)
+
+    if (!forceRead && (supported.length === 0
+      ? (!headerPromising || inspectedCount >= MAX_PROMISING_HEADER_READS)
+      : (!headerPromising && !sameSourceAsSupported))) {
+      failureReasons.push('missing_entity')
+      return
+    }
+
+    inspectedIds.add(card.id)
+    const body = readCandidateBody(card)
+    inspectedCount += 1
+
+    const entityScope = checkEntityAndScope(card, body, parsed, request)
+    if (!entityScope.ok) {
+      failureReasons.push(entityScope.reason)
+      return
+    }
+
+    if (mode === 'c1_entity_scope') {
+      supported.push({ card, body })
+      return
+    }
+
+    const topicMatch = hasPredicateTopicCoverage(entityScope.lower, parsed)
+
+    if (request.includeExpired !== true) {
+      const temporal = isRecordRevokedOrExpired(card, body, asOfMs)
+      if (temporal.stale) {
+        if (topicMatch) staleMatches.push({ id: card.id, reason: temporal.reason })
+        else failureReasons.push('partial_evidence')
+        return
+      }
+    }
+
+    const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
+    if (!predCheck.ok) {
+      failureReasons.push(predCheck.reason)
+      return
+    }
+
+    supported.push({ card, body })
+  }
+
+  const hasExplicitEntityTarget = parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0
+  for (let i = 0; i < hits.length; i += 1) {
+    // When no explicit entity/anchor/subject exists, read top MAX_ACTIVE_BODY_READS unconditionally;
+    // when an explicit entity/anchor exists, read rank-0 unconditionally and others when headerPromising.
+    const forceRead = !hasExplicitEntityTarget ? (i < MAX_ACTIVE_BODY_READS && supported.length === 0) : (i === 0 && supported.length === 0)
+    evaluateCandidate(hits[i], forceRead)
+  }
+
+  // Fast FTS5 conjunction entity rescue (~0.05 ms; zero full-table or file-fallback scan):
+  // rescues entity records whose predicate lives deep in a log body and got crowded out of flat OR FTS.
+  const entityTerms = [
+    ...parsed.entities.flatMap((e) => e.tokens),
+    ...parsed.subjectTerms,
+  ].filter((t) => Array.from(t).length >= 2).slice(0, 4)
+
+  if (mode === 'c2_full_verification' && supported.length === 0 && entityTerms.length > 0) {
+    const db = store.database()
+    const { clauses, params } = store.workspaceClause({
+      ...visibility,
+      excludeSuperseded: true,
+      excludeExpired: request.includeExpired !== true,
+      ...(request.source === undefined ? {} : { source: request.source }),
+      ...(request.version === undefined ? {} : { version: request.version }),
+    }, { alias: 'r.' })
+    const ftsEligible = entityTerms.filter((t) => Array.from(t).length >= 3)
+    let rescueRows = []
+    if (ftsEligible.length > 0) {
+      const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
+      const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
+      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_ENTITY_RESCUE_ROWS}`
+      rescueRows = prepareCached(db, sql).all(ftsExpr, ...params)
+    } else {
+      const likeClause = entityTerms.map(() => 'r.title LIKE ?').join(' AND ')
+      const whereSql = [...clauses, likeClause].join(' AND ')
+      const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_ENTITY_RESCUE_ROWS}`
+      rescueRows = prepareCached(db, sql).all(...params, ...entityTerms.map((t) => `%${t}%`))
+    }
+    for (const row of rescueRows) {
+      if (inspectedIds.has(row.id)) continue
+      const card = store.cardFromRow(row)
+      const prevLen = supported.length
+      evaluateCandidate(card, true)
+      if (supported.length > prevLen) rescuedCards.push(card)
+    }
+  }
+
+  if (supported.length > 0) {
+    if (mode === 'c2_full_verification' && hasActiveConflict(supported)) {
+      return {
+        mode,
+        status: 'ambiguous',
+        accepted: false,
+        acceptedIds: [],
+        conflictIds: supported.map((s) => s.card.id),
+        candidateIds,
+        reason: 'conflicting_active_records',
+        inspectedCount,
+        bytesRead,
+        evidenceTokens: 0,
+        rescuedCards: [],
+      }
+    }
+    const primary = supported[0]
+    return {
+      mode,
+      status: 'supported',
+      accepted: true,
+      acceptedIds: supported.map((s) => s.card.id),
+      candidateIds,
+      reason: 'verified_support',
+      inspectedCount,
+      bytesRead,
+      evidenceTokens: estimateTokens(`${primary.card.title}\n${primary.body}`),
+      rescuedCards,
+    }
+  }
+
+  if (staleMatches.length > 0) {
+    return {
+      mode,
+      status: 'stale',
+      accepted: false,
+      acceptedIds: [],
+      staleIds: staleMatches.map((s) => s.id),
+      candidateIds,
+      reason: staleMatches[0].reason,
+      inspectedCount,
+      bytesRead,
+      evidenceTokens: 0,
+      rescuedCards: [],
+    }
+  }
+
+  if (mode === 'c2_full_verification' && request.includeExpired !== true && (parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0)) {
+    const probeTerms = [
+      ...parsed.entities.flatMap((e) => e.tokens),
+      ...parsed.anchors,
+      ...parsed.subjectTerms,
+    ].filter((t) => Array.from(t).length >= 2).slice(0, 4)
+
+    if (probeTerms.length > 0) {
+      const db = store.database()
+      const { clauses, params } = store.workspaceClause({
+        ...visibility,
+        excludeSuperseded: false,
+        excludeExpired: false,
+        ...(request.source === undefined ? {} : { source: request.source }),
+        ...(request.version === undefined ? {} : { version: request.version }),
+      }, { alias: 'r.' })
+      const nowIso = new Date(asOfMs).toISOString()
+      const staleClause = `(r.status = 'superseded' OR (json_valid(r.provenance_json) AND typeof(json_extract(r.provenance_json, '$.evidence.validUntil')) = 'text' AND json_extract(r.provenance_json, '$.evidence.validUntil') <= ?))`
+      const ftsEligible = probeTerms.filter((t) => Array.from(t).length >= 3)
+      let probeRows
+      if (ftsEligible.length > 0) {
+        const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
+        const whereSql = [...clauses, staleClause].map((c) => `AND ${c}`).join(' ')
+        const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_STALE_PROBE_ROWS}`
+        probeRows = prepareCached(db, sql).all(ftsExpr, ...params, nowIso)
+      } else {
+        const termClause = probeTerms.map(() => '(r.title LIKE ? OR r.summary LIKE ?)').join(' AND ')
+        const whereSql = [...clauses, staleClause, termClause].join(' AND ')
+        const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_STALE_PROBE_ROWS}`
+        probeRows = prepareCached(db, sql).all(...params, nowIso, ...probeTerms.flatMap((t) => [`%${t}%`, `%${t}%`]))
+      }
+      for (const row of probeRows) {
+        const card = store.cardFromRow(row)
+        const body = readCandidateBody(card)
+        inspectedCount += 1
+        const entityScope = checkEntityAndScope(card, body, parsed, request)
+        if (!entityScope.ok) continue
+        const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
+        if (!predCheck.ok) continue
+        return {
+          mode,
+          status: 'stale',
+          accepted: false,
+          acceptedIds: [],
+          staleIds: [card.id],
+          candidateIds,
+          reason: card.status === 'superseded' ? 'superseded_only' : 'expired_evidence',
+          inspectedCount,
+          bytesRead,
+          evidenceTokens: 0,
+          rescuedCards: [],
+        }
+      }
+    }
+  }
+
+  const priority = [
+    'truncated_or_incomplete',
+    'partial_evidence',
+    'scope_or_version_mismatch',
+    'missing_quoted_literal',
+    'near_name_mismatch',
+    'missing_entity',
+  ]
+  const chosenReason = hits.length === 0
+    ? 'no_candidates'
+    : (priority.find((code) => failureReasons.includes(code)) ?? 'insufficient_evidence')
+
+  return {
+    mode,
+    status: 'insufficient',
+    accepted: false,
+    acceptedIds: [],
+    candidateIds,
+    reason: chosenReason,
+    inspectedCount,
+    bytesRead,
+    evidenceTokens: 0,
+    rescuedCards: [],
+  }
+}

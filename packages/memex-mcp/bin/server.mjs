@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
+import { EVIDENCE_VERIFY_MODES } from '@qiuxu/memex-core/evidence-verifier'
 import { buildCatalogInjection, buildMemoryManual } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES } from '@qiuxu/memex-core/model-profiles'
 import { MEMORY_KINDS, MEMORY_STATUSES, memoryEvidenceLabel } from '@qiuxu/memex-core'
@@ -22,7 +23,7 @@ const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 const PROTOCOL = '2024-11-05'
 
 function parseArgs(argv) {
-  const args = { root: defaultMemoryRoot(), levels: undefined, model: '', agent: 'mcp-client', session: undefined, cwd: process.cwd(), capacity: undefined, sessionCapacity: undefined, allTools: false }
+  const args = { root: defaultMemoryRoot(), levels: undefined, model: '', agent: 'mcp-client', session: undefined, cwd: process.cwd(), capacity: undefined, sessionCapacity: undefined, allTools: false, evidenceVerify: false, verifyMode: undefined }
   for (let index = 2; index < argv.length; index += 1) {
     const token = argv[index]
     const next = () => argv[++index]
@@ -35,13 +36,15 @@ function parseArgs(argv) {
     else if (token === '--capacity') args.capacity = Number(next())
     else if (token === '--session-capacity') args.sessionCapacity = Number(next())
     else if (token === '--evidence-search') args.evidenceSearch = true
+    else if (token === '--evidence-verify') args.evidenceVerify = true
+    else if (token === '--verify-mode') args.verifyMode = next()
     else if (token === '--all-tools') args.allTools = true
     else if (token === '--list-profiles') {
       process.stderr.write(`${RECOMMENDED_PROFILES.mcp.join('\n')}\n`)
       process.exit(0)
     }
     else if (token === '--help' || token === '-h') {
-      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--evidence-search]\n')
+      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--evidence-search] [--evidence-verify] [--verify-mode MODE]\n')
       process.stderr.write(`Recommended --model values: ${RECOMMENDED_PROFILES.mcp.join(', ')}\n`)
       process.exit(0)
     }
@@ -83,6 +86,8 @@ const TOOLS = [
       includeExpired: { type: 'boolean', description: 'Include records past their stated validity time for historical inspection.' },
       openTop: { type: 'boolean', description: 'Include up to 2,000 characters from the top-ranked record; use only when the first hit is likely to be relevant.' },
       sourceEvents: { type: 'boolean', description: 'For the first eight visible hits, show a matching original captured event locator usable with memory_open. Archived events can contain unverified claims.' },
+      verifyEvidence: { type: 'boolean', description: 'Opt-in: distinguish candidate retrieval from claim-supporting evidence acceptance (supported/ambiguous/insufficient/stale).' },
+      verifyMode: { type: 'string', enum: EVIDENCE_VERIFY_MODES, description: 'Optional pre-registered verification mode when verifyEvidence is enabled.' },
     },
     required: ['query'],
   }),
@@ -183,7 +188,21 @@ function callTool(name, input = {}) {
     case 'memory_search': {
       if (typeof input.query !== 'string' || input.query.trim().length === 0) throw new Error('memory_search requires a non-empty query')
       if (input.openTop !== undefined && typeof input.openTop !== 'boolean') throw new Error('memory_search openTop must be a boolean')
-      const result = engine.search({ query: input.query, limit: input.limit, kind: input.kind, status: input.status, source: input.source, version: input.version, includeExpired: input.includeExpired, sourceEvents: input.sourceEvents, evidenceSearch: args.evidenceSearch })
+      if (input.verifyEvidence !== undefined && typeof input.verifyEvidence !== 'boolean') throw new Error('memory_search verifyEvidence must be a boolean')
+      const doVerify = input.verifyEvidence === true || args.evidenceVerify === true
+      const result = engine.search({
+        query: input.query,
+        limit: input.limit,
+        kind: input.kind,
+        status: input.status,
+        source: input.source,
+        version: input.version,
+        includeExpired: input.includeExpired,
+        sourceEvents: input.sourceEvents,
+        evidenceSearch: args.evidenceSearch === true,
+        verifyEvidence: doVerify,
+        verifyMode: input.verifyMode ?? args.verifyMode,
+      })
       const empty = result.hits.length === 0 && engine.list({ limit: 1, includeStatus: true, includeExpired: true }).length === 0
       const header = result.hits.length === 0
         ? empty ? 'No matching memory records. The visible archive is currently empty; further searches cannot find records until some are added.' : args.allTools ? 'No matching memory records. Try memory_grep or memory_index.' : 'No matching memory records. Refine the query or check original sources.'
@@ -195,17 +214,24 @@ function callTool(name, input = {}) {
         return `${index + 1}. ${card.id}${card.trust === 'untrusted' ? ' [unverified]' : ''} [${card.status}] · ${card.title}${preview ? ` · ${preview}` : ''}\n   ${memoryEvidenceLabel(card)}${event}`
       })
       let text = `${header}\n${lines.join('\n')}`
+      if (doVerify && result.verification !== undefined) {
+        const v = result.verification
+        text += `\nVerification: status=${v.status}; accepted=${v.accepted}; reason=${v.reason}; acceptedIds=${JSON.stringify(v.acceptedIds)}`
+      }
       if (input.openTop && result.hits.length > 0) {
         const record = engine.open({ id: result.hits[0].id, maxChars: 2000 })
         if (record === undefined) throw new Error(`memory_open: no record ${result.hits[0].id}`)
         text += `\n\nTop result preview (up to 2,000 characters):\n${formatOpenedRecord(record)}`
       }
       const response = textResult(text)
-      if (args.evidenceSearch) {
-        response.structuredContent = { hits: result.hits.map(card => ({
-          id: card.id, status: card.status, scope: card.scope, trust: card.trust,
-          evidence: card.provenance?.evidence ?? null, sourceEvent: card.sourceEvent ?? null,
-        })) }
+      if (args.evidenceSearch || doVerify) {
+        response.structuredContent = {
+          hits: result.hits.map(card => ({
+            id: card.id, status: card.status, scope: card.scope, trust: card.trust,
+            evidence: card.provenance?.evidence ?? null, sourceEvent: card.sourceEvent ?? null,
+          })),
+          ...(doVerify ? { verification: result.verification } : {}),
+        }
       }
       return response
     }
