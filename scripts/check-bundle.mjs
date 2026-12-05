@@ -1,12 +1,6 @@
 /**
- * Verify that the generated bundle modules match their source packages.
- *
- * The bundle under `packages/memex/modules/` is a copy produced by
- * `scripts/build-bundle.mjs`; editing a source package without rebuilding the
- * bundle would make the deployed rows run stale code. This check compares every
- * runtime file and exits non-zero on drift, so it can run before a redeploy.
- *
- * Usage: node scripts/check-bundle.mjs
+ * Verify that the generated bundle modules match their source packages, and
+ * that root DSH bundle descriptors match `packages/memex/*`.
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve, relative } from 'node:path'
@@ -14,9 +8,9 @@ import { fileURLToPath } from 'node:url'
 
 const here = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const packages = join(here, 'packages')
-const modules = join(packages, 'memex', 'modules')
+const bundle = join(packages, 'memex')
+const modules = join(bundle, 'modules')
 
-/** Source package directory → runtime module directory inside the bundle. */
 const MODULES = [
   ['memex-core', 'memory-core'],
   ['memex-seam', 'memory-seam'],
@@ -30,7 +24,6 @@ const MODULES = [
   ['memex-compress', 'memory-compress'],
 ]
 
-/** List runtime files (index.js, lib/**, package.json) of one package directory. */
 function runtimeFiles(directory) {
   const files = []
   const walk = (current) => {
@@ -53,14 +46,6 @@ if (!existsSync(join(modules, 'memory-local'))) {
   process.exit(1)
 }
 
-/**
- * Comparable content for one runtime file.
- *
- * Generated manifests intentionally drop `dependencies` (they point at sibling
- * source directories that do not exist in the bundle layout; runtime resolution
- * uses `bundle/node_modules/@qiuxu/*` links instead), so the comparison ignores
- * that field and compares every other manifest field.
- */
 function comparable(path) {
   const bytes = readFileSync(path)
   if (!path.endsWith('package.json')) return bytes
@@ -96,8 +81,23 @@ for (const [source, runtime] of MODULES) {
   }
 }
 
+for (const descriptor of ['cordis.patch.yml', 'index.js', 'icon.svg', 'locale/en.json', 'locale/zh.json']) {
+  const rootPath = join(here, descriptor)
+  const pkgPath = join(bundle, descriptor)
+  if (!existsSync(rootPath) || !readFileSync(rootPath).equals(readFileSync(pkgPath))) {
+    console.error(`drift: root ${descriptor} differs from packages/memex/${descriptor}`)
+    drift += 1
+  }
+}
+
+const rootManifest = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'))
+if (rootManifest?.dsh?.bundle?.patch !== './cordis.patch.yml') {
+  console.error('drift: root package.json is missing dsh.bundle.patch = "./cordis.patch.yml"')
+  drift += 1
+}
+
 if (drift > 0) {
   console.error(`\n${drift} drift item(s). Run: node scripts/build-bundle.mjs`)
   process.exit(1)
 }
-console.log('bundle modules match their source packages')
+console.log('bundle modules and root DSH descriptors match their source packages')

@@ -1,8 +1,5 @@
-# Generated bundle runtime modules (built by scripts/build-bundle.mjs)
-packages/memex/modules/
-
-# Local install / dependency artifacts
-node_modules/
+# Local workspace symlink artifacts at root
+/node_modules/
 *.log
 __pycache__/
 *.py[cod]

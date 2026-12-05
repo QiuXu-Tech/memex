@@ -1,13 +1,43 @@
 {
-  "name": "@qiuxu/memex-workspace",
+  "name": "@qiuxu/memex",
   "version": "0.66.0",
   "private": true,
-  "description": "Workspace for memex: the agent-agnostic extra-context and traceable evidence layer for AI agents — context core, MCP server, Claude Code / Codex adapters, model profiles, offline harness and benchmarks.",
+  "description": "DeepSeek Harness (Cordis) plugin bundle for Memex: sticky L2/L3 extra-context archives, SQLite + FTS5 hybrid recall, opt-in 4-state evidence verification, lossless cold tier, and Web panel.",
   "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./local": "./packages/memex/modules/memory-local/index.js",
+    "./checkpoint": "./packages/memex/modules/memory-checkpoint/index.js",
+    "./tools": "./packages/memex/modules/memory-tool/index.js",
+    "./commands": "./packages/memex/modules/memory-command/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./api": "./packages/memex/modules/memory-api/index.js",
+    "./ui": "./packages/memex/modules/memory-ui/index.js",
+    "./evict": "./packages/memex/modules/memory-evict/index.js",
+    "./compress": "./packages/memex/modules/memory-compress/index.js",
+    "./core": "./packages/memex/modules/memory-core/index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "packages/memex/modules",
+    "packages/memex/node_modules"
+  ],
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "dsh": ">=0.2.1-rc.3 <0.2.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "scripts": {
+    "postinstall": "node -e \"import('node:fs').then(fs=>{if(fs.existsSync('scripts/build-bundle.mjs'))import('./scripts/build-bundle.mjs')})\"",
     "bootstrap": "sh scripts/link-workspace.sh",
     "build": "node scripts/build-bundle.mjs",
     "check": "node scripts/check-bundle.mjs",
