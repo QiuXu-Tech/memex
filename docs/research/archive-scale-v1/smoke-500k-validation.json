@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "archive-scale-v1-report-1.0",
+  "generatedAtUtc": "2026-12-05T18:33:17.093Z",
+  "gitCommit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
+  "nodeVersion": "v24.23.0",
+  "tokenizerEstimate": "Memex profile estimateTokens (ceil(chars/4))",
+  "preset": "smoke",
+  "isCalibrationSmoke": true,
+  "hardware": {
+    "cpuModel": "Intel(R) Xeon(R) Platinum 8481C",
+    "cpuCores": 2,
+    "totalRamGiB": 7.76
+  },
+  "corpus": {
+    "targetVisibleTokens": 500000,
+    "actualVisibleTokens": 501001,
+    "visibleRecords": 811,
+    "coldRecords": 409,
+    "uniqueBodiesVerified": 783,
+    "buildMs": 1451.26,
+    "coldReopenStartupMs": 8.45
+  },
+  "storageBytes": {
+    "sqliteIndexAndWalBytes": 8761344,
+    "sqliteIndexMiB": 8.36,
+    "totalStoreLogicalBytes": 11352849,
+    "totalStoreMiB": 10.83,
+    "peakProcessRssMiB": 383.01
+  },
+  "integrityChecks": {
+    "sampledReadbackSha256Verified": 24,
+    "crossWorkspaceDenied": true,
+    "crossSessionDenied": true,
+    "v066RowidTieBreakVerified": true
+  },
+  "incrementalWrites": {
+    "count": 30,
+    "p50Ms": 0.739,
+    "p95Ms": 1.14,
+    "p99Ms": 1.433
+  },
+  "concurrencyMatrix": {
+    "evidenceUnscoped": [
+      {
+        "concurrency": 1,
+        "totalQueries": 24,
+        "accuracy": 0.9167,
+        "wallMs": 193.07,
+        "qps": 124.31,
+        "p50Ms": 6.193,
+        "p95Ms": 7.227,
+        "p99Ms": 8.42
+      },
+      {
+        "concurrency": 4,
+        "totalQueries": 96,
+        "accuracy": 0.9167,
+        "wallMs": 405.16,
+        "qps": 236.94,
+        "p50Ms": 9.543,
+        "p95Ms": 19.037,
+        "p99Ms": 33.585
+      },
+      {
+        "concurrency": 16,
+        "totalQueries": 384,
+        "accuracy": 0.9167,
+        "wallMs": 1814.25,
+        "qps": 211.66,
+        "p50Ms": 51.951,
+        "p95Ms": 104.716,
+        "p99Ms": 147.717
+      }
+    ],
+    "evidenceSourceScopedV066": [
+      {
+        "concurrency": 1,
+        "totalQueries": 24,
+        "accuracy": 0.9583,
+        "wallMs": 79.83,
+        "qps": 300.64,
+        "p50Ms": 0.93,
+        "p95Ms": 2.614,
+        "p99Ms": 3.06
+      },
+      {
+        "concurrency": 4,
+        "totalQueries": 96,
+        "accuracy": 0.9583,
+        "wallMs": 183.71,
+        "qps": 522.56,
+        "p50Ms": 1.069,
+        "p95Ms": 7.337,
+        "p99Ms": 11.948
+      },
+      {
+        "concurrency": 16,
+        "totalQueries": 384,
+        "accuracy": 0.9583,
+        "wallMs": 771.06,
+        "qps": 498.02,
+        "p50Ms": 6.93,
+        "p95Ms": 28.362,
+        "p99Ms": 48.931
+      }
+    ],
+    "evidenceScopedPlusR1Verify": [
+      {
+        "concurrency": 1,
+        "totalQueries": 24,
+        "accuracy": 1,
+        "wallMs": 98.9,
+        "qps": 242.66,
+        "p50Ms": 1.295,
+        "p95Ms": 4.624,
+        "p99Ms": 6.738
+      },
+      {
+        "concurrency": 4,
+        "totalQueries": 96,
+        "accuracy": 1,
+        "wallMs": 226.66,
+        "qps": 423.54,
+        "p50Ms": 1.828,
+        "p95Ms": 10.18,
+        "p99Ms": 27.098
+      },
+      {
+        "concurrency": 16,
+        "totalQueries": 384,
+        "accuracy": 1,
+        "wallMs": 977.81,
+        "qps": 392.71,
+        "p50Ms": 13.579,
+        "p95Ms": 48.505,
+        "p99Ms": 71.331
+      }
+    ]
+  }
+}
