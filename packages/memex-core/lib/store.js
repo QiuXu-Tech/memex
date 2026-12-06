@@ -798,7 +798,7 @@ export class LocalStoreCore {
       // Unknown or legacy metadata is not an expiry claim. New evidence uses
       // canonical UTC timestamps; normalize dates to reject malformed historical values.
       clauses.push(`(typeof(${source}) != 'text' OR trim(${source}) = '' OR typeof(${expiry}) != 'text' OR ${expiry} NOT GLOB '????-??-??T??:??:??.???Z' OR strftime('%Y-%m-%dT%H:%M:%fZ', julianday(${expiry})) IS NOT ${expiry} OR ${expiry} > ?)`)
-      params.push(new Date().toISOString())
+      params.push(typeof filter.asOfIso === 'string' && filter.asOfIso ? filter.asOfIso : new Date().toISOString())
     }
     if (filter.source !== undefined) { clauses.push(`${evidence('source')} = ?`); params.push(typeof filter.source === 'string' ? filter.source.trim() : filter.source) }
     if (filter.version !== undefined) { clauses.push(`${evidence('version')} = ?`); params.push(typeof filter.version === 'string' ? filter.version.trim() : filter.version) }

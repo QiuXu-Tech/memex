@@ -60,8 +60,9 @@ test('R1 historical regressions: Marigold Narrows and Indigo Lantern reject dist
     provenance: { evidence: { source: 'synthetic://indigo/private-waiver', version: 'rev-6' } },
   })
 
-  // 1. Marigold Narrows: lexical distractors exist, C0 falsely accepts, C2 rejects as insufficient (missing_entity)
-  const marigoldC0 = engine.search({
+  // 1. Marigold Narrows: lexical distractors exist, C0 ablation falsely accepts, C2 rejects as insufficient (missing_entity)
+  const evalEngine = openEngine({ allowEvalModes: true })
+  const marigoldC0 = evalEngine.search({
     query: 'Marigold Narrows post recovery confirmation signature',
     evidenceSearch: true,
     verifyEvidence: true,

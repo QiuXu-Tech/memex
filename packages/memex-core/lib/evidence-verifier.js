@@ -1,37 +1,24 @@
 /**
- * Opt-in unscoped evidence verification and abstention layer (R1 / v0.67 candidate).
+ * Opt-in unscoped evidence verification and abstention layer (v0.67 contract).
  *
  * Separates candidate retrieval ("records lexically related to the query") from
  * evidence acceptance ("opened record verifies entity identity, scope, validity,
  * completeness, and claim-predicate support without active conflict").
  *
- * Status contract:
- *  - `supported`: >=1 visible, active, non-expired, complete record supports the
- *    queried entity and claim predicates without unresolved active conflict.
- *  - `ambiguous`: >=2 visible, active, non-expired supporting records conflict
- *    in version or asserted value without supersession.
- *  - `stale`: matching entity evidence exists in visible scope only in expired,
- *    superseded, or explicitly revoked/withdrawn state.
- *  - `insufficient`: candidates are empty or fail entity identity, near-name
- *    boundaries, scope/environment qualifiers, completeness, or predicate support.
- *
  * @module @qiuxu/memex-core/evidence-verifier
  */
 import { readFileSync } from 'node:fs'
 import { estimateTokens, memoryQueryTerms } from '../index.js'
+import { EVIDENCE_VERIFY_MODES, normalizeEvidenceQuery } from './evidence-query.js'
 import { recordBodyFromFile } from './store.js'
+
+export { EVIDENCE_VERIFY_MODES }
 
 export const EVIDENCE_VERIFICATION_STATUSES = Object.freeze([
   'supported',
   'ambiguous',
   'insufficient',
   'stale',
-])
-
-export const EVIDENCE_VERIFY_MODES = Object.freeze([
-  'c0_retrieval_only',
-  'c1_entity_scope',
-  'c2_full_verification',
 ])
 
 const MAX_ACTIVE_BODY_READS = 3
@@ -358,36 +345,44 @@ function isRecordIncomplete(card, body) {
   return false
 }
 
-function isRecordRevokedOrExpired(card, body, asOfMs) {
-  if (card?.status === 'superseded') return { stale: true, reason: 'superseded_only' }
+function evaluateTemporalAndRevocation(card, body, asOfMs, explicitAsOf) {
+  if (card?.status === 'superseded') return { state: 'stale', reason: 'superseded_only' }
   const ev = card?.provenance?.evidence
-  if (ev?.revoked === true) return { stale: true, reason: 'revoked_evidence' }
-  if (typeof ev?.validUntil === 'string') {
-    const expiry = Date.parse(ev.validUntil)
-    if (Number.isFinite(expiry) && expiry <= asOfMs) return { stale: true, reason: 'expired_evidence' }
+  if (card?.provenance?.revoked === true || ev?.revoked === true) {
+    const revTime = typeof ev?.revokedAt === 'string' ? Date.parse(ev.revokedAt) : NaN
+    if (!Number.isFinite(revTime) || revTime <= asOfMs) {
+      return { state: 'stale', reason: 'revoked_evidence' }
+    }
   }
   const receipt = parseStructuredReceipt(body)
-  if (receipt) {
-    if (receipt.status === 'revoked' || receipt.status === 'withdrawn' || receipt.status === 'rescinded') {
-      return { stale: true, reason: 'revoked_evidence' }
-    }
-    if (typeof receipt.expiresAt === 'string') {
-      const exp = Date.parse(receipt.expiresAt)
-      if (Number.isFinite(exp) && exp <= asOfMs) return { stale: true, reason: 'expired_evidence' }
-    }
+  if (receipt && (receipt.status === 'revoked' || receipt.status === 'withdrawn' || receipt.status === 'rescinded')) {
+    return { state: 'stale', reason: 'revoked_evidence' }
   }
   const fullText = `${card?.title ?? ''}\n${card?.summary ?? ''}\n${body ?? ''}`
   if (REVOCATION_PATTERNS.some((re) => re.test(fullText))) {
-    return { stale: true, reason: 'revoked_evidence' }
+    return { state: 'stale', reason: 'revoked_evidence' }
   }
-  return { stale: false, reason: null }
+  if (typeof ev?.observedAt === 'string') {
+    const obsMs = Date.parse(ev.observedAt)
+    if (Number.isFinite(obsMs) && obsMs > asOfMs) {
+      return { state: 'not_effective_yet', reason: 'not_yet_observed_at_as_of' }
+    }
+  } else if (explicitAsOf && typeof card?.createdAt === 'number' && card.createdAt > asOfMs + 1000) {
+    return { state: 'not_effective_yet', reason: 'insufficient_historical_timestamp' }
+  }
+  if (typeof ev?.validUntil === 'string') {
+    const expiry = Date.parse(ev.validUntil)
+    if (Number.isFinite(expiry) && expiry <= asOfMs) return { state: 'stale', reason: 'expired_evidence' }
+  }
+  if (receipt && typeof receipt.expiresAt === 'string') {
+    const exp = Date.parse(receipt.expiresAt)
+    if (Number.isFinite(exp) && exp <= asOfMs) return { state: 'stale', reason: 'expired_evidence' }
+  }
+  return { state: 'valid', reason: null }
 }
 
-function checkEntityAndScope(card, body, parsed, request) {
-  if (request.source !== undefined && card?.provenance?.evidence?.source !== request.source.trim()) {
-    return { ok: false, reason: 'scope_or_version_mismatch' }
-  }
-  if (request.version !== undefined && card?.provenance?.evidence?.version !== request.version.trim()) {
+function checkEntityAndScope(card, body, parsed, normalizedQuery) {
+  if (!normalizedQuery.matchesCardFilter(card)) {
     return { ok: false, reason: 'scope_or_version_mismatch' }
   }
 
@@ -470,8 +465,19 @@ function checkPredicatesAndCompleteness(card, body, parsed, fullText, lower) {
   return { ok: true, reason: null }
 }
 
-function hasActiveConflict(supportedRecords) {
-  if (supportedRecords.length <= 1) return false
+export function detectActiveConflict(supportedRecords) {
+  // C03: Explicit single-record unresolved conflict MUST NOT be bypassed by count <= 1!
+  for (const item of supportedRecords) {
+    if (item.card?.provenance?.conflictUnresolved === true) {
+      return { conflict: true, reason: 'unresolved_record_conflict', conflictIds: [item.card.id] }
+    }
+    const receipt = parseStructuredReceipt(item.body)
+    if (receipt?.conflictUnresolved === true) {
+      return { conflict: true, reason: 'unresolved_record_conflict', conflictIds: [item.card.id] }
+    }
+  }
+  if (supportedRecords.length <= 1) return { conflict: false, reason: null, conflictIds: [] }
+
   const supersededIds = new Set()
   for (const item of supportedRecords) {
     const sup = item.card?.links?.supersedes
@@ -479,7 +485,7 @@ function hasActiveConflict(supportedRecords) {
     else if (typeof sup === 'string' && sup) supersededIds.add(sup)
   }
   const active = supportedRecords.filter((item) => !supersededIds.has(item.card.id))
-  if (active.length <= 1) return false
+  if (active.length <= 1) return { conflict: false, reason: null, conflictIds: [] }
 
   const bySource = new Map()
   for (const item of active) {
@@ -489,31 +495,43 @@ function hasActiveConflict(supportedRecords) {
       const versions = bySource.get(src) ?? new Set()
       versions.add(ver)
       bySource.set(src, versions)
-      if (versions.size > 1) return true
+      if (versions.size > 1) {
+        return { conflict: true, reason: 'conflicting_active_records', conflictIds: active.map((a) => a.card.id) }
+      }
     }
-    if (item.card?.provenance?.conflictUnresolved === true) return true
   }
 
   const receipts = active.map((item) => parseStructuredReceipt(item.body)).filter(Boolean)
   if (receipts.length >= 2) {
     const signatures = new Set(receipts.map((r) => JSON.stringify([r.version ?? null, r.status ?? null, r.value ?? null])))
-    if (signatures.size > 1) return true
+    if (signatures.size > 1) {
+      return { conflict: true, reason: 'conflicting_active_records', conflictIds: active.map((a) => a.card.id) }
+    }
   }
-  return false
+  return { conflict: false, reason: null, conflictIds: [] }
 }
 
-export function verifySearchEvidence({ store, visibility, request, hits }) {
-  const mode = EVIDENCE_VERIFY_MODES.includes(request.verifyMode) ? request.verifyMode : 'c2_full_verification'
-  const candidateIds = hits.map((h) => h.id)
+export function verifySearchEvidence({ store, visibility, request, normalizedQuery, allowEvalModes = false, hits }) {
+  const q = normalizedQuery ?? normalizeEvidenceQuery({ ...request, verifyEvidence: true }, { visibility, allowEvalModes })
+  const mode = q.verifyMode
+  const retrievedCandidateIds = hits.filter((h) => q.matchesCardFilter(h)).map((h) => h.id)
+  const baseCoverage = { complete: true, budgetExhausted: false, conflictProbeComplete: mode === 'c2_full_verification' }
 
   if (mode === 'c0_retrieval_only') {
-    const top = hits[0]
+    const visibleHits = hits.filter((h) => q.matchesCardFilter(h))
+    const top = visibleHits[0]
     return {
       mode,
+      verificationLevel: q.verificationLevel,
+      evaluatedAt: q.asOfIso,
       status: top ? 'supported' : 'insufficient',
       accepted: Boolean(top),
       acceptedIds: top ? [top.id] : [],
-      candidateIds,
+      returnedAcceptedIds: top ? [top.id] : [],
+      retrievedCandidateIds,
+      rescuedIds: [],
+      candidateIds: retrievedCandidateIds,
+      coverage: { complete: false, budgetExhausted: false, conflictProbeComplete: false },
       reason: top ? 'retrieval_hit_unverified' : 'no_candidates',
       inspectedCount: top ? 1 : 0,
       bytesRead: 0,
@@ -522,13 +540,11 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     }
   }
 
-  const asOfMs = typeof request.asOf === 'string' && Number.isFinite(Date.parse(request.asOf))
-    ? Date.parse(request.asOf)
-    : Date.now()
-  const parsed = analyzeEvidenceQuery(request.query)
+  const parsed = analyzeEvidenceQuery(q.query)
 
   let bytesRead = 0
   let inspectedCount = 0
+  let budgetExhausted = false
   const supported = []
   const staleMatches = []
   const failureReasons = []
@@ -541,7 +557,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
       bytesRead += Buffer.byteLength(raw, 'utf8')
       return recordBodyFromFile(raw)
     } catch {
-      const rec = store.get(card.id, visibility)
+      const rec = store.get(card.id, q.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false }))
       const body = rec?.body ?? ''
       bytesRead += Buffer.byteLength(body, 'utf8')
       return body
@@ -550,11 +566,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
   const evaluateCandidate = (card, forceRead = false) => {
     if (inspectedIds.has(card.id)) return
-    if (request.source !== undefined && card?.provenance?.evidence?.source !== request.source.trim()) {
-      failureReasons.push('scope_or_version_mismatch')
-      return
-    }
-    if (request.version !== undefined && card?.provenance?.evidence?.version !== request.version.trim()) {
+    if (!q.matchesCardFilter(card)) {
       failureReasons.push('scope_or_version_mismatch')
       return
     }
@@ -571,6 +583,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     if (!forceRead && (supported.length === 0
       ? (!headerPromising || inspectedCount >= MAX_PROMISING_HEADER_READS)
       : (!headerPromising && !sameSourceAsSupported))) {
+      if (inspectedCount >= MAX_PROMISING_HEADER_READS) budgetExhausted = true
       failureReasons.push('missing_entity')
       return
     }
@@ -579,7 +592,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     const body = readCandidateBody(card)
     inspectedCount += 1
 
-    const entityScope = checkEntityAndScope(card, body, parsed, request)
+    const entityScope = checkEntityAndScope(card, body, parsed, q)
     if (!entityScope.ok) {
       failureReasons.push(entityScope.reason)
       return
@@ -592,13 +605,17 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
     const topicMatch = hasPredicateTopicCoverage(entityScope.lower, parsed)
 
-    if (request.includeExpired !== true) {
-      const temporal = isRecordRevokedOrExpired(card, body, asOfMs)
-      if (temporal.stale) {
-        if (topicMatch) staleMatches.push({ id: card.id, reason: temporal.reason })
-        else failureReasons.push('partial_evidence')
-        return
-      }
+    // C02 & C04: Revocation and temporal validity at canonical asOfMs ALWAYS run,
+    // even when includeExpired=true allows displaying historical candidates!
+    const temporal = evaluateTemporalAndRevocation(card, body, q.asOfMs, q.explicitAsOf)
+    if (temporal.state === 'stale') {
+      if (topicMatch) staleMatches.push({ id: card.id, reason: temporal.reason })
+      else failureReasons.push('partial_evidence')
+      return
+    }
+    if (temporal.state === 'not_effective_yet') {
+      failureReasons.push(temporal.reason)
+      return
     }
 
     const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
@@ -612,14 +629,11 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
   const hasExplicitEntityTarget = parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0
   for (let i = 0; i < hits.length; i += 1) {
-    // When no explicit entity/anchor/subject exists, read top MAX_ACTIVE_BODY_READS unconditionally;
-    // when an explicit entity/anchor exists, read rank-0 unconditionally and others when headerPromising.
     const forceRead = !hasExplicitEntityTarget ? (i < MAX_ACTIVE_BODY_READS && supported.length === 0) : (i === 0 && supported.length === 0)
     evaluateCandidate(hits[i], forceRead)
   }
 
-  // Fast FTS5 conjunction entity rescue (~0.05 ms; zero full-table or file-fallback scan):
-  // rescues entity records whose predicate lives deep in a log body and got crowded out of flat OR FTS.
+  // Fast FTS5 conjunction entity rescue using the FULL normalized filter (kind, status, source, version, visibility, asOfIso) BEFORE LIMIT!
   const entityTerms = [
     ...parsed.entities.flatMap((e) => e.tokens),
     ...parsed.subjectTerms,
@@ -627,13 +641,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
   if (mode === 'c2_full_verification' && supported.length === 0 && entityTerms.length > 0) {
     const db = store.database()
-    const { clauses, params } = store.workspaceClause({
-      ...visibility,
-      excludeSuperseded: true,
-      excludeExpired: request.includeExpired !== true,
-      ...(request.source === undefined ? {} : { source: request.source }),
-      ...(request.version === undefined ? {} : { version: request.version }),
-    }, { alias: 'r.' })
+    const { clauses, params } = store.workspaceClause(q.toStoreFilter(), { alias: 'r.' })
     const ftsEligible = entityTerms.filter((t) => Array.from(t).length >= 3)
     let rescueRows = []
     if (ftsEligible.length > 0) {
@@ -656,33 +664,59 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     }
   }
 
+  const rescuedIds = rescuedCards.map((c) => c.id)
+
   if (supported.length > 0) {
-    if (mode === 'c2_full_verification' && hasActiveConflict(supported)) {
-      return {
-        mode,
-        status: 'ambiguous',
-        accepted: false,
-        acceptedIds: [],
-        conflictIds: supported.map((s) => s.card.id),
-        candidateIds,
-        reason: 'conflicting_active_records',
-        inspectedCount,
-        bytesRead,
-        evidenceTokens: 0,
-        rescuedCards: [],
+    if (mode === 'c2_full_verification') {
+      const conflictCheck = detectActiveConflict(supported)
+      if (conflictCheck.conflict) {
+        return {
+          mode,
+          verificationLevel: q.verificationLevel,
+          evaluatedAt: q.asOfIso,
+          status: 'ambiguous',
+          accepted: false,
+          acceptedIds: [],
+          returnedAcceptedIds: [],
+          retrievedCandidateIds,
+          rescuedIds: [],
+          conflictIds: conflictCheck.conflictIds,
+          candidateIds: retrievedCandidateIds,
+          coverage: { complete: true, budgetExhausted: false, conflictProbeComplete: true },
+          reason: conflictCheck.reason,
+          inspectedCount,
+          bytesRead,
+          evidenceTokens: 0,
+          rescuedCards: [],
+        }
       }
     }
-    const primary = supported[0]
+    const coverage = {
+      complete: mode === 'c2_full_verification',
+      budgetExhausted: false,
+      conflictProbeComplete: mode === 'c2_full_verification',
+    }
+    const acceptedIds = supported.map((s) => s.card.id)
+    const totalEvidenceTokens = supported.reduce(
+      (sum, item) => sum + estimateTokens(`${item.card.title}\n${item.body}`),
+      0,
+    )
     return {
       mode,
+      verificationLevel: q.verificationLevel,
+      evaluatedAt: q.asOfIso,
       status: 'supported',
-      accepted: true,
-      acceptedIds: supported.map((s) => s.card.id),
-      candidateIds,
+      accepted: mode === 'c2_full_verification' ? (coverage.complete && coverage.conflictProbeComplete) : true,
+      acceptedIds,
+      returnedAcceptedIds: acceptedIds.filter((id) => retrievedCandidateIds.includes(id)),
+      retrievedCandidateIds,
+      rescuedIds,
+      candidateIds: retrievedCandidateIds,
+      coverage,
       reason: 'verified_support',
       inspectedCount,
       bytesRead,
-      evidenceTokens: estimateTokens(`${primary.card.title}\n${primary.body}`),
+      evidenceTokens: totalEvidenceTokens,
       rescuedCards,
     }
   }
@@ -690,11 +724,17 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
   if (staleMatches.length > 0) {
     return {
       mode,
+      verificationLevel: q.verificationLevel,
+      evaluatedAt: q.asOfIso,
       status: 'stale',
       accepted: false,
       acceptedIds: [],
+      returnedAcceptedIds: [],
+      retrievedCandidateIds,
+      rescuedIds: [],
       staleIds: staleMatches.map((s) => s.id),
-      candidateIds,
+      candidateIds: retrievedCandidateIds,
+      coverage: { ...baseCoverage, budgetExhausted },
       reason: staleMatches[0].reason,
       inspectedCount,
       bytesRead,
@@ -703,7 +743,8 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     }
   }
 
-  if (mode === 'c2_full_verification' && request.includeExpired !== true && (parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0)) {
+  // Historical stale probe using full normalized filter (preserving kind/status/source/version/visibility) BEFORE LIMIT!
+  if (mode === 'c2_full_verification' && !q.includeExpired && (parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0)) {
     const probeTerms = [
       ...parsed.entities.flatMap((e) => e.tokens),
       ...parsed.anchors,
@@ -712,14 +753,14 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
     if (probeTerms.length > 0) {
       const db = store.database()
-      const { clauses, params } = store.workspaceClause({
-        ...visibility,
-        excludeSuperseded: false,
-        excludeExpired: false,
-        ...(request.source === undefined ? {} : { source: request.source }),
-        ...(request.version === undefined ? {} : { version: request.version }),
-      }, { alias: 'r.' })
-      const nowIso = new Date(asOfMs).toISOString()
+      const { clauses, params } = store.workspaceClause(
+        q.toStoreFilter({
+          excludeSuperseded: false,
+          excludeExpired: false,
+          includeExpired: true,
+        }),
+        { alias: 'r.' },
+      )
       const staleClause = `(r.status = 'superseded' OR (json_valid(r.provenance_json) AND typeof(json_extract(r.provenance_json, '$.evidence.validUntil')) = 'text' AND json_extract(r.provenance_json, '$.evidence.validUntil') <= ?))`
       const ftsEligible = probeTerms.filter((t) => Array.from(t).length >= 3)
       let probeRows
@@ -727,29 +768,38 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
         const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
         const whereSql = [...clauses, staleClause].map((c) => `AND ${c}`).join(' ')
         const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_STALE_PROBE_ROWS}`
-        probeRows = prepareCached(db, sql).all(ftsExpr, ...params, nowIso)
+        probeRows = prepareCached(db, sql).all(ftsExpr, ...params, q.asOfIso)
       } else {
         const termClause = probeTerms.map(() => '(r.title LIKE ? OR r.summary LIKE ?)').join(' AND ')
         const whereSql = [...clauses, staleClause, termClause].join(' AND ')
         const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_STALE_PROBE_ROWS}`
-        probeRows = prepareCached(db, sql).all(...params, nowIso, ...probeTerms.flatMap((t) => [`%${t}%`, `%${t}%`]))
+        probeRows = prepareCached(db, sql).all(...params, q.asOfIso, ...probeTerms.flatMap((t) => [`%${t}%`, `%${t}%`]))
       }
       for (const row of probeRows) {
         const card = store.cardFromRow(row)
+        if (!q.matchesCardFilter(card)) continue
         const body = readCandidateBody(card)
         inspectedCount += 1
-        const entityScope = checkEntityAndScope(card, body, parsed, request)
+        const entityScope = checkEntityAndScope(card, body, parsed, q)
         if (!entityScope.ok) continue
         const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
         if (!predCheck.ok) continue
+        const temporal = evaluateTemporalAndRevocation(card, body, q.asOfMs, q.explicitAsOf)
+        if (temporal.state !== 'stale') continue
         return {
           mode,
+          verificationLevel: q.verificationLevel,
+          evaluatedAt: q.asOfIso,
           status: 'stale',
           accepted: false,
           acceptedIds: [],
+          returnedAcceptedIds: [],
+          retrievedCandidateIds,
+          rescuedIds: [],
           staleIds: [card.id],
-          candidateIds,
-          reason: card.status === 'superseded' ? 'superseded_only' : 'expired_evidence',
+          candidateIds: retrievedCandidateIds,
+          coverage: { ...baseCoverage, budgetExhausted },
+          reason: temporal.reason,
           inspectedCount,
           bytesRead,
           evidenceTokens: 0,
@@ -762,6 +812,8 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
   const priority = [
     'truncated_or_incomplete',
     'partial_evidence',
+    'not_yet_observed_at_as_of',
+    'insufficient_historical_timestamp',
     'scope_or_version_mismatch',
     'missing_quoted_literal',
     'near_name_mismatch',
@@ -773,10 +825,16 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
   return {
     mode,
+    verificationLevel: q.verificationLevel,
+    evaluatedAt: q.asOfIso,
     status: 'insufficient',
     accepted: false,
     acceptedIds: [],
-    candidateIds,
+    returnedAcceptedIds: [],
+    retrievedCandidateIds,
+    rescuedIds: [],
+    candidateIds: retrievedCandidateIds,
+    coverage: { complete: !budgetExhausted, budgetExhausted, conflictProbeComplete: mode === 'c2_full_verification' },
     reason: chosenReason,
     inspectedCount,
     bytesRead,

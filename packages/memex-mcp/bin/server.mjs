@@ -23,7 +23,7 @@ const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 const PROTOCOL = '2024-11-05'
 
 function parseArgs(argv) {
-  const args = { root: defaultMemoryRoot(), levels: undefined, model: '', agent: 'mcp-client', session: undefined, cwd: process.cwd(), capacity: undefined, sessionCapacity: undefined, allTools: false, evidenceVerify: false, verifyMode: undefined }
+  const args = { root: defaultMemoryRoot(), levels: undefined, model: '', agent: 'mcp-client', session: undefined, cwd: process.cwd(), capacity: undefined, sessionCapacity: undefined, allTools: false, evidenceSearch: false, evidenceVerify: false, verifyMode: undefined, allowEvalModes: false }
   for (let index = 2; index < argv.length; index += 1) {
     const token = argv[index]
     const next = () => argv[++index]
@@ -38,13 +38,14 @@ function parseArgs(argv) {
     else if (token === '--evidence-search') args.evidenceSearch = true
     else if (token === '--evidence-verify') args.evidenceVerify = true
     else if (token === '--verify-mode') args.verifyMode = next()
+    else if (token === '--allow-eval-modes') args.allowEvalModes = true
     else if (token === '--all-tools') args.allTools = true
     else if (token === '--list-profiles') {
       process.stderr.write(`${RECOMMENDED_PROFILES.mcp.join('\n')}\n`)
       process.exit(0)
     }
     else if (token === '--help' || token === '-h') {
-      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--evidence-search] [--evidence-verify] [--verify-mode MODE]\n')
+      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--evidence-search] [--evidence-verify] [--verify-mode MODE] [--allow-eval-modes]\n')
       process.stderr.write(`Recommended --model values: ${RECOMMENDED_PROFILES.mcp.join(', ')}\n`)
       process.exit(0)
     }
@@ -62,6 +63,7 @@ const engine = new AgentMemory({
   agent: args.agent,
   capacityTokens: args.capacity,
   sessionCapacityTokens: args.sessionCapacity,
+  allowEvalModes: args.allowEvalModes,
 })
 const profile = engine.profile
 
@@ -87,7 +89,8 @@ const TOOLS = [
       openTop: { type: 'boolean', description: 'Include up to 2,000 characters from the top-ranked record; use only when the first hit is likely to be relevant.' },
       sourceEvents: { type: 'boolean', description: 'For the first eight visible hits, show a matching original captured event locator usable with memory_open. Archived events can contain unverified claims.' },
       verifyEvidence: { type: 'boolean', description: 'Opt-in: distinguish candidate retrieval from claim-supporting evidence acceptance (supported/ambiguous/insufficient/stale).' },
-      verifyMode: { type: 'string', enum: EVIDENCE_VERIFY_MODES, description: 'Optional pre-registered verification mode when verifyEvidence is enabled.' },
+      asOf: { type: 'string', description: 'Optional canonical UTC ISO timestamp (YYYY-MM-DDTHH:MM:SS.sssZ) for point-in-time evaluation.' },
+      ...(args.allowEvalModes ? { verifyMode: { type: 'string', enum: EVIDENCE_VERIFY_MODES, description: 'Research-only ablation mode (requires --allow-eval-modes).' } } : {}),
     },
     required: ['query'],
   }),
@@ -200,6 +203,7 @@ function callTool(name, input = {}) {
         includeExpired: input.includeExpired,
         sourceEvents: input.sourceEvents,
         evidenceSearch: args.evidenceSearch === true,
+        asOf: input.asOf,
         verifyEvidence: doVerify,
         verifyMode: input.verifyMode ?? args.verifyMode,
       })
