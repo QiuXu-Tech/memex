@@ -19,7 +19,8 @@
     "./context-kv": "./lib/context-kv.js",
     "./context-kv-host": "./lib/context-kv-host.js",
     "./evidence-query": "./lib/evidence-query.js",
-    "./evidence-query-plan": "./lib/evidence-query-plan.js"
+    "./evidence-query-plan": "./lib/evidence-query-plan.js",
+    "./evidence-reader": "./lib/evidence-reader.js"
   },
   "files": [
     "index.js",

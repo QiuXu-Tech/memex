@@ -906,7 +906,15 @@ export class LocalStoreCore {
         const matches = text => boundary.every(pattern => pattern.test(text)) && phrases.every(phrase => text.includes(phrase))
         let text = metadata
         if (!matches(text)) {
-          text += '\n' + recordBodyFromFile(readFileSync(row.path, 'utf8')).toLowerCase()
+          let bodyText = ''
+          if (query._reader) {
+            const readRes = query._reader.read(row.id, { phase: 'retrieval' })
+            if (readRes.status !== 'ok') continue
+            bodyText = readRes.body
+          } else {
+            bodyText = recordBodyFromFile(readFileSync(row.path, 'utf8'))
+          }
+          text += '\n' + bodyText.toLowerCase()
           if (!matches(text)) continue
         }
         const score = terms.reduce((n, term) => n + 3 * Number(title.includes(term)) + Number(text.includes(term)), 0)
@@ -1456,7 +1464,8 @@ export class LocalStoreCore {
       const abstract = abstractOfBody(recordBodyFromFile(readFileSync(row.path, 'utf8')))
       const preferred = join(this.root, 'cold', row.workspace_key, id + '.md')
       const target = stage('move', id, row.path, preferred).path
-      db.prepare('UPDATE records SET cold = 1, path = ?, updated_at = ?, abstract = ? WHERE id = ?').run(target, Date.now(), abstract, id)
+      const nextRev = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
+      db.prepare('UPDATE records SET cold = 1, path = ?, updated_at = ?, abstract = ?, revision = ? WHERE id = ?').run(target, Date.now(), abstract, nextRev, id)
       db.prepare('UPDATE records_fts SET abstract = ? WHERE rowid = (SELECT rowid FROM records WHERE id = ?)').run(abstract, id)
       return this.cardFromRow(db.prepare('SELECT * FROM records WHERE id = ?').get(id))
     }, (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message))
@@ -1476,7 +1485,8 @@ export class LocalStoreCore {
       if (!existsSync(row.path)) throw new Error('memory: record file missing; original and candidate files were preserved: ' + row.path)
       const preferred = this.recordPath(row.workspace_key, id)
       const target = stage('move', id, row.path, preferred).path
-      db.prepare("UPDATE records SET cold = 0, path = ?, updated_at = ?, abstract = '' WHERE id = ?").run(target, Date.now(), id)
+      const nextRev = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
+      db.prepare("UPDATE records SET cold = 0, path = ?, updated_at = ?, abstract = '', revision = ? WHERE id = ?").run(target, Date.now(), nextRev, id)
       db.prepare("UPDATE records_fts SET abstract = '' WHERE rowid = (SELECT rowid FROM records WHERE id = ?)").run(id)
       return this.cardFromRow(db.prepare('SELECT * FROM records WHERE id = ?').get(id))
     }, (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message))

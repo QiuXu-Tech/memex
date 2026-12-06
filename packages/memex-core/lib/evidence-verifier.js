@@ -7,10 +7,9 @@
  *
  * @module @qiuxu/memex-core/evidence-verifier
  */
-import { readFileSync } from 'node:fs'
 import { estimateTokens, memoryQueryTerms } from '../index.js'
 import { EVIDENCE_VERIFY_MODES, normalizeEvidenceQuery } from './evidence-query.js'
-import { recordBodyFromFile } from './store.js'
+import { createEvidenceReader } from './evidence-reader.js'
 
 export { EVIDENCE_VERIFY_MODES }
 
@@ -677,7 +676,7 @@ export function detectActiveConflict(supportedRecords, parsed = null) {
   return { conflict: false, reason: null, conflictIds: [] }
 }
 
-export function verifySearchEvidence({ store, visibility, request, normalizedQuery, allowEvalModes = false, hits }) {
+export function verifySearchEvidence({ store, visibility, request, normalizedQuery, allowEvalModes = false, hits, reader: externalReader }) {
   const q = normalizedQuery ?? normalizeEvidenceQuery({ ...request, verifyEvidence: true }, { visibility, allowEvalModes })
   const mode = q.verifyMode
   const retrievedCandidateIds = hits.filter((h) => q.matchesCardFilter(h)).map((h) => h.id)
@@ -707,28 +706,21 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
   }
 
   const parsed = analyzeEvidenceQuery(q.query)
+  const ownsReader = !externalReader
+  const reader = externalReader ?? createEvidenceReader({
+    store,
+    request: q.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false }),
+  })
 
-  let bytesRead = 0
+  try {
   let inspectedCount = 0
   let budgetExhausted = false
+  let conflictProbeIncomplete = false
   const supported = []
   const staleMatches = []
   const failureReasons = []
   const inspectedIds = new Set()
   const rescuedCards = []
-
-  const readCandidateBody = (card) => {
-    try {
-      const raw = readFileSync(card.path, 'utf8')
-      bytesRead += Buffer.byteLength(raw, 'utf8')
-      return recordBodyFromFile(raw)
-    } catch {
-      const rec = store.get(card.id, q.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false }))
-      const body = rec?.body ?? ''
-      bytesRead += Buffer.byteLength(body, 'utf8')
-      return body
-    }
-  }
 
   const evaluateCandidate = (card, forceRead = false) => {
     if (inspectedIds.has(card.id)) return
@@ -755,25 +747,36 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     }
 
     inspectedIds.add(card.id)
-    const body = readCandidateBody(card)
+    const readRes = reader.read(card.id, { phase: 'verification' })
+    if (readRes.status === 'budget_exhausted') {
+      budgetExhausted = true
+      failureReasons.push('verification_budget_exhausted')
+      return
+    }
+    if (readRes.status !== 'ok') {
+      failureReasons.push('unreadable_or_changed_record')
+      return
+    }
+    const freshCard = readRes.card
+    const body = readRes.body
     inspectedCount += 1
 
-    const entityScope = checkEntityAndScope(card, body, parsed, q)
+    const entityScope = checkEntityAndScope(freshCard, body, parsed, q)
     if (!entityScope.ok) {
       failureReasons.push(entityScope.reason)
       return
     }
 
     if (mode === 'c1_entity_scope') {
-      supported.push({ card, body })
+      supported.push({ card: freshCard, body })
       return
     }
 
     const topicMatch = hasPredicateTopicCoverage(entityScope.lower, parsed)
 
-    const temporal = evaluateTemporalAndRevocation(card, body, q.asOfMs, q.explicitAsOf)
+    const temporal = evaluateTemporalAndRevocation(freshCard, body, q.asOfMs, q.explicitAsOf)
     if (temporal.state === 'stale') {
-      if (topicMatch) staleMatches.push({ id: card.id, reason: temporal.reason })
+      if (topicMatch) staleMatches.push({ id: freshCard.id, reason: temporal.reason })
       else failureReasons.push('partial_evidence')
       return
     }
@@ -782,13 +785,13 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       return
     }
 
-    const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
+    const predCheck = checkPredicatesAndCompleteness(freshCard, body, parsed, entityScope.fullText, entityScope.lower)
     if (!predCheck.ok) {
       failureReasons.push(predCheck.reason)
       return
     }
 
-    supported.push({ card, body })
+    supported.push({ card: freshCard, body })
   }
 
   const hasExplicitEntityTarget = parsed.entities.length > 0 || parsed.anchors.length > 0 || parsed.subjectTerms.length > 0
@@ -836,18 +839,39 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     const probeRowsById = new Map()
     const primarySource = supported[0].card?.provenance?.evidence?.source
 
-    if (typeof primarySource === 'string' && primarySource.trim() && q.source === undefined) {
+    const primaryVersion = supported[0].card?.provenance?.evidence?.version
+    if (typeof primarySource === 'string' && primarySource.trim() && q.version === undefined) {
       const { clauses, params } = store.workspaceClause(q.toStoreFilter({ source: primarySource }), { alias: 'r.' })
-      const whereSql = clauses.join(' AND ')
+      const diffVerClause = typeof primaryVersion === 'string' && primaryVersion
+        ? `AND COALESCE(CASE WHEN json_valid(r.provenance_json) THEN json_extract(r.provenance_json, '$.evidence.version') ELSE NULL END, '') != ?`
+        : ''
+      const whereSql = `${clauses.join(' AND ')} ${diffVerClause}`
       const sql = `SELECT r.* FROM records r INDEXED BY records_evidence_source_index WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${probeLimit}`
-      for (const row of prepareCached(db, sql).all(...params)) probeRowsById.set(row.id, row)
+      const runParams = diffVerClause ? [...params, primaryVersion] : params
+      for (const row of prepareCached(db, sql).all(...runParams)) probeRowsById.set(row.id, row)
     }
 
     const ftsEntityTerms = entityTerms.filter((t) => Array.from(t).length >= 3)
     if (probeRowsById.size <= MAX_CONFLICT_PROBE_ROWS && ftsEntityTerms.length > 0) {
       const { clauses, params } = store.workspaceClause(q.toStoreFilter(), { alias: 'r.' })
       const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
-      const ftsExpr = ftsEntityTerms.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
+      const ftsParts = ftsEntityTerms.map((t) => `"${t.replaceAll('"', '""')}"`)
+      for (const qt of parsed.quotes.filter((s) => Array.from(s).length >= 3).slice(0, 2)) {
+        ftsParts.push(`"${qt.replaceAll('"', '""')}"`)
+      }
+      for (const anc of parsed.anchors.filter((s) => Array.from(s).length >= 3).slice(0, 2)) {
+        ftsParts.push(`"${anc.replaceAll('"', '""')}"`)
+      }
+      if (parsed.headGroupIds.length > 0) {
+        const headGrp = parsed.predicateGroups.find((g) => g.groupId === parsed.headGroupIds[0])
+        const syns = headGrp
+          ? (TERM_TO_GROUP.get(headGrp.terms[0].toLowerCase()) ?? headGrp.terms).filter((w) => Array.from(w).length >= 3).slice(0, 8)
+          : []
+        if (syns.length > 0) {
+          ftsParts.push(`(${syns.map((w) => `"${w.replaceAll('"', '""')}"`).join(' OR ')})`)
+        }
+      }
+      const ftsExpr = ftsParts.join(' AND ')
       const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${probeLimit}`
       for (const row of prepareCached(db, sql).all(ftsExpr, ...params)) {
         if (!probeRowsById.has(row.id)) probeRowsById.set(row.id, row)
@@ -869,7 +893,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         coverage: { complete: false, budgetExhausted: true, conflictProbeComplete: false },
         reason: 'conflict_probe_budget_exhausted',
         inspectedCount,
-        bytesRead,
+        bytesRead: reader.stats().verificationLogicalBytes,
         evidenceTokens: 0,
         rescuedCards: [],
       }
@@ -880,6 +904,30 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       const card = store.cardFromRow(row)
       if (!q.matchesCardFilter(card)) continue
       evaluateCandidate(card, true)
+      if (budgetExhausted) {
+        conflictProbeIncomplete = true
+        break
+      }
+    }
+    if (conflictProbeIncomplete) {
+      return {
+        mode,
+        verificationLevel: q.verificationLevel,
+        evaluatedAt: q.asOfIso,
+        status: 'ambiguous',
+        accepted: false,
+        acceptedIds: [],
+        returnedAcceptedIds: [],
+        retrievedCandidateIds,
+        rescuedIds: [],
+        candidateIds: retrievedCandidateIds,
+        coverage: { complete: false, budgetExhausted: true, conflictProbeComplete: false },
+        reason: 'conflict_probe_budget_exhausted',
+        inspectedCount,
+        bytesRead: reader.stats().verificationLogicalBytes,
+        evidenceTokens: 0,
+        rescuedCards: [],
+      }
     }
   }
 
@@ -904,7 +952,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
           coverage: { complete: true, budgetExhausted: false, conflictProbeComplete: true },
           reason: conflictCheck.reason,
           inspectedCount,
-          bytesRead,
+          bytesRead: reader.stats().verificationLogicalBytes,
           evidenceTokens: 0,
           rescuedCards: [],
         }
@@ -934,7 +982,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       coverage,
       reason: 'verified_support',
       inspectedCount,
-      bytesRead,
+      bytesRead: reader.stats().verificationLogicalBytes,
       evidenceTokens: totalEvidenceTokens,
       rescuedCards,
     }
@@ -956,7 +1004,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       coverage: { ...baseCoverage, budgetExhausted },
       reason: staleMatches[0].reason,
       inspectedCount,
-      bytesRead,
+      bytesRead: reader.stats().verificationLogicalBytes,
       evidenceTokens: 0,
       rescuedCards: [],
     }
@@ -996,9 +1044,15 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       for (const row of probeRows) {
         const card = store.cardFromRow(row)
         if (!q.matchesCardFilter(card)) continue
-        const body = readCandidateBody(card)
+        const readRes = reader.read(card.id, { phase: 'verification' })
+        if (readRes.status === 'budget_exhausted') {
+          budgetExhausted = true
+          break
+        }
+        if (readRes.status !== 'ok') continue
+        const body = readRes.body
         inspectedCount += 1
-        const entityScope = checkEntityAndScope(card, body, parsed, q)
+        const entityScope = checkEntityAndScope(readRes.card, body, parsed, q)
         if (!entityScope.ok) continue
         const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
         if (!predCheck.ok) continue
@@ -1019,7 +1073,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
           coverage: { ...baseCoverage, budgetExhausted },
           reason: temporal.reason,
           inspectedCount,
-          bytesRead,
+          bytesRead: reader.stats().verificationLogicalBytes,
           evidenceTokens: 0,
           rescuedCards: [],
         }
@@ -1028,6 +1082,8 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
   }
 
   const priority = [
+    'verification_budget_exhausted',
+    'unreadable_or_changed_record',
     'truncated_or_incomplete',
     'partial_evidence',
     'not_yet_observed_at_as_of',
@@ -1055,8 +1111,11 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     coverage: { complete: !budgetExhausted, budgetExhausted, conflictProbeComplete: mode === 'c2_full_verification' },
     reason: chosenReason,
     inspectedCount,
-    bytesRead,
+    bytesRead: reader.stats().verificationLogicalBytes,
     evidenceTokens: 0,
     rescuedCards: [],
+  }
+  } finally {
+    if (ownsReader) reader.close()
   }
 }

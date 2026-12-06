@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { LocalStoreCore } from './store.js'
 import { materializeStoreContext } from './context-pager.js'
 import { normalizeEvidenceQuery } from './evidence-query.js'
+import { createEvidenceReader } from './evidence-reader.js'
 import { verifySearchEvidence } from './evidence-verifier.js'
 import { contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '../index.js'
 import { profileTokens, resolveModelProfile } from './model-profiles.js'
@@ -101,7 +102,7 @@ export class AgentMemory {
   }
 
   /** Ranked card-level search over the visible levels, with optional opt-in evidence verification. */
-  search({ query, limit, kind, status, source, version, includeExpired, sourceEvents = false, evidenceSearch = false, verifyEvidence = false, verifyMode, asOf } = {}) {
+  search({ query, limit, kind, status, source, version, includeExpired, sourceEvents = false, evidenceSearch = false, verifyEvidence = false, verifyMode, asOf, _readerStatsOut } = {}) {
     if (typeof sourceEvents !== 'boolean') throw new TypeError('memory: sourceEvents must be a boolean')
     if (typeof evidenceSearch !== 'boolean') throw new TypeError('memory: evidenceSearch must be a boolean')
     const normalized = normalizeEvidenceQuery(
@@ -109,49 +110,63 @@ export class AgentMemory {
       { visibility: this.visibilityFilter(), allowEvalModes: this.allowEvalModes },
     )
     const effectiveLimit = limit ?? this.profile.maxSearchResults
-    // When verifyEvidence is enabled with a tight display limit (e.g. limit=1), retrieve
-    // a small verification window (at least 5) so corroborating/conflicting active records
-    // are inspected while still trimming displayed result.hits strictly to effectiveLimit.
     const retrievalLimit = normalized.verifyEvidence ? Math.max(effectiveLimit, 5) : effectiveLimit
-    const result = this.store.search({
-      ...normalized.toStoreFilter(),
-      query: normalized.query,
-      evidenceSearch,
-      limit: retrievalLimit,
-      rerank: this.profile.rerank,
-      maxTerms: this.profile.queryTerms?.maxTerms,
-    })
-    if (normalized.verifyEvidence) {
-      const { rescuedCards = [], ...verification } = verifySearchEvidence({
-        store: this.store,
-        visibility: this.visibilityFilter(),
-        normalizedQuery: normalized,
-        allowEvalModes: this.allowEvalModes,
-        hits: result.hits,
+    const sharedReader = (evidenceSearch || normalized.verifyEvidence)
+      ? createEvidenceReader({
+          store: this.store,
+          request: normalized.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false }),
+        })
+      : undefined
+    let result
+    try {
+      result = this.store.search({
+        ...normalized.toStoreFilter(),
+        query: normalized.query,
+        evidenceSearch,
+        limit: retrievalLimit,
+        rerank: this.profile.rerank,
+        maxTerms: this.profile.queryTerms?.maxTerms,
+        ...(sharedReader ? { _reader: sharedReader } : {}),
       })
-      if (verification.accepted && verification.acceptedIds.length > 0) {
-        const seen = new Set(result.hits.map((h) => h.id))
-        const merged = [...result.hits]
-        for (const card of rescuedCards) {
-          if (!seen.has(card.id) && normalized.matchesCardFilter(card)) {
-            seen.add(card.id)
-            merged.push(card)
+      if (normalized.verifyEvidence) {
+        const { rescuedCards = [], ...verification } = verifySearchEvidence({
+          store: this.store,
+          visibility: this.visibilityFilter(),
+          normalizedQuery: normalized,
+          allowEvalModes: this.allowEvalModes,
+          hits: result.hits,
+          reader: sharedReader,
+        })
+        if (verification.accepted && verification.acceptedIds.length > 0) {
+          const seen = new Set(result.hits.map((h) => h.id))
+          const merged = [...result.hits]
+          for (const card of rescuedCards) {
+            if (!seen.has(card.id) && normalized.matchesCardFilter(card)) {
+              seen.add(card.id)
+              merged.push(card)
+            }
           }
+          const acceptedSet = new Set(verification.acceptedIds)
+          result.hits = [
+            ...merged.filter((h) => acceptedSet.has(h.id)),
+            ...merged.filter((h) => !acceptedSet.has(h.id)),
+          ].slice(0, effectiveLimit)
+        } else {
+          result.hits = result.hits.slice(0, effectiveLimit)
         }
-        const acceptedSet = new Set(verification.acceptedIds)
-        result.hits = [
-          ...merged.filter((h) => acceptedSet.has(h.id)),
-          ...merged.filter((h) => !acceptedSet.has(h.id)),
-        ].slice(0, effectiveLimit)
-      } else {
-        result.hits = result.hits.slice(0, effectiveLimit)
+        result.total = result.hits.length
+        const displayedIds = result.hits.map((h) => h.id)
+        const displayedSet = new Set(displayedIds)
+        verification.candidateIds = displayedIds
+        verification.returnedAcceptedIds = verification.acceptedIds.filter((id) => displayedSet.has(id))
+        verification.readerStats = sharedReader.stats()
+        result.verification = verification
       }
-      result.total = result.hits.length
-      const displayedIds = result.hits.map((h) => h.id)
-      const displayedSet = new Set(displayedIds)
-      verification.candidateIds = displayedIds
-      verification.returnedAcceptedIds = verification.acceptedIds.filter((id) => displayedSet.has(id))
-      result.verification = verification
+      if (_readerStatsOut && sharedReader) {
+        Object.assign(_readerStatsOut, sharedReader.stats())
+      }
+    } finally {
+      sharedReader?.close()
     }
     if (sourceEvents) {
       const patterns = memoryQueryTerms(query, 8).sort((left, right) => right.length - left.length)
