@@ -14,17 +14,20 @@ node packages/memex-mcp/bin/server.mjs \
   --root ~/.memex --model deepseek-flash --agent <agent-name> --levels l3
 ```
 
-Options: `--root DIR`, `--levels l2,l3`, `--model ID`, `--agent NAME`, `--session ID`, `--cwd DIR`, `--capacity N`, `--session-capacity N`, `--all-tools`. stdout is protocol-only; diagnostics go to stderr.
+Options: `--root DIR`, `--levels l2,l3`, `--model ID`, `--agent NAME`, `--session ID`, `--cwd DIR`, `--capacity N`, `--session-capacity N`, `--all-tools`, `--[no-]evidence-search`, `--[no-]evidence-verify`, `--max-outstanding N`, `--queue-limit N`, `--request-deadline-ms MS`, `--stage-timing`. Unknown CLI flags exit non-zero. Research ablation flags (`--allow-eval-modes`, `--verify-mode`) are reserved for offline evaluation harnesses and remain disabled by default. stdout is protocol-only; diagnostics go to stderr.
 
 ## Tools
 
-By default, discovery advertises four tools: `memory_search`, `memory_open`, `memory_write`, and `memory_set_status`. The status tool is included so an agent can mark a replaced record `superseded`. Add `--all-tools` to advertise the existing `memory_grep`, `memory_index`, `memory_list`, `memory_forget`, `memory_restore`, and `memory_compress` maintenance tools. Existing direct JSON-RPC calls to those names still work, but a client normally discovers only the advertised set.
+By default, discovery (`tools/list`) advertises four tools: `memory_search`, `memory_open`, `memory_write`, and `memory_set_status`. The status tool is included so an agent can mark a replaced record `superseded`. Add `--all-tools` to advertise the six maintenance and inspection tools: `memory_grep`, `memory_index`, `memory_list`, `memory_forget`, `memory_restore`, and `memory_compress`. Existing direct JSON-RPC calls to those names still work, but a client normally discovers only the advertised set.
 
 Plus a `memory://catalog` resource and model-tailored `instructions` on `initialize`.
 
 For a focused query, `memory_search` accepts `openTop: true` to include up to 2,000 characters from the first hit. Verify its relevance and use `memory_open` with `nextCharOffset` to continue a truncated preview.
 
-## Source, version and validity
+## Evidence retrieval and optional four-state verification
+
+- `--evidence-search` enables adaptive source-scoped and anchor-aware evidence retrieval (choosing between `source_first` and `fts_first` plans within visible workspace/session bounds).
+- `--evidence-verify` (or per-call `verifyEvidence: true` on `memory_search`) attaches bounded rule-based verification diagnostics (`status`: `supported` | `ambiguous` | `insufficient` | `stale`; `accepted`, `acceptedIds`, `returnedAcceptedIds`, `retrievedCandidateIds`, `rescuedIds`, `evaluatedAt`, `verificationLevel`, and `coverage`). Verification enforces a per-request read ceiling (32 unique bodies / 8 MiB logical evidence bytes) without truncating `verifyEvidence: false` candidate retrieval.
 
 `memory_write` accepts an optional `evidence` object, for example:
 
@@ -32,9 +35,7 @@ For a focused query, `memory_search` accepts `openTop: true` to include up to 2,
 {"kind":"decision","title":"Deployment target","body":"Use staging","evidence":{"source":"deploy.yml","version":"git-commit-id","observedAt":"2026-11-02T00:00:00Z","validUntil":"2026-12-02T00:00:00Z"}}
 ```
 
-`source` is required when `evidence` is supplied; the remaining fields are optional. Times use valid UTC ISO timestamps. The source and version are assertions supplied by the caller: Memex does not verify that the source exists or automatically compare it with a current Git checkout. Search and open display the stored metadata and trust label. Search accepts exact `source` plus `version` filters; a version filter requires a source.
-
-Superseded and expired records are excluded from normal search and materialized windows. Search can explicitly select `status: "superseded"` or set `includeExpired: true`; an expired record can also be opened by id. Unknown validity does not mean current. Writing a new version does not automatically supersede another record: set its status after deciding it has been replaced. Existing records without the new metadata remain readable with unknown version/validity. Older arbitrary provenance is preserved on updates; an unparseable legacy expiry is treated as unknown rather than as expired.
+`source` is required when `evidence` is supplied; the remaining fields are optional. Times use canonical UTC ISO timestamps. Search accepts exact `source` plus `version` filters (a `version` filter requires `source`) and optional `asOf` UTC timestamp evaluation. `includeExpired: true` permits historical records to appear in `hits`, while expired, revoked, or unresolved-conflict records are never accepted as currently `supported`.
 
 ## Client config examples
 

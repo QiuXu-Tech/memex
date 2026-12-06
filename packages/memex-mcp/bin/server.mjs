@@ -82,6 +82,14 @@ function parseArgs(argv) {
       process.stderr.write(`Recommended --model values: ${RECOMMENDED_PROFILES.mcp.join(', ')}\n`)
       process.exit(0)
     }
+    else if (token === '--version' || token === '-v') {
+      process.stdout.write(`${VERSION}\n`)
+      process.exit(0)
+    }
+    else if (token.startsWith('-')) {
+      process.stderr.write(`memex-mcp: unknown option: ${token}\n`)
+      process.exit(2)
+    }
   }
   return args
 }

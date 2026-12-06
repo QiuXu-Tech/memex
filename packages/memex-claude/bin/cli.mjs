@@ -2,7 +2,7 @@
 /**
  * Claude Code adapter for memex.
  *
- *   node bin/cli.mjs init [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3]
+ *   node bin/cli.mjs init [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--[no-]evidence-search] [--[no-]evidence-verify]
  *   node bin/cli.mjs hook <session-start|user-prompt|pre-compact|session-end> [options]   (reads hook JSON on stdin)
  *   node bin/cli.mjs status [options]
  *   node bin/cli.mjs print-manual [--model ID]
@@ -15,7 +15,7 @@
  * Hooks never break a session: failures are reported on stderr and the exit
  * code stays 0. stdout carries the hook JSON only.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,26 +30,100 @@ const REPO_PACKAGES = resolve(CLAUDE_PKG, '..')
 const MCP_SERVER = process.env.MEMEX_MCP_SERVER ?? process.env.DSH_MEMORY_MCP_SERVER ?? resolve(REPO_PACKAGES, 'memex-mcp', 'bin', 'server.mjs')
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
+const MANAGED_MCP_VALUE_FLAGS = new Set(['--root', '--agent', '--model', '--levels', '--session', '--cwd'])
+const PRESERVED_MCP_VALUE_FLAGS = new Set(['--capacity', '--session-capacity', '--max-outstanding', '--queue-limit', '--request-deadline-ms'])
+
 function parseArgs(argv) {
-  const args = { _: [], root: defaultMemoryRoot(), model: process.env.MEMEX_MODEL ?? process.env.DSH_MEMORY_MODEL ?? 'claude-sonnet-5-5', project: process.cwd(), levels: 'l2,l3', session: undefined, user: false }
+  const args = {
+    _: [],
+    root: defaultMemoryRoot(),
+    model: process.env.MEMEX_MODEL ?? process.env.DSH_MEMORY_MODEL ?? 'claude-sonnet-5-5',
+    project: process.cwd(),
+    levels: 'l2,l3',
+    session: undefined,
+    user: false,
+    evidenceSearch: undefined,
+    evidenceVerify: undefined,
+    help: false,
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]
-    const next = () => argv[++index]
-    if (token === '--root') args.root = resolve(next())
-    else if (token === '--model') args.model = next()
-    else if (token === '--project') args.project = resolve(next())
-    else if (token === '--levels') args.levels = next()
-    else if (token === '--session') args.session = next()
+    const next = (flag) => {
+      if (index + 1 >= argv.length) throw new Error(`${flag} requires a value`)
+      index += 1
+      return argv[index]
+    }
+    if (token === '--root') args.root = resolve(next('--root'))
+    else if (token === '--model') args.model = next('--model')
+    else if (token === '--project') args.project = resolve(next('--project'))
+    else if (token === '--levels') args.levels = next('--levels')
+    else if (token === '--session') args.session = next('--session')
     else if (token === '--user') args.user = true
-    else if (token.startsWith('-')) continue
-    else args._.push(token)
+    else if (token === '--evidence-search') args.evidenceSearch = true
+    else if (token === '--no-evidence-search') args.evidenceSearch = false
+    else if (token === '--evidence-verify') args.evidenceVerify = true
+    else if (token === '--no-evidence-verify') args.evidenceVerify = false
+    else if (token === '--help' || token === '-h') args.help = true
+    else if (token === '--version' || token === '-v') {
+      console.log(VERSION)
+      process.exit(0)
+    } else if (token.startsWith('-')) {
+      throw new Error(`unknown option: ${token}`)
+    } else {
+      args._.push(token)
+    }
   }
   return args
 }
 
-const args = parseArgs(process.argv.slice(2))
+let args
+try {
+  args = parseArgs(process.argv.slice(2))
+} catch (error) {
+  process.stderr.write(`memex-claude: ${error instanceof Error ? error.message : String(error)}\n`)
+  process.exit(2)
+}
+
 const command = args._[0]
 const levels = args.levels.split(',').map((level) => level.trim()).filter((level) => level === 'l2' || level === 'l3')
+
+function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify }) {
+  let prevSearch = false
+  let prevVerify = false
+  const extraTokens = []
+  const extraKv = new Map()
+  const extraBool = new Set()
+
+  if (Array.isArray(previousArgs)) {
+    for (let i = 0; i < previousArgs.length; i += 1) {
+      const tok = previousArgs[i]
+      if (typeof tok !== 'string') continue
+      if (i === 0 || tok.includes('memex-mcp/bin/server.mjs')) continue
+      if (tok === '--evidence-search') prevSearch = true
+      else if (tok === '--no-evidence-search') prevSearch = false
+      else if (tok === '--evidence-verify') prevVerify = true
+      else if (tok === '--no-evidence-verify') prevVerify = false
+      else if (MANAGED_MCP_VALUE_FLAGS.has(tok)) {
+        i += 1
+      } else if (PRESERVED_MCP_VALUE_FLAGS.has(tok) && i + 1 < previousArgs.length) {
+        extraKv.set(tok, String(previousArgs[i + 1]))
+        i += 1
+      } else if (!extraBool.has(tok)) {
+        extraBool.add(tok)
+        extraTokens.push(tok)
+      }
+    }
+  }
+
+  const out = [...baseArgs]
+  for (const [k, v] of extraKv.entries()) out.push(k, v)
+  for (const tok of extraTokens) out.push(tok)
+  const useSearch = evidenceSearch ?? prevSearch
+  const useVerify = evidenceVerify ?? prevVerify
+  if (useSearch) out.push('--evidence-search')
+  if (useVerify) out.push('--evidence-verify')
+  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify }
+}
 
 function engineFor(cwd, session) {
   return new AgentMemory({ root: args.root, cwd: cwd ?? args.project, sessionId: session ?? args.session, levels, model: args.model, agent: 'claude-code' })
@@ -122,14 +196,13 @@ function manualSection(profile, root) {
 }
 
 function init() {
-  const projectDir = args.user ? '~' : args.project
   const base = args.user ? resolve(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd()) : args.project
   const profile = resolveModelProfile(args.model)
   const settingsPath = join(base, '.claude', 'settings.json')
   const mcpPath = join(base, args.user ? '.claude.json' : '.mcp.json')
   const claudeMdPath = args.user ? join(base, '.claude', 'CLAUDE.md') : join(base, 'CLAUDE.md')
   const nodeBin = process.execPath
-  const hookCommandFor = (event) => `${shellQuote(nodeBin)} ${shellQuote(resolve(HERE, 'cli.mjs'))} hook ${event} --root ${shellQuote(args.root)} --project ${shellQuote(base)} --model ${shellQuote(args.model)} --levels ${shellQuote(levels.join(','))}${args.session ? ` --session ${shellQuote(args.session)}` : ''}${args.user ? ' --user' : ''}`
+
   // .mcp.json — register the stdio server for this project.
   const mcp = readJson(mcpPath, {})
   const settings = readJson(settingsPath, {})
@@ -139,11 +212,29 @@ function init() {
   const previous = mcp.mcpServers.memex
   if (previous !== undefined && !Array.isArray(previous?.args)) throw new Error(`${mcpPath}: existing memex server is not managed by this adapter`)
   if (previous !== undefined && !previous.args.some((arg) => typeof arg === 'string' && arg.includes('memex-mcp/bin/server.mjs'))) throw new Error(`${mcpPath}: existing memex server is not managed by this adapter`)
+
+  const baseMcpArgs = [
+    MCP_SERVER,
+    '--root', args.root,
+    '--agent', 'claude-code',
+    '--model', args.model,
+    '--levels', levels.join(','),
+    ...(args.session ? ['--session', args.session] : []),
+    ...(args.user ? [] : ['--cwd', base]),
+  ]
+  const mergedMcp = mergeManagedMcpArgs(baseMcpArgs, previous?.args, {
+    evidenceSearch: args.evidenceSearch,
+    evidenceVerify: args.evidenceVerify,
+  })
+
   mcp.mcpServers['memex'] = {
     ...previous,
     command: nodeBin,
-    args: [MCP_SERVER, '--root', args.root, '--agent', 'claude-code', '--model', args.model, '--levels', levels.join(','), ...(args.session ? ['--session', args.session] : []), ...(args.user ? [] : ['--cwd', base])],
+    args: mergedMcp.args,
   }
+
+  const hookCommandFor = (event) => `${shellQuote(nodeBin)} ${shellQuote(resolve(HERE, 'cli.mjs'))} hook ${event} --root ${shellQuote(args.root)} --project ${shellQuote(base)} --model ${shellQuote(args.model)} --levels ${shellQuote(levels.join(','))}${args.session ? ` --session ${shellQuote(args.session)}` : ''}${args.user ? ' --user' : ''}${mergedMcp.evidenceSearch ? ' --evidence-search' : ''}`
+
   // .claude/settings.json — hooks.
   mergeHooks(settings, hookCommandFor, [['SessionStart', undefined], ['UserPromptSubmit', undefined], ['PreCompact', 'manual|auto'], ['Stop', undefined], ['SessionEnd', undefined]])
   // CLAUDE.md — model-tailored manual (idempotent section).
@@ -166,6 +257,7 @@ function init() {
   console.log(`  Memory manual: ${claudeMdPath}`)
   console.log(`  Memory root:   ${args.root}`)
   console.log(`  Model profile: ${profile.id} (${profile.label})`)
+  console.log(`  Evidence opts: search=${mergedMcp.evidenceSearch ? 'on' : 'off'}, verify=${mergedMcp.evidenceVerify ? 'on' : 'off'}`)
   console.log(`  Recommended:   ${RECOMMENDED_PROFILES['claude-code'].join(' · ')}`)
   if (levels.includes('l2') && !args.session) {
     console.log('  Note: hooks use the client session id; MCP uses a separate session unless --session is provided.')
@@ -209,7 +301,11 @@ async function hook() {
       const prompt = String(payload.prompt ?? '')
       if (prompt.trim().length < 8) return
       const recallLimit = engine.profile.maxSearchResults ?? 8
-      const result = engine.search({ query: prompt, limit: Math.min(100, Math.max(32, recallLimit * 4)) })
+      const result = engine.search({
+        query: prompt,
+        limit: Math.min(100, Math.max(32, recallLimit * 4)),
+        evidenceSearch: args.evidenceSearch === true,
+      })
       const hits = result.hits.filter((card) => !(card.provenance?.source === 'claude-stop' && card.provenance?.sourceSession === clientSession)).slice(0, recallLimit)
       if (hits.length === 0) return
       emitHook('UserPromptSubmit', buildRecallInjection(engine.profile, hits))
@@ -258,8 +354,6 @@ async function hook() {
       const answer = typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.trim() : ''
       if (typeof clientSession !== 'string' || !clientSession || answer.length < 32) return
       if (/^(?:i (?:cannot|can't|am unable to) (?:help|assist)\b|(?:抱歉[，, ]*)?我(?:无法|不能)(?:帮助|协助))/i.test(answer)) return
-      // Match the eviction adapter's high-confidence credential patterns before
-      // automatically copying assistant output into a potentially shared level.
       const sensitive = containsSensitive(answer)
       if (sensitive) return
       const marker = '\n… (assistant answer clipped at the memory body limit)'
@@ -307,15 +401,21 @@ function printManual() {
   console.log(buildMemoryManual(resolveModelProfile(args.model), { agent: 'Claude Code', root: args.root, levels }))
 }
 
-if (command === 'init') init()
-else if (command === 'hook') {
-  try { await hook() } catch (error) { console.error(`memex-claude hook failed: ${error instanceof Error ? error.message : String(error)}`) }
-}
-else if (command === 'status') status()
-else if (command === 'print-manual') printManual()
-else if (command === undefined || command === 'help' || command === '--help') {
+if (args.help || command === undefined || command === 'help') {
   console.log(`memex-claude ${VERSION}`)
   console.log('Commands: init | hook <event> | status | print-manual')
+  console.log('Options: [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--session ID] [--[no-]evidence-search] [--[no-]evidence-verify]')
   console.log(`Recommended --model values: ${RECOMMENDED_PROFILES['claude-code'].join(', ')}`)
   console.log('  init: MCP server + Claude Code hooks + CLAUDE.md manual (use --project DIR or --user)')
+} else if (command === 'init') {
+  init()
+} else if (command === 'hook') {
+  try { await hook() } catch (error) { console.error(`memex-claude hook failed: ${error instanceof Error ? error.message : String(error)}`) }
+} else if (command === 'status') {
+  status()
+} else if (command === 'print-manual') {
+  printManual()
+} else {
+  process.stderr.write(`memex-claude: unknown command "${command}"\n`)
+  process.exit(2)
 }
