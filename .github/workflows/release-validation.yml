@@ -1,0 +1,100 @@
+name: Release Qualification (v0.67)
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: 'Exact frozen candidate commit SHA to qualify'
+        required: true
+        type: string
+      require_stable_release:
+        description: 'Fail non-zero if any gate is blocked (e.g. G2/G5)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  qualify-cpu:
+    name: pinned candidate qualification (free CPU runner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Bootstrap candidate and mount clean B66/M66/C67 worktrees
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ inputs.candidate_sha }}"
+          sh scripts/link-workspace.sh
+          git worktree add --detach /tmp/wt_b66 3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195
+          git worktree add --detach /tmp/wt_m66 fcce7f224593bf6e54cf4219416bc2a00b8aecca
+          git worktree add --detach /tmp/wt_c67 "${{ inputs.candidate_sha }}"
+          (cd /tmp/wt_b66 && sh scripts/link-workspace.sh)
+          (cd /tmp/wt_m66 && sh scripts/link-workspace.sh)
+          (cd /tmp/wt_c67 && sh scripts/link-workspace.sh)
+      - name: Run upgrade, install and gate unit contracts
+        run: |
+          node --test test/audit-install.mjs test/adapter-evidence-config.mjs test/docs-and-manifests.mjs
+          node --import ./test/register.mjs --test test/upgrade-v066-to-v067.mjs
+          python3 -W error scripts/test-qa-manifest.py
+          python3 -W error scripts/test-v067-release-gates.py
+          printf '{"all_passed":true,"suites":{"audit_install":true,"adapter_evidence_config":true,"upgrade_v066_to_v067":true,"docs_and_manifests":true}}\n' > /tmp/ci-receipt.json
+      - name: Prepare candidate manifest for runner paths
+        run: |
+          python3 - << 'EOF'
+          import json
+          from pathlib import Path
+          from scripts.eval_support.runtime import compute_runtime_sha256
+          import subprocess
+
+          def info(root, caps):
+              c = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+              t = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=root, text=True).strip()
+              return {"root": root, "commit": c, "tree": t, "runtime_sha256": compute_runtime_sha256(root), "capabilities": caps}
+
+          doc = {
+              "protocol_version": "v0.67-eval-protocol-1.0",
+              "request_timeout_s": 30,
+              "runtimes": {
+                  "B66": info("/tmp/wt_b66", {"verify_evidence": False, "stage_timing": False}),
+                  "M66": info("/tmp/wt_m66", {"verify_evidence": True, "stage_timing": False}),
+                  "C67": info("/tmp/wt_c67", {"verify_evidence": True, "stage_timing": True}),
+              },
+          }
+          Path("/tmp/runner-manifest.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+          doc_scale = dict(doc, runtimes={"B66": doc["runtimes"]["B66"], "C67": doc["runtimes"]["C67"]})
+          Path("/tmp/runner-scale-manifest.json").write_text(json.dumps(doc_scale, indent=2) + "\n", encoding="utf-8")
+          EOF
+      - name: Run 3-round exposed R1 strict regression & 5-round 10M scale matrix
+        run: |
+          python3 scripts/verify-unscoped-evidence.py --runtime-manifest /tmp/runner-manifest.json --rounds 3 --out /tmp/qual-r1
+          node scripts/archive-scale-v2.mjs --runtime-manifest /tmp/runner-scale-manifest.json --preset 10m --out /tmp/qual-10m
+          node scripts/archive-scale-v2.mjs --runtime-manifest /tmp/runner-scale-manifest.json --preset 100m --out /tmp/qual-100m || test $? -eq 3
+      - name: Evaluate G0-G6 release gates
+        run: |
+          extra=""
+          if [ "${{ inputs.require_stable_release }}" = "true" ]; then extra="--require-stable-release"; fi
+          python3 scripts/check-v067-release-gates.py \
+            --candidate-manifest /tmp/runner-manifest.json \
+            --exposed-r1-summary /tmp/qual-r1/summary.json \
+            --scale-10m-receipt /tmp/qual-10m/scale-receipt.json \
+            --scale-100m-receipt /tmp/qual-100m/scale-receipt.json \
+            --ci-receipt /tmp/ci-receipt.json \
+            --out-json /tmp/qual-out/v0.67.0-validation.json \
+            --out-md /tmp/qual-out/results.md \
+            $extra
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memex-v067-qualification-${{ inputs.candidate_sha }}
+          path: |
+            /tmp/qual-r1/
+            /tmp/qual-10m/
+            /tmp/qual-100m/
+            /tmp/qual-out/

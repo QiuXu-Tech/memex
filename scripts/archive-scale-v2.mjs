@@ -205,11 +205,24 @@ async function main() {
         )
         const parsed = JSON.parse(out.trim().split('\n').pop())
         builtByRt[rtName] = { ...parsed, storeRoot: stDir, wsDir }
+        const coreOut = execFileSync(
+          process.execPath,
+          [WORKER_SCRIPT, spec.root, 'core_bench', JSON.stringify({
+            storeRoot: stDir,
+            wsDir,
+            queries: parsed.queries,
+            replays: Math.min(replays, 25),
+            evidenceSearch: true,
+          })],
+          { encoding: 'utf8' },
+        )
+        const coreParsed = JSON.parse(coreOut.trim().split('\n').pop())
         storeStatsByRuntime[`${sourceMode}:${rtName}`] = {
           buildMs: parsed.buildMs,
           sameProcessReopenMs: parsed.sameProcessReopenMs,
           sqliteIndexBytes: parsed.corpus.sqliteIndexBytes,
           totalStoreBytes: parsed.corpus.totalStoreBytes,
+          coreDirectSearchMs: coreParsed,
         }
         primaryCorpus ??= parsed.corpus
       }
@@ -329,8 +342,103 @@ async function main() {
         }
       }
 
-      // Run 50-op mutation benchmark per runtime on first sourceMode
-      if (primaryMutations === null) {
+      // Run unscoped default search regression protection cell (evidenceSearch=false, verifyEvidence=false) once on shared-uniform (or first mode)
+      if (!cells.some((c) => c.sourceMode === 'unscoped-default') && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
+        const defaultArms = Object.entries(specs).map(([rtName, spec]) => ({
+          armName: rtName === 'B66' ? 'B66' : `${rtName}_off`,
+          rtName,
+          spec,
+          extraArgs: rtName !== 'B66' && spec.capabilities?.stage_timing ? ['--stage-timing'] : [],
+          instrumented: rtName !== 'B66' && Boolean(spec.capabilities?.stage_timing),
+        }))
+        const perDefRounds = new Map(defaultArms.map((a) => [a.armName, []]))
+        for (let r = 0; r < rounds; r += 1) {
+          const orderedDef = r % 2 === 0 ? defaultArms : [...defaultArms].reverse()
+          for (const arm of orderedDef) {
+            const built = builtByRt[arm.rtName]
+            const baseQueries = built.queries
+            const defReplays = Math.max(1, Math.min(replays, 25))
+            const requests = []
+            for (let rep = 0; rep < defReplays; rep += 1) {
+              for (const bq of baseQueries) {
+                requests.push({
+                  queryId: `${bq.queryId}-unscoped-rep${rep}`,
+                  independentId: bq.independentId,
+                  arguments: bq.unscopedArgs,
+                })
+              }
+            }
+            const loadRes = await runMcpConcurrentLoad({
+              nodeBin: process.execPath,
+              serverEntry: join(arm.spec.root, arm.spec.entryRelpath ?? 'packages/memex-mcp/bin/server.mjs'),
+              serverArgs: ['--root', built.storeRoot, '--cwd', built.wsDir, '--session', 'scale-reader', '--levels', 'l2,l3', ...arm.extraArgs],
+              cwd: arm.spec.root,
+              requests,
+              warmupRequests: baseQueries.slice(0, 4).map((bq) => ({ arguments: bq.unscopedArgs })),
+              concurrency: 1,
+              requestTimeoutMs: Number(manifestRaw.request_timeout_s ?? 30) * 1000,
+              rssAbortCeilingMib: rssCeilingMib,
+              hasServerStageInstrumentation: arm.instrumented,
+              uninstrumentedReason: arm.rtName === 'B66' ? 'unmodified_b66_baseline' : 'server_stage_timing_disabled',
+            })
+            const agg = aggregateScaleSamples(loadRes.samples, { wallWindowMs: loadRes.steadyStateWallMs })
+            const rss = computePeakRssSummary({ sampledRssMib: loadRes.sampledRssMib, sampleIntervalMs: loadRes.sampleIntervalMs, osVmHwmMib: loadRes.osVmHwmMib })
+            const quality = scoreScaleQuality(loadRes.samples, baseQueries, false)
+            perDefRounds.get(arm.armName).push({
+              round: r,
+              startupMs: loadRes.startupMs,
+              steadyStateWallMs: loadRes.steadyStateWallMs,
+              resourceAborted: loadRes.resourceAborted,
+              ...agg,
+              rss,
+              quality,
+            })
+          }
+        }
+        for (const arm of defaultArms) {
+          const rList = perDefRounds.get(arm.armName)
+          const q0 = rList[0].quality
+          const totalErrors = rList.reduce((s, x) => s + x.errorCount, 0)
+          const maxOsRss = Math.max(...rList.map((x) => x.rss.osPeakRssMib ?? 0))
+          const maxSampledRss = Math.max(...rList.map((x) => x.rss.sampledPeakRssMib ?? 0))
+          cells.push({
+            cellId: `${cli.preset}/unscoped-default/c1/warm_process/mcp`,
+            sourceMode: 'unscoped-default',
+            arm: arm.armName,
+            runtime: arm.rtName,
+            cacheState: 'warm_process',
+            concurrency: 1,
+            rounds,
+            offeredRequestsPerRound: rList[0].offeredCount,
+            independentQualityN: q0.independentQualityN,
+            hasAcceptanceLayer: false,
+            candidateTop5Recall: q0.candidateTop5Recall,
+            exactSupportRate: null,
+            falseAcceptanceRate: null,
+            startupMsMedian: medianOf(rList.map((x) => x.startupMs)),
+            offeredQpsMedian: medianOf(rList.map((x) => x.offeredQps)),
+            effectiveOkQpsMedian: medianOf(rList.map((x) => x.effectiveOkQps)),
+            clientElapsedMs: {
+              p50: medianOf(rList.map((x) => x.clientElapsedMs.p50)),
+              p95: medianOf(rList.map((x) => x.clientElapsedMs.p95)),
+              p99: medianOf(rList.map((x) => x.clientElapsedMs.p99)),
+            },
+            serviceMs: rList[0].serviceMs
+              ? { p50: medianOf(rList.map((x) => x.serviceMs?.p50)), p95: medianOf(rList.map((x) => x.serviceMs?.p95)), p99: medianOf(rList.map((x) => x.serviceMs?.p99)) }
+              : null,
+            queueMs: rList[0].queueMs
+              ? { p50: medianOf(rList.map((x) => x.queueMs?.p50)), p95: medianOf(rList.map((x) => x.queueMs?.p95)), p99: medianOf(rList.map((x) => x.queueMs?.p99)) }
+              : null,
+            osPeakRssMib: maxOsRss > 0 ? Number(maxOsRss.toFixed(2)) : null,
+            sampledPeakRssMib: maxSampledRss > 0 ? Number(maxSampledRss.toFixed(2)) : null,
+            errorCount: totalErrors,
+            perRound: rList,
+          })
+        }
+      }
+
+      // Run 50-op mutation benchmark per runtime on shared-uniform (or first sourceMode)
+      if (primaryMutations === null && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
         const mutByRt = {}
         for (const [rtName, spec] of Object.entries(specs)) {
           const built = builtByRt[rtName]
@@ -347,6 +455,11 @@ async function main() {
           executed: mutByRt[firstRt].executed,
           byRuntime: mutByRt,
         }
+      }
+
+      // Reclaim per-sourceMode temporary store directories promptly
+      for (const built of Object.values(builtByRt)) {
+        rmSync(built.storeRoot, { recursive: true, force: true })
       }
     }
 

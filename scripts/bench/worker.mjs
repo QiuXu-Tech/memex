@@ -74,13 +74,16 @@ function buildQueries(sourceMode) {
     { id: 'rec-n-06', qId: 'Q06', lang: 'en', kind: 'fact', source: ch(1), version: 'rev-2', title: 'Ingest bridge TLS cipher policy', summary: 'Approved mTLS cipher suite', body: 'Ingest bridge enforces TLS 1.3 cipher policy with certificate TOK-SCALE-06.', query: 'Ingest bridge TLS certificate', goldIds: ['rec-n-06'], answerable: true },
   ]
 
+  const sourceOnlyIds = new Set(['Q02', 'Q05', 'Q06'])
   const queries = needles.filter((n) => n.qId !== null).map((n) => ({
     queryId: n.qId,
     independentId: n.qId,
     answerable: true,
     goldIds: n.goldIds,
     forbidIds: n.forbidIds ?? [],
-    scopedArgs: { query: n.query, source: n.source, version: n.version, limit: 5 },
+    scopedArgs: sourceOnlyIds.has(n.qId)
+      ? { query: n.query, source: n.source, limit: 5 }
+      : { query: n.query, source: n.source, version: n.version, limit: 5 },
     unscopedArgs: { query: n.query, limit: 5 },
   }))
 
@@ -357,6 +360,36 @@ if (action === 'build') {
     }
   }
   process.stdout.write(`${JSON.stringify({ expected: counts, executed, latencyMs: summary })}\n`)
+} else if (action === 'core_bench') {
+  const { storeRoot, wsDir, queries, replays = 25, evidenceSearch = true } = payload
+  const wsKey = memoryWorkspaceKey(wsDir, 'scale-reader')
+  const store = new LocalStoreCore({ root: storeRoot, capacityTokens: 500_000_000 })
+  const timings = []
+  let hitChecks = 0
+  try {
+    store.ensure()
+    // Warmup 4 queries
+    for (const q of queries.slice(0, 4)) {
+      store.search({ workspaceKey: wsKey, scopes: ['workspace', 'session'], sessionId: 'scale-reader', ...q.scopedArgs, evidenceSearch })
+    }
+    for (let r = 0; r < replays; r += 1) {
+      for (const q of queries) {
+        const t0 = performance.now()
+        const res = store.search({ workspaceKey: wsKey, scopes: ['workspace', 'session'], sessionId: 'scale-reader', ...q.scopedArgs, evidenceSearch })
+        timings.push(performance.now() - t0)
+        if (q.answerable && res.hits.some((h) => q.goldIds.includes(h.id))) hitChecks += 1
+      }
+    }
+  } finally {
+    store.close()
+  }
+  process.stdout.write(`${JSON.stringify({
+    requests: timings.length,
+    hitChecks,
+    p50: percentileNearestRank(timings, 0.50),
+    p95: percentileNearestRank(timings, 0.95),
+    p99: percentileNearestRank(timings, 0.99),
+  })}\n`)
 } else {
   throw new Error(`Unknown worker action: ${action}`)
 }
