@@ -79,16 +79,19 @@ export function normalizeEvidenceQuery(input = {}, { visibility = {}, nowIso, al
   const excludeExpired = !includeExpired
 
   function toStoreFilter(overrides = {}) {
+    const nextKind = overrides.kind !== undefined ? overrides.kind : kind
     const nextStatus = overrides.status !== undefined ? overrides.status : status
+    const nextSource = overrides.source !== undefined ? overrides.source : source
+    const nextVersion = overrides.version !== undefined ? overrides.version : version
     return {
       ...(workspaceKey === undefined ? {} : { workspaceKey }),
       ...(scopes === undefined ? {} : { scopes: [...scopes] }),
       ...(scope === undefined ? {} : { scope }),
       ...(sessionId === undefined ? {} : { sessionId }),
-      ...(kind === undefined ? {} : { kind }),
+      ...(nextKind === undefined ? {} : { kind: nextKind }),
       ...(nextStatus === undefined ? {} : { status: nextStatus }),
-      ...(source === undefined ? {} : { source }),
-      ...(version === undefined ? {} : { version }),
+      ...(nextSource === undefined ? {} : { source: nextSource }),
+      ...(nextVersion === undefined ? {} : { version: nextVersion }),
       includeExpired: overrides.includeExpired ?? includeExpired,
       excludeSuperseded: overrides.excludeSuperseded ?? (nextStatus === undefined),
       excludeExpired: overrides.excludeExpired ?? !(overrides.includeExpired ?? includeExpired),
