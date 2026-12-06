@@ -152,6 +152,31 @@ test('T06-2: differential equivalence across bucket sizes 1/4/16/64/256, cap 16/
       })
     }
 
+        // 4. Synthetic hash collision in record_terms + foreign-workspace rev-1 flood
+    const collided = store.write({
+      id: 'rec-hash-collision-fake',
+      kind: 'fact',
+      workspaceKey: 'ws-main',
+      scope: 'workspace',
+      title: 'Unrelated document with synthetic hash collision',
+      summary: 'No matching identifier in text',
+      body: 'Plain text without target identifier.',
+      provenance: { evidence: { source: 'src://bucket/64', version: 'v1' } },
+    })
+    store.database().prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)').run(collided.id, fnv1a32('ticket-42'))
+    for (let j = 0; j < 200; j += 1) {
+      store.write({
+        id: `rec-foreign-flood-${j}`,
+        kind: 'fact',
+        workspaceKey: 'ws-foreign-flood',
+        scope: 'workspace',
+        title: `Foreign rev-1 flood ${j}`,
+        summary: 'rev-1',
+        body: 'rev-1 ticket-42 foreign payload',
+        provenance: { evidence: { source: 'src://bucket/16', version: 'v1' } },
+      })
+    }
+
     // 3. Malformed legacy provenance record
     const legacy = store.write({
       id: 'rec-legacy-malformed',
@@ -186,7 +211,7 @@ test('T06-2: differential equivalence across bucket sizes 1/4/16/64/256, cap 16/
     ]
 
     for (const tc of testCases) {
-      const ref = referenceV066EvidenceSearch(store, tc)
+      const ref = referenceV066EvidenceSearch(store, { ...tc, workspaceKey: 'ws-main', scopes: ['workspace'] })
       for (const mode of ['auto', 'source_first', 'fts_first']) {
         const trace = {}
         const res = store.search({

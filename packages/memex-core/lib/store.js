@@ -857,7 +857,7 @@ export class LocalStoreCore {
     const scoped = query.source !== undefined
     let indexRowsCapped = 0
     if (scoped && !query._forceEvidencePlan) {
-      const probeLimit = DEFAULT_PLAN_CALIBRATION.sourceFirstMaxRows + 1
+      const probeLimit = (anchors.length ? DEFAULT_PLAN_CALIBRATION.anchorSourceFirstMaxRows : DEFAULT_PLAN_CALIBRATION.sourceFirstMaxRows) + 1
       const srcExpr = evidenceField('source')
       const verExpr = evidenceField('version')
       if (query.version !== undefined && query.workspaceKey !== undefined) {
@@ -922,12 +922,28 @@ export class LocalStoreCore {
     let rows
     if (anchors.length) {
       const slots = anchors.map(() => '?').join(', ')
-      rows = this.#prepareSearch(db, `
-        SELECT r.* FROM records r WHERE r.id IN (
-          SELECT id FROM records WHERE id IN (${slots})
-          UNION SELECT record_id FROM record_terms WHERE term_hash IN (${slots})
-        ) ${where} ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
-      `).all(...anchors, ...anchors.map(fnv1a32), ...params, ...anchors, cap)
+      const hashes = anchors.map(fnv1a32)
+      if (scoped && plan.strategy === 'source_first') {
+        rows = this.#prepareSearch(db, `
+          SELECT r.* FROM records r INDEXED BY records_evidence_source_index
+          WHERE (r.id IN (${slots}) OR EXISTS (
+            SELECT 1 FROM record_terms t WHERE t.record_id = r.id AND t.term_hash IN (${slots})
+          )) ${where}
+          ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
+        `).all(...anchors, ...hashes, ...params, ...anchors, cap)
+      } else {
+        const { clauses: c1, params: p1 } = this.workspaceClause(query, { alias: 'r1.' })
+        const { clauses: c2, params: p2 } = this.workspaceClause(query, { alias: 'r2.' })
+        const w1 = c1.map((c) => ` AND ${c}`).join('')
+        const w2 = c2.map((c) => ` AND ${c}`).join('')
+        rows = this.#prepareSearch(db, `
+          SELECT r.* FROM records r WHERE r.rowid IN (
+            SELECT r1.rowid FROM records r1 WHERE r1.id IN (${slots}) ${w1}
+            UNION
+            SELECT r2.rowid FROM record_terms t JOIN records r2 ON r2.id = t.record_id WHERE t.term_hash IN (${slots}) ${w2}
+          ) ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
+        `).all(...anchors, ...p1, ...hashes, ...p2, ...anchors, cap)
+      }
     } else if (lexical.length) {
       rows = fts('title : (' + lexical.map(ftsTerm).join(' AND ') + ')', false)
     } else {
