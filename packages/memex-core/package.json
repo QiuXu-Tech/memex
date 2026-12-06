@@ -18,7 +18,8 @@
     "./context-encoder": "./lib/context-encoder.js",
     "./context-kv": "./lib/context-kv.js",
     "./context-kv-host": "./lib/context-kv-host.js",
-    "./evidence-query": "./lib/evidence-query.js"
+    "./evidence-query": "./lib/evidence-query.js",
+    "./evidence-query-plan": "./lib/evidence-query-plan.js"
   },
   "files": [
     "index.js",

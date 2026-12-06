@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
+import { chooseEvidencePlan, DEFAULT_PLAN_CALIBRATION } from './evidence-query-plan.js'
 import { recoverOnOpen, withFileTransaction } from './file-transactions.js'
 import { acquireStoreLease, storeCoordinationRoot } from './store-lease.js'
 import {
@@ -851,17 +852,49 @@ export class LocalStoreCore {
     const where = clauses.map(clause => ` AND ${clause}`).join('')
     const cap = Math.min(80, Math.max(16, limit * 8))
     const ftsTerm = term => '"' + term.replaceAll('"', '""') + '"'
-    // For exact provenance, let SQLite narrow the record rows before probing FTS.
-    // CROSS JOIN preserves this access order while applying the same predicates.
+    // Adaptive source-first vs FTS-first plan: probe at most (sourceFirstMaxRows + 1)
+    // entries in the covering `records_evidence_source_index` B-tree (zero heap page reads!).
     const scoped = query.source !== undefined
-    const from = scoped
+    let indexRowsCapped = 0
+    if (scoped && !query._forceEvidencePlan) {
+      const probeLimit = DEFAULT_PLAN_CALIBRATION.sourceFirstMaxRows + 1
+      const srcExpr = evidenceField('source')
+      const verExpr = evidenceField('version')
+      if (query.version !== undefined && query.workspaceKey !== undefined) {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? AND workspace_key = ? AND ${verExpr} = ? LIMIT ?`,
+        ).all(query.source.trim(), query.workspaceKey, query.version.trim(), probeLimit).length
+      } else if (query.workspaceKey !== undefined) {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? AND workspace_key = ? LIMIT ?`,
+        ).all(query.source.trim(), query.workspaceKey, probeLimit).length
+      } else {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? LIMIT ?`,
+        ).all(query.source.trim(), probeLimit).length
+      }
+    }
+    const plan = chooseEvidencePlan({
+      hasSource: scoped,
+      indexRowsCapped,
+      queryClass: anchors.length ? 'anchor' : 'fts',
+      forcePlan: query._forceEvidencePlan,
+    })
+    const ftsPlan = anchors.length && scoped && !query._forceEvidencePlan
+      ? chooseEvidencePlan({ hasSource: scoped, indexRowsCapped, queryClass: 'fts' })
+      : plan
+    const useSourceFirstFts = ftsPlan.strategy === 'source_first'
+    const from = useSourceFirstFts
       ? 'records r INDEXED BY records_evidence_source_index CROSS JOIN records_fts'
       : 'records_fts JOIN records r'
-    // The source index groups versions differently from FTS row order. Keep
-    // equal-rank candidates in rowid order before LIMIT truncates the set.
+    // Keep equal-rank candidates in deterministic rowid order before LIMIT truncates the set
+    // across both source_first and fts_first plans.
     const fts = (expression, ranked) => this.#prepareSearch(db, `
       SELECT r.* FROM ${from} ON r.rowid = records_fts.rowid
-      WHERE records_fts MATCH ? ${where} ${ranked ? (scoped ? 'ORDER BY rank, r.rowid' : 'ORDER BY rank') : scoped ? 'ORDER BY r.rowid' : ''} LIMIT ?
+      WHERE records_fts MATCH ? ${where} ${ranked ? (scoped ? 'ORDER BY rank, r.rowid' : 'ORDER BY rank, r.rowid') : 'ORDER BY r.rowid'} LIMIT ?
     `).all(expression, ...params, cap)
     const boundary = anchors.map(term =>
       new RegExp('(?:^|[^a-z0-9_./:-])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^a-z0-9_./:-]|[.]($|\\s))', 'i'))
@@ -893,18 +926,29 @@ export class LocalStoreCore {
         SELECT r.* FROM records r WHERE r.id IN (
           SELECT id FROM records WHERE id IN (${slots})
           UNION SELECT record_id FROM record_terms WHERE term_hash IN (${slots})
-        ) ${where} ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC LIMIT ?
+        ) ${where} ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
       `).all(...anchors, ...anchors.map(fnv1a32), ...params, ...anchors, cap)
     } else if (lexical.length) {
       rows = fts('title : (' + lexical.map(ftsTerm).join(' AND ') + ')', false)
     } else {
       rows = []
     }
+    if (query._planTrace && typeof query._planTrace === 'object') {
+      query._planTrace.plan = ftsPlan
+      query._planTrace.anchorPlan = plan
+      query._planTrace.candidateIdsStage1 = rows.map((r) => r.id)
+      query._planTrace.candidateIdsStage2 = null
+    }
     let hits = scoreRows(rows)
     if (!hits.length) {
       const retryTerms = [...new Set([...anchors, ...phrases, ...lexical])].filter(term => [...term].length >= 3)
-      if (retryTerms.length) hits = scoreRows(fts(retryTerms.map(ftsTerm).join(' OR '), true))
-      else if (terms.length) return this.search({ ...query, evidenceSearch: false })
+      if (retryTerms.length) {
+        const retryRows = fts(retryTerms.map(ftsTerm).join(' OR '), true)
+        if (query._planTrace && typeof query._planTrace === 'object') {
+          query._planTrace.candidateIdsStage2 = retryRows.map((r) => r.id)
+        }
+        hits = scoreRows(retryRows)
+      } else if (terms.length) return this.search({ ...query, evidenceSearch: false })
     }
     return { hits, total: hits.length }
   }

@@ -22,6 +22,7 @@ const LOCAL_PACKAGES = {
   '@qiuxu/memex-core/manual': new URL('../packages/memex-core/lib/manual.js', import.meta.url).href,
   '@qiuxu/memex-core/engine': new URL('../packages/memex-core/lib/engine.js', import.meta.url).href,
   '@qiuxu/memex-core/evidence-query': new URL('../packages/memex-core/lib/evidence-query.js', import.meta.url).href,
+  '@qiuxu/memex-core/evidence-query-plan': new URL('../packages/memex-core/lib/evidence-query-plan.js', import.meta.url).href,
   '@qiuxu/memex-core/evidence-verifier': new URL('../packages/memex-core/lib/evidence-verifier.js', import.meta.url).href,
   '@qiuxu/memex-core/context-pager': new URL('../packages/memex-core/lib/context-pager.js', import.meta.url).href,
   '@qiuxu/memex-core/context-materializer': new URL('../packages/memex-core/lib/context-materializer.js', import.meta.url).href,
