@@ -1,0 +1,37 @@
+{
+  "schema_version": "memex-v067-runtime-manifest-1.0",
+  "protocol_version": "v0.67-eval-protocol-1.0",
+  "protocol_path": "docs/research/v0.67/protocol.md",
+  "protocol_sha256": "b3f0134537f2fdfec6edec8a26471b0611eeb40746aaba31872b5a22e47cb901",
+  "request_timeout_s": 30.0,
+  "run_timeout_s": 300.0,
+  "runtimes": {
+    "B66": {
+      "description": "Official v0.66.0 release tag checkout (unmodified baseline)",
+      "root": "../../../../wt_b66",
+      "commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
+      "tree": "07552d4925b56154427543c9cb90a937aae42afd",
+      "runtime_sha256": "c829bd183a19ef078000de4a2dd8d8ee124ae929c028ae91ed8f7c224b16906b",
+      "entry_relpath": "packages/memex-mcp/bin/server.mjs",
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": false,
+        "eval_modes": false
+      }
+    },
+    "M66": {
+      "description": "Pre-v0.67 review baseline on main (fcce7f2245)",
+      "root": "../../../../wt_m66",
+      "commit": "fcce7f224593bf6e54cf4219416bc2a00b8aecca",
+      "tree": "92fe4cc6b965c7500eaa82ae4f2c9ce6f055cf4f",
+      "runtime_sha256": "f3e11b2f5bc7f03510ec80ea7a930d8d1a809b46f5b65be2e7663a5f672a2adc",
+      "entry_relpath": "packages/memex-mcp/bin/server.mjs",
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": true,
+        "eval_modes": true,
+        "legacy_unflagged_eval_modes": true
+      }
+    }
+  }
+}
