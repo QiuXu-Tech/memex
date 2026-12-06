@@ -59,7 +59,10 @@ jobs:
               return {"root": root, "commit": c, "tree": t, "runtime_sha256": compute_runtime_sha256(root), "capabilities": caps}
 
           doc = {
+              "schema_version": "memex-v067-runtime-manifest-1.0",
               "protocol_version": "v0.67-eval-protocol-1.0",
+              "protocol_path": "docs/research/v0.67/protocol.md",
+              "protocol_sha256": __import__("hashlib").sha256(Path("docs/research/v0.67/protocol.md").read_bytes()).hexdigest(),
               "request_timeout_s": 30,
               "runtimes": {
                   "B66": info("/tmp/wt_b66", {"verify_evidence": False, "stage_timing": False}),
@@ -73,7 +76,7 @@ jobs:
           EOF
       - name: Run 3-round exposed R1 strict regression & 5-round 10M scale matrix
         run: |
-          python3 scripts/verify-unscoped-evidence.py --runtime-manifest /tmp/runner-manifest.json --rounds 3 --out /tmp/qual-r1
+          python3 scripts/verify-unscoped-evidence.py --runtime-manifest /tmp/runner-manifest.json --rounds 3 --out-dir /tmp/qual-r1 --no-gate-exit
           node scripts/archive-scale-v2.mjs --runtime-manifest /tmp/runner-scale-manifest.json --preset 10m --out /tmp/qual-10m
           node scripts/archive-scale-v2.mjs --runtime-manifest /tmp/runner-scale-manifest.json --preset 100m --out /tmp/qual-100m || test $? -eq 3
       - name: Evaluate G0-G6 release gates

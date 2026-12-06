@@ -27,6 +27,27 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _extract_eval_arms(eval_doc: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None, dict[str, Any]]:
+    if "splits" in eval_doc and "holdout" in eval_doc["splits"]:
+        h = eval_doc["splits"]["holdout"]
+        b66 = h.get("B66")
+        c_off = h.get("C67_off")
+        c_on = h.get("C67_on") or h.get("C67_c2_full")
+        sc = eval_doc.get("scoped_contract") or {}
+        scoped_norm = {
+            "false_acceptance_count": sc.get("false_acceptances", 0),
+            "error_or_timeout_count": sc.get("error_count", 0),
+        }
+        return b66, c_off, c_on, scoped_norm
+    arms = eval_doc.get("arms") or {}
+    b66 = ((arms.get("B66") or {}).get("splits") or {}).get("holdout")
+    c_off = ((arms.get("C67_off") or {}).get("splits") or {}).get("holdout")
+    c_on_wrap = arms.get("C67_c2_full") or arms.get("C67_on") or {}
+    c_on = (c_on_wrap.get("splits") or {}).get("holdout")
+    scoped_norm = (c_on_wrap.get("splits") or {}).get("scoped_contract") or {}
+    return b66, c_off, c_on, scoped_norm
+
+
 def find_cell(cells: list[dict[str, Any]], cell_id: str, arm: str) -> dict[str, Any] | None:
     for c in cells:
         if c.get("cellId") == cell_id and c.get("arm") == arm:
@@ -101,24 +122,22 @@ def evaluate_release_gates(
 
     # ── G1: P0 Correctness & Exposed Regressions ────────────────────────────────
     g1_reasons: list[str] = []
-    r1_arms = r1_summary.get("arms") or {}
-    c67_on_r1 = r1_arms.get("C67_c2_full") or r1_arms.get("C67_on")
-    c67_off_r1 = r1_arms.get("C67_off")
-    b66_r1 = r1_arms.get("B66")
+    b66_r1, c67_off_r1, c67_on_r1, scoped = _extract_eval_arms(r1_summary)
     if not c67_on_r1 or not c67_off_r1 or not b66_r1:
         g1_reasons.append("missing_required_arms_in_exposed_r1")
     else:
-        hold = (c67_on_r1.get("splits") or {}).get("holdout") or {}
-        scoped = (c67_on_r1.get("splits") or {}).get("scoped_contract") or {}
-        if int(hold.get("extra_wrong_count", 1)) != 0:
-            g1_reasons.append(f"exposed_r1_extra_wrong_accepted:{hold.get('extra_wrong_count')}")
-        if int(hold.get("false_acceptance_count", 1)) != 0:
-            g1_reasons.append(f"exposed_r1_false_acceptance:{hold.get('false_acceptance_count')}")
-        if float(hold.get("exact_support_rate", 0.0)) < 0.99:
-            g1_reasons.append(f"exposed_r1_exact_support_below_99pct:{hold.get('exact_support_rate')}")
+        hold = c67_on_r1
+        extra_w = hold.get("extra_wrong_accepted", hold.get("extra_wrong_count", 1))
+        false_a = hold.get("false_acceptances", hold.get("false_acceptance_count", 1))
+        exact_r = hold.get("exact_support_rate", 0.0)
+        if int(extra_w) != 0:
+            g1_reasons.append(f"exposed_r1_extra_wrong_accepted:{extra_w}")
+        if int(false_a) != 0:
+            g1_reasons.append(f"exposed_r1_false_acceptance:{false_a}")
+        if float(exact_r) < 0.99:
+            g1_reasons.append(f"exposed_r1_exact_support_below_99pct:{exact_r}")
         if int(scoped.get("false_acceptance_count", 1)) != 0 or int(scoped.get("error_or_timeout_count", 1)) != 0:
             g1_reasons.append("scoped_contract_violation_in_r1")
-        # Ensure HOLDOUT-433/473/553 are not in wrong/mismatched lists
         bad_exposed = {"HOLDOUT-433", "HOLDOUT-473", "HOLDOUT-553"}
         wrong_ids = set(hold.get("extra_wrong_ids") or []) | set(hold.get("false_acceptance_ids") or [])
         if bad_exposed & wrong_ids:
@@ -133,7 +152,7 @@ def evaluate_release_gates(
         "name": "correctness_and_exposed_regressions",
         "status": "passed" if not g1_reasons else "failed",
         "reasons": g1_reasons,
-        "exposed_r1_holdout_metrics": (c67_on_r1.get("splits") or {}).get("holdout") if c67_on_r1 else None,
+        "exposed_r1_holdout_metrics": c67_on_r1,
     }
 
     # ── G2: Independent Unsealed 600-Item Real-Source QA ────────────────────────
@@ -158,8 +177,7 @@ def evaluate_release_gates(
         qa_c67_rt = (new_qa.get("runtimes") or {}).get("C67") or {}
         if qa_c67_rt.get("runtime_sha256") != c67_expected.get("runtime_sha256"):
             g2_reasons.append("new_qa_runtime_sha256_mismatch")
-        qa_c67 = ((new_qa.get("arms") or {}).get("C67_c2_full") or {}).get("splits", {}).get("holdout") or {}
-        qa_b66 = ((new_qa.get("arms") or {}).get("B66") or {}).get("splits", {}).get("holdout") or {}
+        qa_b66, _, qa_c67, _ = _extract_eval_arms(new_qa)
         if not qa_c67 or not qa_b66:
             g2_reasons.append("new_qa_missing_c67_or_b66_holdout_split")
         else:
@@ -252,8 +270,10 @@ def evaluate_release_gates(
     g4_reasons: list[str] = []
     g4_metrics: dict[str, Any] = {}
     if c67_on_r1 and c67_off_r1:
-        on_p95 = float(((c67_on_r1.get("splits") or {}).get("holdout") or {}).get("latency_ms", {}).get("p95") or 0.0)
-        off_p95 = float(((c67_off_r1.get("splits") or {}).get("holdout") or {}).get("latency_ms", {}).get("p95") or 0.0)
+        on_lat = c67_on_r1.get("latency_ms") or {}
+        off_lat = c67_off_r1.get("latency_ms") or {}
+        on_p95 = float(on_lat.get("p95_median_ms") or on_lat.get("p95") or 0.0)
+        off_p95 = float(off_lat.get("p95_median_ms") or off_lat.get("p95") or 0.0)
         if on_p95 <= 0 or off_p95 <= 0:
             g4_reasons.append("invalid_c67_on_or_off_qa_p95")
         else:
