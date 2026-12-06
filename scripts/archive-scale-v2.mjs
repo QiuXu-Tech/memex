@@ -170,9 +170,10 @@ async function main() {
       if (rtName === 'B66') {
         arms.push({ armName: 'B66', rtName, spec, extraArgs: ['--evidence-search'], verify: false, instrumented: false })
       } else {
-        arms.push({ armName: `${rtName}_off`, rtName, spec, extraArgs: ['--evidence-search'], verify: false, instrumented: Boolean(spec.capabilities?.stage_timing) })
+        const stageFlags = spec.capabilities?.stage_timing ? ['--stage-timing'] : []
+        arms.push({ armName: `${rtName}_off`, rtName, spec, extraArgs: ['--evidence-search', ...stageFlags], verify: false, instrumented: Boolean(spec.capabilities?.stage_timing) })
         if (spec.capabilities?.verify_evidence) {
-          arms.push({ armName: `${rtName}_on`, rtName, spec, extraArgs: ['--evidence-search', '--evidence-verify'], verify: true, instrumented: Boolean(spec.capabilities?.stage_timing) })
+          arms.push({ armName: `${rtName}_on`, rtName, spec, extraArgs: ['--evidence-search', '--evidence-verify', ...stageFlags], verify: true, instrumented: Boolean(spec.capabilities?.stage_timing) })
         }
       }
     }

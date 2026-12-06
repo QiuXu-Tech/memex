@@ -167,6 +167,8 @@ export async function runMcpConcurrentLoad({
             clientElapsedMs: null,
             queueMs: null,
             serviceMs: null,
+            serializationMs: null,
+            eventLoopLagMs: null,
             uninstrumentedReason: hasServerStageInstrumentation ? null : uninstrumentedReason,
             error: resourceAborted ? 'resource_abort' : `aborted_after:${initError}`,
             hitIds: [],
@@ -178,7 +180,7 @@ export async function runMcpConcurrentLoad({
 
         const res = await sendRpc('tools/call', { name: req.tool ?? 'memory_search', arguments: req.arguments })
         let err = res.error
-        if (!err && res.raw?.error) err = `rpc_error:${res.raw.error.message ?? 'unknown'}`
+        if (!err && res.raw?.error) err = `rpc_error:${res.raw.error.code ?? ''}:${res.raw.error.message ?? 'unknown'}`
         const resultObj = res.raw?.result
         if (!err && resultObj?.isError === true) {
           err = `tool_error:${String(resultObj?.content?.[0]?.text ?? '').slice(0, 80)}`
@@ -206,6 +208,12 @@ export async function runMcpConcurrentLoad({
         const queueMs = hasServerStageInstrumentation && typeof stageDiag?.queueMs === 'number'
           ? Number(stageDiag.queueMs.toFixed(3))
           : null
+        const serializationMs = hasServerStageInstrumentation && typeof stageDiag?.serializationMs === 'number'
+          ? Number(stageDiag.serializationMs.toFixed(3))
+          : null
+        const eventLoopLagMs = hasServerStageInstrumentation && typeof stageDiag?.eventLoopLagMs === 'number'
+          ? Number(stageDiag.eventLoopLagMs.toFixed(3))
+          : null
 
         samples[index] = {
           queryId: req.queryId,
@@ -213,6 +221,8 @@ export async function runMcpConcurrentLoad({
           clientElapsedMs: err ? null : Number(res.elapsedMs.toFixed(3)),
           queueMs,
           serviceMs,
+          serializationMs,
+          eventLoopLagMs,
           uninstrumentedReason: hasServerStageInstrumentation && serviceMs !== null ? null : uninstrumentedReason,
           error: err,
           hitIds,
@@ -250,7 +260,8 @@ export async function runMcpConcurrentLoad({
     }
   } finally {
     clearInterval(sampler)
-    if (child.exitCode === null && !child.killed) {
+    try { rl.close() } catch {}
+    if (child.exitCode === null) {
       try { child.kill('SIGKILL') } catch {}
     }
   }

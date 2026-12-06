@@ -14,6 +14,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
@@ -208,9 +209,11 @@ export class LocalStoreCore {
     this.sessionCapacityTokens = options.sessionCapacityTokens ?? 10_000_000
     this.defaultLevels = { l2: options.defaultLevels?.l2 === true, l3: options.defaultLevels?.l3 === true }
     this.settingsTtlMs = Number.isSafeInteger(options.settingsTtlMs) ? options.settingsTtlMs : 90 * 24 * 60 * 60 * 1000
+    this.busyTimeoutMs = Number.isSafeInteger(options.busyTimeoutMs) && options.busyTimeoutMs >= 0 ? options.busyTimeoutMs : 5000
     this.logger = options.logger
     this.db = undefined
     this.ready = false
+    this.lastOpenReceipt = undefined
   }
 
   /** Lazily create the root, records tree and database. */
@@ -235,16 +238,25 @@ export class LocalStoreCore {
 
   /** Open under a lifetime shared lease, excluding directory replacement. */
   openDatabase() {
+    const openT0 = performance.now()
+    let recoveryMs = 0
+    let migrationMs = 0
+    let maintenanceMs = 0
+    let writesDuringOpen = 0
+    const fastPath = false
     if (!existsSync(join(this.root, DB_FILE)) && [RECORDS_DIR, 'cold', '.file-transactions', '.file-recovery'].some((name) => hasFiles(join(this.root, name)))) {
       throw new Error('memory: index is missing while archive files exist; restore the matching database backup before opening the store')
     }
+    const dbExisted = existsSync(join(this.root, DB_FILE))
     mkdirSync(join(this.root, RECORDS_DIR), { recursive: true, mode: 0o700 })
     const databasePath = join(this.root, DB_FILE)
     preparePrivateDatabase(databasePath)
     const db = new DatabaseSync(databasePath)
-    db.exec('PRAGMA busy_timeout = 5000')
+    db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`)
     db.exec('PRAGMA journal_mode = WAL')
     db.exec('PRAGMA synchronous = NORMAL')
+    const migT0 = performance.now()
+    if (!dbExisted) writesDuringOpen += 1
     db.exec(`
       CREATE TABLE IF NOT EXISTS records (
         id TEXT PRIMARY KEY,
@@ -339,15 +351,20 @@ export class LocalStoreCore {
         updated_at INTEGER NOT NULL
       );
     `)
+    migrationMs += performance.now() - migT0
+    const recT0 = performance.now()
     try {
-      recoverOnOpen(this.root, db)
+      if (recoverOnOpen(this.root, db)) writesDuringOpen += 1
     } catch (error) {
       try { db.close() } catch {}
       throw error
     }
+    recoveryMs += performance.now() - recT0
+    const migT1 = performance.now()
     // Migration: earlier rounds stored a single `mode`; the sticky L2/L3 levels
     // replaced it. Add the level columns to an existing table and backfill once.
     db.exec('BEGIN IMMEDIATE')
+    writesDuringOpen += 1
     try {
       const columns = db.prepare('PRAGMA table_info(session_settings)').all().map((row) => row.name)
       if (!columns.includes('l2')) db.exec('ALTER TABLE session_settings ADD COLUMN l2 INTEGER NOT NULL DEFAULT 0')
@@ -468,11 +485,23 @@ export class LocalStoreCore {
         throw error
       }
     }
+    migrationMs += performance.now() - migT1
+    const maintT0 = performance.now()
     // TTL prune for sticky-level settings rows of long-dead sessions.
     db.prepare('DELETE FROM session_settings WHERE updated_at < ?').run(Date.now() - this.settingsTtlMs)
+    writesDuringOpen += 1
+    maintenanceMs += performance.now() - maintT0
     this.db = db
     this.databaseIdentity = statSync(databasePath)
     this.ready = true
+    this.lastOpenReceipt = {
+      recoveryMs: Number(recoveryMs.toFixed(3)),
+      migrationMs: Number(migrationMs.toFixed(3)),
+      maintenanceMs: Number(maintenanceMs.toFixed(3)),
+      readyMs: Number((performance.now() - openT0).toFixed(3)),
+      writesDuringOpen,
+      fastPath,
+    }
     return this
   }
 

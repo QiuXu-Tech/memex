@@ -12,6 +12,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { performance } from 'node:perf_hooks'
 import { resolve } from 'node:path'
 import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
 import { EVIDENCE_VERIFY_MODES } from '@qiuxu/memex-core/evidence-verifier'
@@ -22,8 +23,34 @@ import { MEMORY_KINDS, MEMORY_STATUSES, memoryEvidenceLabel } from '@qiuxu/memex
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const PROTOCOL = '2024-11-05'
 
+function parsePositiveInt(raw, flagName, allowZero = false) {
+  const n = Number(raw)
+  if (!Number.isSafeInteger(n) || (allowZero ? n < 0 : n <= 0)) {
+    throw new Error(`invalid ${flagName}: expected ${allowZero ? 'non-negative' : 'positive'} integer`)
+  }
+  return n
+}
+
 function parseArgs(argv) {
-  const args = { root: defaultMemoryRoot(), levels: undefined, model: '', agent: 'mcp-client', session: undefined, cwd: process.cwd(), capacity: undefined, sessionCapacity: undefined, allTools: false, evidenceSearch: false, evidenceVerify: false, verifyMode: undefined, allowEvalModes: false }
+  const args = {
+    root: defaultMemoryRoot(),
+    levels: undefined,
+    model: '',
+    agent: 'mcp-client',
+    session: undefined,
+    cwd: process.cwd(),
+    capacity: undefined,
+    sessionCapacity: undefined,
+    allTools: false,
+    evidenceSearch: false,
+    evidenceVerify: false,
+    verifyMode: undefined,
+    allowEvalModes: false,
+    stageTiming: false,
+    maxOutstanding: 1,
+    queueLimit: 1024,
+    requestDeadlineMs: 0,
+  }
   for (let index = 2; index < argv.length; index += 1) {
     const token = argv[index]
     const next = () => argv[++index]
@@ -36,16 +63,22 @@ function parseArgs(argv) {
     else if (token === '--capacity') args.capacity = Number(next())
     else if (token === '--session-capacity') args.sessionCapacity = Number(next())
     else if (token === '--evidence-search') args.evidenceSearch = true
+    else if (token === '--no-evidence-search') args.evidenceSearch = false
     else if (token === '--evidence-verify') args.evidenceVerify = true
+    else if (token === '--no-evidence-verify') args.evidenceVerify = false
     else if (token === '--verify-mode') args.verifyMode = next()
     else if (token === '--allow-eval-modes') args.allowEvalModes = true
+    else if (token === '--stage-timing') args.stageTiming = true
+    else if (token === '--max-outstanding') args.maxOutstanding = parsePositiveInt(next(), '--max-outstanding')
+    else if (token === '--queue-limit') args.queueLimit = parsePositiveInt(next(), '--queue-limit', true)
+    else if (token === '--request-deadline-ms') args.requestDeadlineMs = parsePositiveInt(next(), '--request-deadline-ms', true)
     else if (token === '--all-tools') args.allTools = true
     else if (token === '--list-profiles') {
       process.stderr.write(`${RECOMMENDED_PROFILES.mcp.join('\n')}\n`)
       process.exit(0)
     }
     else if (token === '--help' || token === '-h') {
-      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--evidence-search] [--evidence-verify] [--verify-mode MODE] [--allow-eval-modes]\n')
+      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--[no-]evidence-search] [--[no-]evidence-verify] [--verify-mode MODE] [--allow-eval-modes] [--stage-timing] [--max-outstanding N] [--queue-limit N] [--request-deadline-ms MS]\n')
       process.stderr.write(`Recommended --model values: ${RECOMMENDED_PROFILES.mcp.join(', ')}\n`)
       process.exit(0)
     }
@@ -175,9 +208,19 @@ const RESOURCES = [
   { uri: 'memory://catalog', name: 'Memory catalog', description: 'Bounded catalog of archived memory cards for the visible levels.', mimeType: 'text/markdown' },
 ]
 
+const ADMISSION_META = Object.freeze({
+  maxOutstanding: args.maxOutstanding,
+  queueLimit: args.queueLimit,
+  requestDeadlineMs: args.requestDeadlineMs,
+})
+
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const reply = (id, result) => send({ jsonrpc: '2.0', id, result })
-const fail = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, message } })
+const fail = (id, code, message, data) => send({
+  jsonrpc: '2.0',
+  id,
+  error: data === undefined ? { code, message } : { code, message, data },
+})
 const textResult = (text, isError = false) => ({ content: [{ type: 'text', text }], isError })
 
 function formatOpenedRecord(record) {
@@ -297,47 +340,143 @@ function callTool(name, input = {}) {
   }
 }
 
-const handlers = {
-  initialize: (id, params) => {
-    const manual = buildMemoryManual(profile, { agent: args.agent, root: engine.root, levels: Object.entries(engine.levels).filter(([, on]) => on).map(([level]) => level), allTools: args.allTools })
-    const empty = engine.list({ limit: 1, includeStatus: true, includeExpired: true }).length === 0
-    const snapshot = empty ? '\n\nNo visible memory records at initialization. This is a snapshot: other sessions or later writes may add records. Skip an empty search only when you know no records have since been added.' : ''
-    reply(id, {
-      protocolVersion: PROTOCOL,
-      capabilities: { tools: {}, resources: {}, prompts: {} },
-      serverInfo: { name: 'memex', version: VERSION },
-      instructions: manual + snapshot,
-    })
-  },
-  'notifications/initialized': () => {},
-  'notifications/cancelled': () => {},
-  ping: (id) => reply(id, {}),
-  'tools/list': (id) => reply(id, { tools: args.allTools ? TOOLS : TOOLS.filter((tool) => CORE_TOOLS.has(tool.name)) }),
-  'tools/call': (id, params) => {
-    try {
-      const result = callTool(params?.name, params?.arguments ?? {})
-      reply(id, result)
-    } catch (error) {
-      reply(id, textResult(`Error: ${error instanceof Error ? error.message : String(error)}`, true))
+function invokeMethod(method, params) {
+  switch (method) {
+    case 'initialize': {
+      const manual = buildMemoryManual(profile, {
+        agent: args.agent,
+        root: engine.root,
+        levels: Object.entries(engine.levels).filter(([, on]) => on).map(([level]) => level),
+        allTools: args.allTools,
+      })
+      const empty = engine.list({ limit: 1, includeStatus: true, includeExpired: true }).length === 0
+      const snapshot = empty ? '\n\nNo visible memory records at initialization. This is a snapshot: other sessions or later writes may add records. Skip an empty search only when you know no records have since been added.' : ''
+      return {
+        type: 'reply',
+        result: {
+          protocolVersion: PROTOCOL,
+          capabilities: { tools: {}, resources: {}, prompts: {} },
+          serverInfo: { name: 'memex', version: VERSION },
+          instructions: manual + snapshot,
+        },
+      }
     }
-  },
-  'resources/list': (id) => reply(id, { resources: RESOURCES }),
-  'resources/read': (id, params) => {
-    if (params?.uri === 'memory://catalog') {
-      const result = engine.index()
-      reply(id, { contents: [{ uri: 'memory://catalog', mimeType: 'text/markdown', text: result.catalog }] })
-      return
+    case 'notifications/initialized':
+    case 'notifications/cancelled':
+      return { type: 'none' }
+    case 'ping':
+      return { type: 'reply', result: {} }
+    case 'tools/list':
+      return {
+        type: 'reply',
+        result: { tools: args.allTools ? TOOLS : TOOLS.filter((t) => CORE_TOOLS.has(t.name)) },
+      }
+    case 'tools/call':
+      try {
+        return { type: 'reply', result: callTool(params?.name, params?.arguments ?? {}) }
+      } catch (error) {
+        return { type: 'reply', result: textResult(`Error: ${error instanceof Error ? error.message : String(error)}`, true) }
+      }
+    case 'resources/list':
+      return { type: 'reply', result: { resources: RESOURCES } }
+    case 'resources/read': {
+      if (params?.uri === 'memory://catalog') {
+        const result = engine.index()
+        return {
+          type: 'reply',
+          result: { contents: [{ uri: 'memory://catalog', mimeType: 'text/markdown', text: result.catalog }] },
+        }
+      }
+      return { type: 'fail', code: -32602, message: `unknown resource: ${params?.uri}` }
     }
-    fail(id, -32602, `unknown resource: ${params?.uri}`)
-  },
-  'prompts/list': (id) => reply(id, { prompts: [] }),
+    case 'prompts/list':
+      return { type: 'reply', result: { prompts: [] } }
+    default:
+      return { type: 'fail', code: -32601, message: `method not found: ${method}` }
+  }
 }
 
+const requestQueue = []
+const cancelledIds = new Set()
+let activeCount = 0
+let scheduledDrain = false
+let scheduledAt = 0
+let stdinEnded = false
+let closed = false
+
+function closeEngineOnce() {
+  if (closed) return
+  closed = true
+  engine.close()
+}
+
+function executeOne(item, eventLoopLagMs = 0) {
+  if (item.id !== undefined && cancelledIds.delete(item.id)) {
+    fail(item.id, -32800, 'request cancelled before execution', { retryable: false, ...ADMISSION_META })
+    return
+  }
+  const serviceStart = performance.now()
+  const queueMs = Math.max(0, serviceStart - item.enqueuedAt)
+  if (item.id !== undefined && args.requestDeadlineMs > 0 && queueMs > args.requestDeadlineMs) {
+    fail(item.id, -32002, 'request_deadline_exceeded: queued past deadline', { retryable: true, ...ADMISSION_META })
+    return
+  }
+  activeCount += 1
+  try {
+    const outcome = invokeMethod(item.method, item.params)
+    if (outcome.type === 'none' || item.id === undefined) return
+    if (outcome.type === 'fail') {
+      fail(item.id, outcome.code, outcome.message)
+      return
+    }
+    const serviceEnd = performance.now()
+    const serviceMs = Math.max(0, serviceEnd - serviceStart)
+    if (args.stageTiming && item.method === 'tools/call' && outcome.result && typeof outcome.result === 'object') {
+      const serStart = performance.now()
+      JSON.stringify(outcome.result)
+      const serializationMs = Math.max(0, performance.now() - serStart)
+      outcome.result.structuredContent = {
+        ...(outcome.result.structuredContent ?? {}),
+        _stageTiming: {
+          queueMs: Number(queueMs.toFixed(3)),
+          serviceMs: Number(serviceMs.toFixed(3)),
+          serializationMs: Number(serializationMs.toFixed(3)),
+          eventLoopLagMs: Number(eventLoopLagMs.toFixed(3)),
+          queueDepthAtArrival: item.queueDepthAtArrival,
+        },
+      }
+    }
+    reply(item.id, outcome.result)
+  } catch (error) {
+    if (item.id !== undefined) fail(item.id, -32603, error instanceof Error ? error.message : String(error))
+  } finally {
+    activeCount -= 1
+  }
+}
+
+function scheduleDrainIfNeeded() {
+  if (scheduledDrain || requestQueue.length === 0) {
+    if (stdinEnded && activeCount === 0 && requestQueue.length === 0) closeEngineOnce()
+    return
+  }
+  scheduledDrain = true
+  scheduledAt = performance.now()
+  setImmediate(() => {
+    scheduledDrain = false
+    const lagMs = Math.max(0, performance.now() - scheduledAt)
+    const nextItem = requestQueue.shift()
+    if (nextItem !== undefined) executeOne(nextItem, lagMs)
+    scheduleDrainIfNeeded()
+  })
+}
+
+const maxAdmitted = args.maxOutstanding + args.queueLimit
 let buffer = ''
 process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => {
   buffer += chunk
   let newline = buffer.indexOf('\n')
+  const arrivedAt = performance.now()
   while (newline >= 0) {
     const line = buffer.slice(0, newline).trim()
     buffer = buffer.slice(newline + 1)
@@ -352,25 +491,43 @@ process.stdin.on('data', (chunk) => {
     }
     const { id, method, params } = message
     if (method === undefined) continue
-    const handler = handlers[method]
-    if (handler === undefined) {
-      if (id !== undefined) fail(id, -32601, `method not found: ${method}`)
+    if (method === 'notifications/cancelled') {
+      if (params?.requestId !== undefined) {
+        if (cancelledIds.size > 4096) cancelledIds.clear()
+        cancelledIds.add(params.requestId)
+      }
       continue
     }
-    try {
-      handler(id, params)
-    } catch (error) {
-      if (id !== undefined) fail(id, -32603, error instanceof Error ? error.message : String(error))
+    if (id !== undefined && (activeCount + requestQueue.length) >= maxAdmitted) {
+      fail(id, -32001, 'server_overloaded: admission queue limit exceeded; retry with backoff', {
+        retryable: true,
+        ...ADMISSION_META,
+      })
+      continue
     }
+    requestQueue.push({
+      id,
+      method,
+      params,
+      enqueuedAt: arrivedAt,
+      queueDepthAtArrival: activeCount + requestQueue.length,
+    })
   }
+  if (!scheduledDrain && activeCount === 0 && requestQueue.length > 0) {
+    const first = requestQueue.shift()
+    executeOne(first, 0)
+  }
+  scheduleDrainIfNeeded()
 })
 process.stdin.on('end', () => {
-  // Let buffered stdout flush; the process exits once stdin and the store close.
-  engine.close()
+  stdinEnded = true
+  if (!scheduledDrain && activeCount === 0 && requestQueue.length === 0) {
+    closeEngineOnce()
+  }
 })
 process.stdout.on('error', (error) => {
   if (error.code === 'EPIPE') process.exit(0)
 })
 process.on('SIGTERM', () => {
-  engine.close()
+  closeEngineOnce()
 })

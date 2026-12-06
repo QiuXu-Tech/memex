@@ -56,6 +56,11 @@ export class AgentMemory {
     this.close = this.close.bind(this)
   }
 
+  get openReceipt() {
+    this.store.database()
+    return this.store.lastOpenReceipt
+  }
+
   get levels() {
     const sticky = this.store.getLevels(this.sessionId)
     return { l2: sticky.l2 && this.requestedLevels.has('l2'), l3: sticky.l3 && this.requestedLevels.has('l3') }
