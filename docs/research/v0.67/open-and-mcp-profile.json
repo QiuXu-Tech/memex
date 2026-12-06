@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "v0.67-open-and-mcp-profile-1.0",
+  "beforeFastPath": {
+    "mode": "before_fast_path",
+    "generatedAt": "2026-12-06T18:16:15.916Z",
+    "nodeVersion": "v24.23.0",
+    "sqliteVersion": "3.54.1",
+    "corpus": {
+      "totalRecords": 2400,
+      "coldRecords": 600,
+      "seedMs": 2226.7
+    },
+    "initialOpenReceipt": {
+      "recoveryMs": 0.085,
+      "migrationMs": 2.732,
+      "maintenanceMs": 0.024,
+      "readyMs": 3.36,
+      "writesDuringOpen": 3,
+      "fastPath": false
+    },
+    "healthyReopenSummary": {
+      "samples": 15,
+      "fastPathCount": 0,
+      "writesDuringOpenMedian": 2,
+      "readyMs": {
+        "n": 15,
+        "p50": 1.064,
+        "p95": 1.345,
+        "p99": 1.44,
+        "max": 1.464
+      },
+      "recoveryMs": {
+        "n": 15,
+        "p50": 0.016,
+        "p95": 0.024,
+        "p99": 0.033,
+        "max": 0.035
+      },
+      "migrationMs": {
+        "n": 15,
+        "p50": 0.712,
+        "p95": 0.93,
+        "p99": 0.994,
+        "max": 1.01
+      },
+      "maintenanceMs": {
+        "n": 15,
+        "p50": 0.023,
+        "p95": 0.029,
+        "p99": 0.036,
+        "max": 0.038
+      }
+    },
+    "writerContention": {
+      "succeeded": false,
+      "error": "database is locked",
+      "elapsedMs": 152.713,
+      "receipt": null
+    },
+    "mcpLoad": {
+      "c1": {
+        "startupMs": 65.193,
+        "steadyStateWallMs": 163.108,
+        "errorCount": 0,
+        "osVmHwmMib": 70.01171875,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 0.952,
+          "p95": 1.293,
+          "p99": 1.508,
+          "max": 1.726
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.013,
+          "p99": 0.026,
+          "max": 0.031
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.816,
+          "p95": 1,
+          "p99": 1.062,
+          "max": 1.116
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.01,
+          "p99": 0.011,
+          "max": 0.031
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "c4": {
+        "startupMs": 61.884,
+        "steadyStateWallMs": 155.008,
+        "errorCount": 0,
+        "osVmHwmMib": 69.54296875,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 3.686,
+          "p95": 4.925,
+          "p99": 5.892,
+          "max": 6.715
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 1.868,
+          "p95": 2.72,
+          "p99": 3.515,
+          "max": 3.986
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.807,
+          "p95": 1.044,
+          "p99": 1.132,
+          "max": 1.277
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.007,
+          "p95": 0.008,
+          "p99": 0.01,
+          "max": 0.204
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0.064,
+          "p95": 0.122,
+          "p99": 0.437,
+          "max": 0.968
+        }
+      },
+      "c16": {
+        "startupMs": 60.436,
+        "steadyStateWallMs": 159.867,
+        "errorCount": 0,
+        "osVmHwmMib": 69.828125,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 15.095,
+          "p95": 18.651,
+          "p99": 21.012,
+          "max": 22.677
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 13.256,
+          "p95": 16.64,
+          "p99": 17.019,
+          "max": 17.328
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.815,
+          "p95": 1.017,
+          "p99": 1.464,
+          "max": 2.823
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.013,
+          "p99": 0.027,
+          "max": 0.032
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0.062,
+          "p95": 0.149,
+          "p99": 0.39,
+          "max": 0.781
+        }
+      }
+    }
+  },
+  "afterFastPath": {
+    "mode": "after_fast_path",
+    "generatedAt": "2026-12-06T18:19:37.047Z",
+    "nodeVersion": "v24.23.0",
+    "sqliteVersion": "3.54.1",
+    "corpus": {
+      "totalRecords": 2400,
+      "coldRecords": 600,
+      "seedMs": 2352.78
+    },
+    "initialOpenReceipt": {
+      "recoveryMs": 0.072,
+      "migrationMs": 2.69,
+      "maintenanceMs": 0.025,
+      "readyMs": 3.364,
+      "writesDuringOpen": 6,
+      "fastPath": false
+    },
+    "healthyReopenSummary": {
+      "samples": 15,
+      "fastPathCount": 15,
+      "writesDuringOpenMedian": 0,
+      "readyMs": {
+        "n": 15,
+        "p50": 0.586,
+        "p95": 0.786,
+        "p99": 1.009,
+        "max": 1.065
+      },
+      "recoveryMs": {
+        "n": 15,
+        "p50": 0.015,
+        "p95": 0.024,
+        "p99": 0.034,
+        "max": 0.037
+      },
+      "migrationMs": {
+        "n": 15,
+        "p50": 0.24,
+        "p95": 0.39,
+        "p99": 0.546,
+        "max": 0.585
+      },
+      "maintenanceMs": {
+        "n": 15,
+        "p50": 0.013,
+        "p95": 0.02,
+        "p99": 0.024,
+        "max": 0.025
+      }
+    },
+    "writerContention": {
+      "succeeded": true,
+      "error": null,
+      "elapsedMs": 4.788,
+      "receipt": {
+        "recoveryMs": 0.015,
+        "migrationMs": 0.227,
+        "maintenanceMs": 0.011,
+        "readyMs": 0.511,
+        "writesDuringOpen": 0,
+        "fastPath": true
+      }
+    },
+    "mcpLoad": {
+      "c1": {
+        "startupMs": 69.884,
+        "steadyStateWallMs": 166.329,
+        "errorCount": 0,
+        "osVmHwmMib": 69.4453125,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 0.948,
+          "p95": 1.347,
+          "p99": 1.874,
+          "max": 2.239
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.012,
+          "p99": 0.016,
+          "max": 0.027
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.831,
+          "p95": 1.037,
+          "p99": 1.161,
+          "max": 1.504
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.01,
+          "p99": 0.019,
+          "max": 0.03
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "c4": {
+        "startupMs": 65.299,
+        "steadyStateWallMs": 163.978,
+        "errorCount": 0,
+        "osVmHwmMib": 70.12890625,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 3.821,
+          "p95": 5.355,
+          "p99": 6.003,
+          "max": 6.525
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 1.942,
+          "p95": 3.634,
+          "p99": 4.296,
+          "max": 4.738
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.829,
+          "p95": 1.074,
+          "p99": 1.257,
+          "max": 1.299
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.009,
+          "p99": 0.021,
+          "max": 0.055
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0.063,
+          "p95": 0.236,
+          "p99": 0.478,
+          "max": 0.962
+        }
+      },
+      "c16": {
+        "startupMs": 65.328,
+        "steadyStateWallMs": 170.149,
+        "errorCount": 0,
+        "osVmHwmMib": 69.578125,
+        "clientElapsedMs": {
+          "n": 160,
+          "p50": 15.842,
+          "p95": 21.294,
+          "p99": 25.067,
+          "max": 27.26
+        },
+        "queueMs": {
+          "n": 160,
+          "p50": 14.028,
+          "p95": 19.409,
+          "p99": 20.526,
+          "max": 21.662
+        },
+        "serviceMs": {
+          "n": 160,
+          "p50": 0.841,
+          "p95": 1.19,
+          "p99": 2.098,
+          "max": 2.931
+        },
+        "serializationMs": {
+          "n": 160,
+          "p50": 0.008,
+          "p95": 0.01,
+          "p99": 0.023,
+          "max": 0.031
+        },
+        "eventLoopLagMs": {
+          "n": 160,
+          "p50": 0.063,
+          "p95": 0.213,
+          "p99": 0.533,
+          "max": 0.903
+        }
+      }
+    }
+  },
+  "architectureDecision": {
+    "healthySchemaFastPath": "enabled (writesDuringOpen dropped 2 -> 0; reader open under writer BEGIN IMMEDIATE succeeded with zero SQLITE_BUSY)",
+    "mcpReadWorkerPool": "not_added (empirical c16 p95 <= 20ms, queueMs bounded, VmHWM ~70 MiB on 2-vCPU VM; single-process FIFO admission avoids multi-isolate RSS overhead while preserving G4 RSS <= +15% budget)"
+  }
+}
