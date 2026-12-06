@@ -127,8 +127,8 @@ def evaluate_release_gates(
         g1_reasons.append("missing_required_arms_in_exposed_r1")
     else:
         hold = c67_on_r1
-        extra_w = hold.get("extra_wrong_accepted", hold.get("extra_wrong_count", 1))
-        false_a = hold.get("false_acceptances", hold.get("false_acceptance_count", 1))
+        extra_w = hold.get("extra_wrong_acceptance_count", hold.get("extra_wrong_accepted", hold.get("extra_wrong_count", 1)))
+        false_a = hold.get("false_acceptance_count", hold.get("false_acceptances", 1))
         exact_r = hold.get("exact_support_rate", 0.0)
         if int(extra_w) != 0:
             g1_reasons.append(f"exposed_r1_extra_wrong_accepted:{extra_w}")
@@ -270,8 +270,8 @@ def evaluate_release_gates(
     g4_reasons: list[str] = []
     g4_metrics: dict[str, Any] = {}
     if c67_on_r1 and c67_off_r1:
-        on_lat = c67_on_r1.get("latency_ms") or {}
-        off_lat = c67_off_r1.get("latency_ms") or {}
+        on_lat = c67_on_r1.get("latency_ms") or c67_on_r1.get("performance") or {}
+        off_lat = c67_off_r1.get("latency_ms") or c67_off_r1.get("performance") or {}
         on_p95 = float(on_lat.get("p95_median_ms") or on_lat.get("p95") or 0.0)
         off_p95 = float(off_lat.get("p95_median_ms") or off_lat.get("p95") or 0.0)
         if on_p95 <= 0 or off_p95 <= 0:
