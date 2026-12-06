@@ -1,8 +1,8 @@
 {
   "name": "@qiuxu/memex-workspace",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "private": true,
-  "description": "Workspace for memex: the agent-agnostic extra-context and traceable evidence layer for AI agents — context core, MCP server, Claude Code / Codex adapters, model profiles, offline harness and benchmarks.",
+  "description": "Workspace for memex: the agent-agnostic extra-context and traceable evidence layer for AI agents \u2014 context core, MCP server, Claude Code / Codex adapters, model profiles, offline harness and benchmarks.",
   "type": "module",
   "engines": {
     "node": ">=24"
