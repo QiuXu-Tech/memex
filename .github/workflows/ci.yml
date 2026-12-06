@@ -14,6 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Link local workspace packages
+        run: sh scripts/link-workspace.sh
       - name: Build generated bundle modules
         run: node scripts/build-bundle.mjs
       - name: Check source/bundle parity
@@ -32,6 +34,11 @@ jobs:
         run: npm run test:materializer
       - name: Audit findings regression
         run: npm run test:audit
+      - name: Fetch pinned public R0 evidence
+        run: |
+          pin=4fc5f830950d559ba56f6691f2450d4df8ab11e6
+          git fetch --no-tags --depth=1 origin "$pin"
+          test "$(git rev-parse FETCH_HEAD)" = "$pin"
       - name: Pilot loop, review, R0 register and accounting regressions
         run: |
           python3 scripts/test-r0-register.py
