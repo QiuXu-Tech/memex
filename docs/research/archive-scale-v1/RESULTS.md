@@ -1,5 +1,7 @@
 # R5 阶段性复测报告：`v0.66.0` 修复后 500K 校准与 10M 归档实测（`archive-scale-v1`）
 
+> **v0.67 历史回执勘误提示（2026-12-06）**：本文件保留 2026-12-05 初测文本原貌；关于第 1 节 `smoke` 行数字与 `smoke-500k-validation.json`（`501,001` tokens / `811` records / `409` cold）的抄录差异、同进程 `reopen` 与真实 OS 冷缓存的边界、结束时 RSS 采样及复杂度表述修正，请以 [../v0.67/corrections.md](../v0.67/corrections.md) 与 `scripts/archive-scale-v2.mjs` 为准。
+
 生成日期：2026-12-05 · 测试基线提交：`3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195`（`v0.66.0` + R1 可选核验模块）
 运行环境：Linux x86_64 · Intel Xeon Platinum 8481C（2 vCPU）· 7.76 GiB RAM · Node.js `v24.23.0`（内置 `node:sqlite` WAL）。
 原始机器回执：`smoke-500k-validation.json`、`retest-10m-validation.json`；复现入口：`node scripts/archive-scale-v1.mjs --preset 10m`。
