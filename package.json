@@ -1,8 +1,8 @@
 {
   "name": "@qiuxu/memex",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "private": true,
-  "description": "DeepSeek Harness (Cordis) plugin bundle for Memex: sticky L2/L3 extra-context archives, SQLite + FTS5 hybrid recall, opt-in 4-state evidence verification, lossless cold tier, and Web panel.",
+  "description": "DeepSeek Harness (Cordis) plugin bundle for Memex: sticky L2/L3 extra-context archives, SQLite + FTS5 hybrid recall, lossless cold tier, and Web panel (shares @qiuxu/memex-core with MCP/AgentMemory four-state evidence verification).",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -49,6 +49,7 @@
     "eval:long-horizon": "node --import ./test/register.mjs ./scripts/long-horizon-eval.mjs --mode compaction --tokens 160000 --window 80000 --out /tmp/lh-compaction",
     "bench:scale": "node --import ./test/register.mjs ./scripts/scale-bench.mjs",
     "bench:archive-scale-v1": "node --import ./test/register.mjs ./scripts/archive-scale-v1.mjs --preset smoke",
+    "bench:archive-scale-v2": "node ./scripts/archive-scale-v2.mjs",
     "backup": "node --import ./test/register.mjs ./scripts/memory-backup.mjs backup",
     "test:audit": "node --import ./test/register.mjs --test test/audit-regression.mjs test/audit-integration.mjs test/audit-ui.mjs test/audit-install.mjs",
     "mcp": "node ./packages/memex-mcp/bin/server.mjs",

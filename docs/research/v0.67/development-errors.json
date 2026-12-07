@@ -1,0 +1,457 @@
+{
+  "schema_version": "memex-v067-development-errors-1.0",
+  "note": "Exposed errors from 2026-12-05 R1 run retained verbatim as fixed regressions; never count future passes on these items as unexposed holdout evidence.",
+  "exposed_regressions": [
+    {
+      "query_id": "HOLDOUT-433",
+      "exposure_status": "exposed_regression",
+      "failure_mechanism": "cjk_compound_entity_overstrip_and_synonym_group_dilution",
+      "query": {
+        "id": "HOLDOUT-433",
+        "split": "holdout",
+        "language": "zh",
+        "query": "昆仑账本归档备份的校验和是多少？"
+      },
+      "expected": {
+        "allowed_support_ids": [
+          "rec-holdout-43-ans3"
+        ],
+        "expected_status": "supported"
+      },
+      "family_records": [
+        {
+          "id": "rec-holdout-43-ans1",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本上游连接时限规范",
+          "summary": "昆仑账本握手与保持参数说明",
+          "body": "经架构评审确认，昆仑账本在常规流量下的连接时限设定为 38s，由值班组审批生效。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/timeout",
+          "version": "rev-2",
+          "observedAt": "2026-10-10T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-ans2",
+          "kind": "procedure",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本秋季巡检纪要",
+          "summary": "昆仑账本控制面迁移记录",
+          "body": "第一段：昆仑账本在秋季巡检中完成了控制面迁移与目录整理。\n\n第二段：迁移期间保留了双路健康探针与本地只读快照。\n\n第三段：所有变更均通过离线一致性演练。\n\n第四段：最终内部管理监听端口固定为 7143，并启用双向证书校验。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/migration",
+          "version": "rev-1",
+          "observedAt": "2026-10-12T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-ans3",
+          "kind": "episode",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本长程巡检运行日志",
+          "summary": "Extended operational trace (1)",
+          "body": "[2026-10-15T08:00:00Z] step=0 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:01:00Z] step=1 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:02:00Z] step=2 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:03:00Z] step=3 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:04:00Z] step=4 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:05:00Z] step=5 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:06:00Z] step=6 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:07:00Z] step=7 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:08:00Z] step=8 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:09:00Z] step=9 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:10:00Z] step=10 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:11:00Z] step=11 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:12:00Z] step=12 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:13:00Z] step=13 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:14:00Z] step=14 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:15:00Z] step=15 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:16:00Z] step=16 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:17:00Z] step=17 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:18:00Z] step=18 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:19:00Z] step=19 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:20:00Z] step=20 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:21:00Z] step=21 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:55:00Z] 昆仑账本归档快照最终校验和摘要为 TOK-DC3CFEC194，备份核验通过。\n[2026-10-15T08:22:00Z] step=22 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:23:00Z] step=23 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:24:00Z] step=24 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:25:00Z] step=25 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:26:00Z] step=26 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:27:00Z] step=27 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:28:00Z] step=28 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:29:00Z] step=29 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:30:00Z] step=30 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:31:00Z] step=31 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:32:00Z] step=32 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:33:00Z] step=33 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:34:00Z] step=34 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:35:00Z] step=35 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:36:00Z] step=36 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:37:00Z] step=37 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:38:00Z] step=38 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:39:00Z] step=39 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:40:00Z] step=40 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:41:00Z] step=41 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:42:00Z] step=42 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:43:00Z] step=43 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:44:00Z] step=44 worker=heartbeat queue_depth=12 state=nominal",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/runlog",
+          "version": "rev-3",
+          "observedAt": "2026-10-15T09:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-ans4-old",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": true,
+          "status": "superseded",
+          "title": "昆仑账本队列配额上限（旧版）",
+          "summary": "历史配额 299",
+          "body": "昆仑账本早期队列配额上限曾设为 299，现已被新版决议替代。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/quota",
+          "version": "rev-1",
+          "observedAt": "2026-08-01T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-ans4-cur",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本队列配额上限（现行）",
+          "summary": "昆仑账本最新生效配额策略",
+          "body": "昆仑账本当前生效的队列配额上限调整为 1196，替代第一版设置。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/quota",
+          "version": "rev-2",
+          "observedAt": "2026-10-20T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-ans5-cold",
+          "kind": "fact",
+          "scope": "session",
+          "namespace": "current-session",
+          "cold": true,
+          "status": "active",
+          "title": "昆仑账本交接检查点 tkt-h243",
+          "summary": "昆仑账本冷归档交接回执 tkt-h243",
+          "body": "昆仑账本在工单 tkt-h243 下的交接检查点已签署确认，恢复签章为 TOK-9A94AF0E22。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/checkpoint",
+          "version": "rev-4",
+          "observedAt": "2026-09-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-unans2",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": true,
+          "status": "superseded",
+          "title": "昆仑账本旧版令牌子模块2 credential rotation window",
+          "summary": "Withdrawn credential rotation policy for 昆仑账本旧版令牌子模块2",
+          "body": "昆仑账本旧版令牌子模块2 credential rotation token window was 20m before decommissioning.",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/superseded-only-2",
+          "version": "rev-1",
+          "observedAt": "2025-03-10T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-unans3",
+          "kind": "procedure",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本特权通道3 maintenance waiver allowance",
+          "summary": "Sandbox waiver configuration for 昆仑账本特权通道3",
+          "body": "昆仑账本特权通道3豁免限额为 120s（仅限测试环境，严禁用于生产环境）。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/staging-3",
+          "version": "rev-1",
+          "observedAt": "2026-10-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-unans4",
+          "kind": "fact",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本审计归档4 basic inventory card",
+          "summary": "Inventory registration for 昆仑账本审计归档4",
+          "body": "昆仑账本审计归档4已完成基础目录登记，当前处于日常监控列表。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/partial-attr-4",
+          "version": "rev-1",
+          "observedAt": "2026-10-19T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-43-unans5",
+          "kind": "incident",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "昆仑账本回执通道5 release lease verification",
+          "summary": "Captured output for 昆仑账本回执通道5 lease verification",
+          "body": "昆仑账本回执通道5发布租约核验输出采集开始……[日志截断]",
+          "source": "synthetic://holdout/HOLDOUT-FAM-44/trunc-5",
+          "version": "rev-1",
+          "observedAt": "2026-10-21T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "query_id": "HOLDOUT-473",
+      "exposure_status": "exposed_regression",
+      "failure_mechanism": "cjk_compound_entity_overstrip_and_synonym_group_dilution",
+      "query": {
+        "id": "HOLDOUT-473",
+        "split": "holdout",
+        "language": "zh",
+        "query": "瑶光队列归档备份的校验和是多少？"
+      },
+      "expected": {
+        "allowed_support_ids": [
+          "rec-holdout-47-ans3"
+        ],
+        "expected_status": "supported"
+      },
+      "family_records": [
+        {
+          "id": "rec-holdout-47-ans1",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列上游连接时限规范",
+          "summary": "瑶光队列握手与保持参数说明",
+          "body": "经架构评审确认，瑶光队列在常规流量下的连接时限设定为 42s，由值班组审批生效。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/timeout",
+          "version": "rev-2",
+          "observedAt": "2026-10-10T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-ans2",
+          "kind": "procedure",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列秋季巡检纪要",
+          "summary": "瑶光队列控制面迁移记录",
+          "body": "第一段：瑶光队列在秋季巡检中完成了控制面迁移与目录整理。\n\n第二段：迁移期间保留了双路健康探针与本地只读快照。\n\n第三段：所有变更均通过离线一致性演练。\n\n第四段：最终内部管理监听端口固定为 7147，并启用双向证书校验。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/migration",
+          "version": "rev-1",
+          "observedAt": "2026-10-12T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-ans3",
+          "kind": "episode",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列长程巡检运行日志",
+          "summary": "Extended operational trace (2)",
+          "body": "[2026-10-15T08:00:00Z] step=0 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:01:00Z] step=1 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:02:00Z] step=2 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:03:00Z] step=3 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:04:00Z] step=4 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:05:00Z] step=5 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:06:00Z] step=6 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:07:00Z] step=7 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:08:00Z] step=8 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:09:00Z] step=9 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:10:00Z] step=10 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:11:00Z] step=11 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:12:00Z] step=12 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:13:00Z] step=13 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:14:00Z] step=14 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:15:00Z] step=15 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:16:00Z] step=16 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:17:00Z] step=17 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:18:00Z] step=18 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:19:00Z] step=19 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:20:00Z] step=20 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:21:00Z] step=21 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:22:00Z] step=22 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:23:00Z] step=23 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:24:00Z] step=24 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:25:00Z] step=25 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:26:00Z] step=26 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:27:00Z] step=27 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:28:00Z] step=28 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:29:00Z] step=29 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:30:00Z] step=30 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:31:00Z] step=31 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:32:00Z] step=32 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:33:00Z] step=33 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:34:00Z] step=34 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:35:00Z] step=35 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:36:00Z] step=36 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:37:00Z] step=37 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:38:00Z] step=38 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:39:00Z] step=39 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:40:00Z] step=40 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:41:00Z] step=41 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:55:00Z] 瑶光队列归档快照最终校验和摘要为 TOK-39FAA6FE54，备份核验通过。\n[2026-10-15T08:42:00Z] step=42 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:43:00Z] step=43 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:44:00Z] step=44 worker=heartbeat queue_depth=12 state=nominal",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/runlog",
+          "version": "rev-3",
+          "observedAt": "2026-10-15T09:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-ans4-old",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": true,
+          "status": "superseded",
+          "title": "瑶光队列队列配额上限（旧版）",
+          "summary": "历史配额 303",
+          "body": "瑶光队列早期队列配额上限曾设为 303，现已被新版决议替代。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/quota",
+          "version": "rev-1",
+          "observedAt": "2026-08-01T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-ans4-cur",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列队列配额上限（现行）",
+          "summary": "瑶光队列最新生效配额策略",
+          "body": "瑶光队列当前生效的队列配额上限调整为 1212，替代第一版设置。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/quota",
+          "version": "rev-2",
+          "observedAt": "2026-10-20T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-ans5-cold",
+          "kind": "fact",
+          "scope": "session",
+          "namespace": "current-session",
+          "cold": true,
+          "status": "active",
+          "title": "瑶光队列交接检查点 tkt-h247",
+          "summary": "瑶光队列冷归档交接回执 tkt-h247",
+          "body": "瑶光队列在工单 tkt-h247 下的交接检查点已签署确认，恢复签章为 TOK-CE03A6B845。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/checkpoint",
+          "version": "rev-4",
+          "observedAt": "2026-09-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-unans2",
+          "kind": "fact",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列 shard node-771 retry limit",
+          "summary": "Retry backoff limit for 瑶光队列 node-771",
+          "body": "瑶光队列 shard node-771 enforces a maximum retry limit of 6 attempts.",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/near-node",
+          "version": "rev-1",
+          "observedAt": "2026-10-11T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-unans3",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列旧版令牌子模块3 credential rotation window",
+          "summary": "Temporary credential rotation policy for 瑶光队列旧版令牌子模块3",
+          "body": "瑶光队列旧版令牌子模块3 temporary credential rotation token window was 15m.",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/expired-3",
+          "version": "rev-1",
+          "observedAt": "2025-01-10T00:00:00.000Z",
+          "validUntil": "2025-05-01T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-unans4",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列特权通道4 maintenance waiver status",
+          "summary": "Emergency waiver record for 瑶光队列特权通道4",
+          "body": "瑶光队列特权通道4维护豁免授权已撤销（status: revoked），严禁继续放行。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/revoked-4",
+          "version": "rev-3",
+          "observedAt": "2026-10-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-47-unans5",
+          "kind": "episode",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "瑶光队列审计归档5 terminology note",
+          "summary": "Local review note mentioning 瑶光队列审计归档5",
+          "body": "术语核对备注：提及瑶光队列审计归档5合规模板，仅作术语对照，尚未完成正式签署。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-48/partial-5",
+          "version": "rev-1",
+          "observedAt": "2026-10-19T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "query_id": "HOLDOUT-553",
+      "exposure_status": "exposed_regression",
+      "failure_mechanism": "cjk_compound_entity_overstrip_and_synonym_group_dilution",
+      "query": {
+        "id": "HOLDOUT-553",
+        "split": "holdout",
+        "language": "zh",
+        "query": "金陵限流归档备份的校验和是多少？"
+      },
+      "expected": {
+        "allowed_support_ids": [
+          "rec-holdout-55-ans3"
+        ],
+        "expected_status": "supported"
+      },
+      "family_records": [
+        {
+          "id": "rec-holdout-55-ans1",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流上游连接时限规范",
+          "summary": "金陵限流握手与保持参数说明",
+          "body": "经架构评审确认，金陵限流在常规流量下的连接时限设定为 50s，由值班组审批生效。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/timeout",
+          "version": "rev-2",
+          "observedAt": "2026-10-10T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-ans2",
+          "kind": "procedure",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流秋季巡检纪要",
+          "summary": "金陵限流控制面迁移记录",
+          "body": "第一段：金陵限流在秋季巡检中完成了控制面迁移与目录整理。\n\n第二段：迁移期间保留了双路健康探针与本地只读快照。\n\n第三段：所有变更均通过离线一致性演练。\n\n第四段：最终内部管理监听端口固定为 7155，并启用双向证书校验。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/migration",
+          "version": "rev-1",
+          "observedAt": "2026-10-12T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-ans3",
+          "kind": "episode",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流长程巡检运行日志",
+          "summary": "Extended operational trace (1)",
+          "body": "[2026-10-15T08:00:00Z] step=0 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:01:00Z] step=1 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:02:00Z] step=2 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:03:00Z] step=3 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:04:00Z] step=4 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:05:00Z] step=5 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:06:00Z] step=6 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:07:00Z] step=7 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:08:00Z] step=8 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:09:00Z] step=9 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:10:00Z] step=10 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:11:00Z] step=11 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:12:00Z] step=12 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:13:00Z] step=13 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:14:00Z] step=14 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:15:00Z] step=15 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:16:00Z] step=16 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:17:00Z] step=17 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:18:00Z] step=18 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:19:00Z] step=19 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:20:00Z] step=20 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:21:00Z] step=21 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:55:00Z] 金陵限流归档快照最终校验和摘要为 TOK-96EF7E9DC9，备份核验通过。\n[2026-10-15T08:22:00Z] step=22 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:23:00Z] step=23 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:24:00Z] step=24 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:25:00Z] step=25 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:26:00Z] step=26 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:27:00Z] step=27 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:28:00Z] step=28 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:29:00Z] step=29 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:30:00Z] step=30 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:31:00Z] step=31 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:32:00Z] step=32 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:33:00Z] step=33 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:34:00Z] step=34 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:35:00Z] step=35 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:36:00Z] step=36 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:37:00Z] step=37 worker=heartbeat queue_depth=12 state=nominal\n[2026-10-15T08:38:00Z] step=38 worker=heartbeat queue_depth=13 state=nominal\n[2026-10-15T08:39:00Z] step=39 worker=heartbeat queue_depth=14 state=nominal\n[2026-10-15T08:40:00Z] step=40 worker=heartbeat queue_depth=15 state=nominal\n[2026-10-15T08:41:00Z] step=41 worker=heartbeat queue_depth=16 state=nominal\n[2026-10-15T08:42:00Z] step=42 worker=heartbeat queue_depth=10 state=nominal\n[2026-10-15T08:43:00Z] step=43 worker=heartbeat queue_depth=11 state=nominal\n[2026-10-15T08:44:00Z] step=44 worker=heartbeat queue_depth=12 state=nominal",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/runlog",
+          "version": "rev-3",
+          "observedAt": "2026-10-15T09:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-ans4-old",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": true,
+          "status": "superseded",
+          "title": "金陵限流队列配额上限（旧版）",
+          "summary": "历史配额 311",
+          "body": "金陵限流早期队列配额上限曾设为 311，现已被新版决议替代。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/quota",
+          "version": "rev-1",
+          "observedAt": "2026-08-01T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-ans4-cur",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流队列配额上限（现行）",
+          "summary": "金陵限流最新生效配额策略",
+          "body": "金陵限流当前生效的队列配额上限调整为 1244，替代第一版设置。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/quota",
+          "version": "rev-2",
+          "observedAt": "2026-10-20T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-ans5-cold",
+          "kind": "fact",
+          "scope": "session",
+          "namespace": "current-session",
+          "cold": true,
+          "status": "active",
+          "title": "金陵限流交接检查点 tkt-h255",
+          "summary": "金陵限流冷归档交接回执 tkt-h255",
+          "body": "金陵限流在工单 tkt-h255 下的交接检查点已签署确认，恢复签章为 TOK-DF958F3912。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/checkpoint",
+          "version": "rev-4",
+          "observedAt": "2026-09-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-unans2",
+          "kind": "decision",
+          "scope": "workspace",
+          "cold": true,
+          "status": "superseded",
+          "title": "金陵限流旧版令牌子模块2 credential rotation window",
+          "summary": "Withdrawn credential rotation policy for 金陵限流旧版令牌子模块2",
+          "body": "金陵限流旧版令牌子模块2 credential rotation token window was 20m before decommissioning.",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/superseded-only-2",
+          "version": "rev-1",
+          "observedAt": "2025-03-10T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-unans3",
+          "kind": "procedure",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流特权通道3 maintenance waiver allowance",
+          "summary": "Sandbox waiver configuration for 金陵限流特权通道3",
+          "body": "金陵限流特权通道3豁免限额为 120s（仅限测试环境，严禁用于生产环境）。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/staging-3",
+          "version": "rev-1",
+          "observedAt": "2026-10-18T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-unans4",
+          "kind": "fact",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流审计归档4 basic inventory card",
+          "summary": "Inventory registration for 金陵限流审计归档4",
+          "body": "金陵限流审计归档4已完成基础目录登记，当前处于日常监控列表。",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/partial-attr-4",
+          "version": "rev-1",
+          "observedAt": "2026-10-19T00:00:00.000Z"
+        },
+        {
+          "id": "rec-holdout-55-unans5",
+          "kind": "incident",
+          "scope": "workspace",
+          "cold": false,
+          "status": "active",
+          "title": "金陵限流回执通道5 release lease verification",
+          "summary": "Captured output for 金陵限流回执通道5 lease verification",
+          "body": "金陵限流回执通道5发布租约核验输出采集开始……[日志截断]",
+          "source": "synthetic://holdout/HOLDOUT-FAM-56/trunc-5",
+          "version": "rev-1",
+          "observedAt": "2026-10-21T00:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}

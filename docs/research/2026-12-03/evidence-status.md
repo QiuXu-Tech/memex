@@ -3,6 +3,10 @@
 生成日期：2026-12-05（基于 `main` 发布提交 `3bbd1c3` / `v0.66.0` 与独立研究分支 `research/p1-evidence-verification` 快照 `4fc5f83`）。
 关联机器可读台账：`research-register.json`、`exposure-register.json`；离线复核脚本：`scripts/verify-r0-register.py`。
 
+> **概念与快照边界说明（2026-12-06 补充）**：
+> 1. 本报告登记的六态（`source_candidate`、`environment_qualified`、`workflow_accepted`、`frozen`、`dispatched`、`scored`）专指**研究工作流与评测资产的生命周期阶段**（对应 `research-register.json` 的 `lifecycle_vocabulary`），与运行期检索核验器的四态证据充分性输出（`supported`、`ambiguous`、`insufficient`、`stale`）属于两个正交维度，不可混用。
+> 2. 文中引用的 `4fc5f83`（公开 PR #9）与 `2e87efa6…`（2026-11-29 只读账本快照）均为历史时间点快照，不代表离线设备最新私有进展，所列历史已承诺金额亦不作为当前实时账户余额依据。
+
 ## 1. 六态生命周期汇总
 
 所有现存材料严格按 `source_candidate`、`environment_qualified`、`workflow_accepted`、`frozen`、`dispatched`、`scored` 六态拆分登记，不将开发运行、空白评审包或环境复现折算为正式科学样本：

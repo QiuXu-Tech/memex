@@ -1,0 +1,36 @@
+{
+  "schema_version": "v0.67-qa-manifest-1.0",
+  "protocol_version": "v0.67-eval-protocol-1.0",
+  "protocol_path": "docs/research/v0.67/protocol.md",
+  "exposure_register_path": "docs/research/v0.67/exposure-register.json",
+  "status": "awaiting_independent_evaluator_unsealing",
+  "role_separation": {
+    "implementer_role": "memex-core-implementer",
+    "evaluator_role": null,
+    "self_unseal_prohibited": true,
+    "reason": "Per v0.67 plan Section 5.3 & T10, the implementer must not author and unseal the G2 holdout gold keys; independent evaluator materials are required after candidate freeze."
+  },
+  "design_requirements": {
+    "total_items": 600,
+    "answerable_items": 300,
+    "unanswerable_items": 300,
+    "negative_categories": {
+      "expired_or_superseded_version": 50,
+      "missing_entity_common_words": 50,
+      "near_name_wrong_object": 50,
+      "partial_evidence_unsupported_claim": 50,
+      "unresolved_conflict": 50,
+      "wrong_scope_or_session": 50
+    },
+    "min_distinct_families": 120,
+    "min_real_source_items": 300,
+    "min_distinct_projects": 8,
+    "allowed_spdx_licenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "PSF-2.0"]
+  },
+  "artifacts": {
+    "queries_jsonl": null,
+    "evaluator_key_jsonl": null,
+    "archive_spec_json": null,
+    "licenses_json": null
+  }
+}

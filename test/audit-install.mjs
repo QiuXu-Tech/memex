@@ -67,11 +67,12 @@ function mcp(config, cwd, env) {
   }
 }
 
-async function roundTrip(config, project, env) {
+async function roundTrip(config, project, env, expectedVersion) {
   let client = mcp(config, project, env)
   async function initialize() {
     const result = await client.request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'synthetic-install-check', version: '1' } })
     assert.equal(result.serverInfo.name, 'memex')
+    if (expectedVersion) assert.equal(result.serverInfo.version, expectedVersion)
     client.notify('notifications/initialized')
     const list = await client.request('tools/list')
     for (const name of ['memory_write', 'memory_search', 'memory_open', 'memory_set_status']) assert.ok(list.tools.some(tool => tool.name === name))
@@ -119,9 +120,10 @@ test('F01: bootstrap a source copy without node_modules; run generated client MC
   run('npm', ['run', 'bootstrap'], source, bootstrapEnv)
   run('npm', ['run', 'bootstrap'], source, bootstrapEnv)
   assert.ok(fs.existsSync(join(source, 'node_modules/@qiuxu/memex-core/package.json')))
+  const expectedVersion = JSON.parse(fs.readFileSync(join(source, 'package.json'), 'utf8')).version
   await t.test('generic MCP entry', async () => {
     const project = join(temp, 'generic-project'); fs.mkdirSync(project)
-    await roundTrip({ command: process.execPath, args: [join(source, 'packages/memex-mcp/bin/server.mjs'), '--root', join(temp, 'generic-store'), '--levels', 'l3'] }, project, isolatedEnv(join(temp, 'generic-home')))
+    await roundTrip({ command: process.execPath, args: [join(source, 'packages/memex-mcp/bin/server.mjs'), '--root', join(temp, 'generic-store'), '--levels', 'l3'] }, project, isolatedEnv(join(temp, 'generic-home')), expectedVersion)
   })
   for (const adapter of ['claude', 'codex']) await t.test(`${adapter}: init, preserved unrelated settings, config launch and restart`, async () => {
     const home = join(temp, `${adapter}-home`), env = isolatedEnv(home)
@@ -159,7 +161,29 @@ test('F01: bootstrap a source copy without node_modules; run generated client MC
     assert.equal(fs.readFileSync(manual, 'utf8'), before)
     assert.match(before, /^# Existing project instructions/)
     assert.equal(before.match(/<!-- memex:start -->/g).length, 1)
-    await roundTrip(config, project, env)
+    assert.equal(run(process.execPath, [cli, '--version'], project, env).trim(), expectedVersion)
+    await roundTrip(config, project, env, expectedVersion)
     assert.equal(typeof JSON.parse(run(process.execPath, [cli, 'status', '--project', project, '--root', join(temp, `${adapter}-store`), '--levels', 'l3'], project, env)), 'object')
   })
+})
+
+test('F02: git source archive extracts cleanly, bootstraps offline, and matches package/MCP/adapter versions', { timeout: 60000 }, async t => {
+  const temp = fs.mkdtempSync(join(tmpdir(), 'memex-archive-install-'))
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }))
+  const archiveTar = join(temp, 'source.tar')
+  const extracted = join(temp, 'extracted source')
+  fs.mkdirSync(extracted, { recursive: true })
+  run('git', ['archive', '--format=tar', '-o', archiveTar, 'HEAD'], repo, process.env)
+  run('tar', ['-xf', archiveTar, '-C', extracted], repo, process.env)
+  const env = isolatedEnv(join(temp, 'archive-home'))
+  run('npm', ['run', 'bootstrap'], extracted, env)
+  const expectedVersion = JSON.parse(fs.readFileSync(join(extracted, 'package.json'), 'utf8')).version
+  assert.equal(run(process.execPath, [join(extracted, 'packages/memex-claude/bin/cli.mjs'), '--version'], extracted, env).trim(), expectedVersion)
+  assert.equal(run(process.execPath, [join(extracted, 'packages/memex-codex/bin/cli.mjs'), '--version'], extracted, env).trim(), expectedVersion)
+  const project = join(temp, 'archive-project')
+  fs.mkdirSync(project, { recursive: true })
+  await roundTrip({
+    command: process.execPath,
+    args: [join(extracted, 'packages/memex-mcp/bin/server.mjs'), '--root', join(temp, 'archive-store'), '--levels', 'l3', '--evidence-search', '--evidence-verify'],
+  }, project, env, expectedVersion)
 })

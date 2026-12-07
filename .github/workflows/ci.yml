@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,8 +26,25 @@ jobs:
         run: node --import ./test/register.mjs ./test/run.mjs
       - name: MCP source event locators
         run: node --test ./test/codex-source-locators.mjs
-      - name: Evidence gate, retrieval controls and unscoped verification
-        run: node --test ./test/evidence-check-gate.mjs ./test/evidence-retrieval.mjs ./test/evidence-source-index.mjs ./test/unscoped-evidence-verification.mjs
+      - name: Evidence gate, query contracts, adaptive plan, reader and support binding
+        run: |
+          node --test \
+            ./test/evidence-check-gate.mjs \
+            ./test/evidence-retrieval.mjs \
+            ./test/evidence-source-index.mjs \
+            ./test/unscoped-evidence-verification.mjs \
+            ./test/evidence-query-contract.mjs \
+            ./test/evidence-support-binding.mjs \
+            ./test/evidence-query-plan.mjs \
+            ./test/evidence-reader.mjs
+      - name: Store open cost, MCP admission, scale metrics, docs/manifests and v0.66 upgrade
+        run: |
+          node --import ./test/register.mjs --test \
+            ./test/store-open-cost.mjs \
+            ./test/mcp-load-contract.mjs \
+            ./test/archive-scale-metrics.mjs \
+            ./test/upgrade-v066-to-v067.mjs
+          node --test ./test/adapter-evidence-config.mjs ./test/docs-and-manifests.mjs
       - name: SQLite concurrency and recovery
         run: node --import ./test/register.mjs --test ./test/sqlite-consistency.mjs
       - name: Archive integrity, privacy and configuration regression
@@ -39,6 +58,12 @@ jobs:
           pin=4fc5f830950d559ba56f6691f2450d4df8ab11e6
           git fetch --no-tags --depth=1 origin "$pin"
           test "$(git rev-parse FETCH_HEAD)" = "$pin"
+      - name: v0.67 evaluation runtime, strict metrics, QA manifest and release gate validators
+        run: |
+          python3 -W error scripts/test-evidence-eval-runtime.py
+          python3 -W error scripts/test-evidence-eval-metrics.py
+          python3 -W error scripts/test-qa-manifest.py
+          python3 -W error scripts/test-v067-release-gates.py
       - name: Pilot loop, review, R0 register and accounting regressions
         run: |
           python3 scripts/test-r0-register.py

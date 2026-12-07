@@ -16,10 +16,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { recoverFileTransactions } from '../packages/memex-core/lib/file-transactions.js'
+import { defaultMemoryRoot } from '../packages/memex-core/lib/engine.js'
 import { acquireStoreLease, storeCoordinationRoot } from '../packages/memex-core/lib/store-lease.js'
 
 const HOME = process.env.HOME
-const DEFAULT_ROOT = join(HOME, '.dsh', 'memories')
+const DEFAULT_ROOT = defaultMemoryRoot()
 const arg = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`)
   return index >= 0 && process.argv[index + 1] !== undefined && !process.argv[index + 1].startsWith('--') ? process.argv[index + 1] : fallback

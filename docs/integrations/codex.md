@@ -9,16 +9,19 @@ First complete the [local source installation](../install.md): use Node.js 24+ a
 
 ```bash
 node packages/memex-codex/bin/cli.mjs init --project /absolute/path/to/project --model gpt-6.1-sol --write-config
-# or print the config only:  node packages/memex-codex/bin/cli.mjs config
+# Enable optional evidence retrieval and four-state rule verification:
+# node packages/memex-codex/bin/cli.mjs init --project /absolute/path/to/project --write-config --evidence-search --evidence-verify
+# Print the TOML snippet without modifying config.toml:
+# node packages/memex-codex/bin/cli.mjs config --evidence-search --evidence-verify
 ```
 
-Initialization and the local MCP server require no provider credential or test loader. `--model` chooses profile guidance; setup makes no model API call. `--write-config` updates the active Codex configuration directory (`CODEX_HOME` when set, otherwise `~/.codex`); without it, init writes the project manual and prints a configuration snippet. Use `--root /absolute/path/to/store` to isolate records from the default `~/.memex`. Keep the checkout at its installed path, since generated entries use absolute executable and server paths.
+Initialization and the local MCP server require no provider credential or test loader. `--model` chooses profile guidance; setup makes no model API call. Unknown CLI flags fail with a non-zero exit code, and research-only ablation modes (`--allow-eval-modes`, `--verify-mode`) are not accepted by `memex-codex`. `--write-config` updates the active Codex configuration directory (`CODEX_HOME` when set, otherwise `~/.codex`); without it, `init` writes the project manual and prints a configuration snippet. Use `--root /absolute/path/to/store` to isolate records from the default `~/.memex`.
 
-Verify the local installation contract with `node --test test/audit-install.mjs` from the checkout root. The test runs the generated configuration's command/args in fresh processes, with empty temporary user directories and synthetic project/store data, then checks persistence after restart. It parses the adapter's emitted fields rather than implementing a general TOML parser; actual Codex startup and client permission prompts remain separate checks.
+Verify the local installation and TOML update contracts with `node --test test/audit-install.mjs test/adapter-evidence-config.mjs` from the checkout root. The tests run the generated configuration's command and arguments in fresh MCP child processes without provider keys, verify `--[no-]evidence-search` and `--[no-]evidence-verify` toggles, and test source checkout relocation; interactive Codex CLI startup and permission prompts remain separate checks.
 
 The standard Memex Codex integration has two parts:
 
-1. **MCP server** for tools. `--write-config` appends (and backs up) `~/.codex/config.toml`:
+1. **MCP server** for tools. `--write-config` appends or minimally updates `[mcp_servers.memex]` in `~/.codex/config.toml`:
 
    ```toml
    [mcp_servers.memex]
@@ -30,39 +33,22 @@ The standard Memex Codex integration has two parts:
 
 2. **AGENTS.md** manual in the project: tells Codex when to search/open/write memory, with the profile-tuned budget guidance.
 
-The generated global configuration no longer includes a fixed `--cwd`: the MCP server uses its own working directory to select the L3 workspace. With Codex CLI `0.166.0-alpha.5.1`, an isolated check verified that the server inherited the session's `--cd` directory. Other clients or configurations can set a different server working directory; verify it before relying on workspace separation. A `--cwd` argument or a fixed `mcp_servers.memex.cwd` still pins the server to that directory.
+## Managed vs. custom TOML entries
 
-Earlier generated configurations may contain `--cwd` for the project used during setup. Inspect and back up the existing entry before changing it; `init --write-config` leaves common existing Memex server configurations unchanged. Its detection is conservative and is not a complete TOML validator; inspect unusual or malformed configuration before setup. Removing that argument does not move existing records, and records captured under the old workspace key need separate review. This is logical tool-level scoping within a shared local store, not an operating-system security boundary between users or processes with access to the store.
+When `~/.codex/config.toml` already contains a standard unquoted `[mcp_servers.memex]` section pointing `node` at `memex-mcp/bin/server.mjs`, re-running `init --write-config` updates only the `command` and `args` lines in place:
+- Unspecified `--evidence-search` / `--evidence-verify` flags preserve their existing values; pass `--no-evidence-search` or `--no-evidence-verify` to turn them off.
+- Extra valid MCP options (such as `--all-tools` or `--capacity`), user comments, extra keys inside `[mcp_servers.memex]`, subtables such as `[mcp_servers.memex.env]`, and unrelated `[mcp_servers.*]` tables are preserved verbatim.
+- A timestamped backup (`config.toml.memex-*.bak`) is created only when `config.toml` actually changes; idempotent re-runs write no extra backup.
+- If `config.toml` defines `memex` using a custom wrapper command, quoted header (`[mcp_servers."memex"]`), inline table (`memex = { ... }`), or array-of-tables (`[[mcp_servers.memex]]`), `init --write-config` leaves `config.toml` untouched and prints a snippet for manual review.
 
-When appending a new entry, initialization preserves existing text and creates a uniquely named `config.toml.memex-*.bak` without replacing an older backup. It rejects incomplete or duplicate Memex markers in `AGENTS.md`; existing configuration symlinks are retained. Each file replacement is atomic, but the configuration and manual are not a single transaction, so a later file failure can leave the earlier file updated.
+The generated global configuration omits a fixed `--cwd`: the MCP server uses its own working directory to select the L3 workspace. A `--cwd` argument or a fixed `mcp_servers.memex.cwd` still pins the server to that directory. This is logical tool-level scoping within a shared local store, not an operating-system security boundary between users or processes with access to the store.
 
 L2 uses a fresh session ID for each MCP server process unless `--session`, `MEMEX_SESSION` or `DSH_MEMORY_SESSION` supplies one. This prevents separate default processes from sharing L2, but a restarted server cannot reopen that L2 session without the same explicit ID. Use a distinct ID for each real session. L3 remains shared across sessions in the same workspace.
 
 `memory_open` pages by line using `offset` and `limit`. If a selected line window exceeds `maxChars`, repeat the same line window with the returned `nextCharOffset` as `charOffset` to continue. Read-only MCP tools advertise their behavior; write or destructive calls remain subject to the client's approval policy.
 
-For a specific query where the first result is likely to be relevant, MCP `memory_search` accepts `openTop: true` and includes a preview of up to 2,000 characters from that record in the search response. If the preview is truncated, continue with `memory_open` and the returned `nextCharOffset`. Review the ranked cards first when the query is ambiguous; the first result is not guaranteed to be correct. This option can save a tool round trip, but a token or cost reduction has not yet been established.
+For a specific query where the first result is likely to be relevant, MCP `memory_search` accepts `openTop: true` and includes a preview of up to 2,000 characters from that record in the search response. If the preview is truncated, continue with `memory_open` and the returned `nextCharOffset`.
 
-The manual advises the agent to avoid rereading a duplicate handoff when a retrieved record already covers it, while consulting original sources for verification or gaps. This is guidance, not automatic deduplication or a guaranteed token saving.
+The default MCP interface advertises `memory_search`, `memory_open`, `memory_write`, and `memory_set_status`. Add `--all-tools` to the server arguments to advertise `memory_grep`, `memory_index`, `memory_list`, `memory_forget`, `memory_restore`, and `memory_compress`.
 
-The default MCP interface advertises search, open, write and set-status. Add `--all-tools` to the server arguments to advertise advanced tools including `memory_grep`. Grep searches visible, non-expired, non-superseded hot and cold records until the hit limit; specifying an id permits historical inspection. A miss can require reading every visible record and therefore takes longer on larger stores. If an indexed record file is missing or unreadable, grep reports an error rather than claiming that the pattern is absent.
-
-`memory_search` reports how many ranked results it shows; the bounded retrieval does not report the total number of possible matches.
-
-Note: GPT-6.1 Sol allows a 1,050,000-token API context, but Codex/ChatGPT Work default to a 500k context; the `gpt-6.1` profile models the API limit and can be overridden (`profileOverrides: { windowTokens: 500_000 }`).
-
-In the standard integration, capture happens when the agent calls `memory_write` (the manual instructs it to write durable decisions/facts). For verbatim transcript archiving in Codex, run the MCP server in the same root and let the agent call `memory_write` with the span, or use a wrapper script that pipes the session log into `memory_write`.
-
-
-To discover a matching captured source event in a returned record, request
-`memory_search` with `sourceEvents: true`. For up to the first eight visible
-hits that have matching captured events, Memex returns an `id`, `eventIndex`
-and `charOffset` locator. Pass those fields to `memory_open` to open the
-original JSON at that location, including evidence omitted from a rendered
-preview. Use subsequent offsets to continue. The locator follows ordinary
-card visibility and ranking. It only examines captured events in the returned
-cards, and a source may be incomplete, stale, or unverified.
-
-The [native compaction study](../research/2026-11-26/PROTOCOL.md) uses an
-isolated Codex app-server runner to capture approved source items and test
-bounded recovery. The standard installer continues to configure MCP and the
-manual.
+To discover a matching captured source event in a returned record, request `memory_search` with `sourceEvents: true`. For up to the first eight visible hits that have matching captured events, Memex returns an `id`, `eventIndex` and `charOffset` locator usable with `memory_open`.

@@ -9,17 +9,21 @@ First complete the [local source installation](../install.md): use Node.js 24+ a
 
 ```bash
 node packages/memex-claude/bin/cli.mjs init --project /absolute/path/to/project --model claude-sonnet-5-5
-# or: --model claude-opus-5-5  (1M context, adaptive thinking)
-# or: --project /path/to/project  --root ~/.memex --levels l2,l3
+# Enable optional evidence retrieval and four-state rule verification:
+# node packages/memex-claude/bin/cli.mjs init --project /absolute/path/to/project --evidence-search --evidence-verify
+# Disable previously enabled verification while keeping other managed settings:
+# node packages/memex-claude/bin/cli.mjs init --project /absolute/path/to/project --no-evidence-verify
 ```
 
-No provider credential or test loader is needed for initialization or the local MCP server. `--model` selects profile guidance; initialization itself does not invoke that model. The checkout must remain available at the absolute paths written to the configuration. After moving it, rerun init and inspect the generated entries. Use an explicit `--root /absolute/path/to/store` for an isolated store; otherwise the default is `~/.memex`.
+No provider credential or test loader is needed for initialization or the local MCP server. `--model` selects profile guidance; initialization itself does not invoke that model. Unknown CLI flags fail immediately rather than being ignored, and research-only ablation modes (`--allow-eval-modes`, `--verify-mode`) are not exposed through `memex-claude init`.
+
+The checkout must remain available at the absolute paths written to `.mcp.json` and `.claude/settings.json`. After moving the checkout, run `npm run bootstrap` and rerun `init`: managed `memex` entries update their executable and server paths while preserving unspecified `--evidence-search` / `--evidence-verify` choices, custom `env` maps, and extra valid MCP server options such as `--all-tools`. Use an explicit `--root /absolute/path/to/store` for an isolated store; otherwise the default is `~/.memex` (or `$MEMEX_HOME`).
 
 `init` is idempotent and writes three things in the project:
 
 | File | What it does |
 |---|---|
-| `.mcp.json` | registers `memex` MCP server (search, open, write, set-status and `memory://catalog`; use `--all-tools` in server args for advanced tools) |
+| `.mcp.json` | registers `memex` MCP server (`memory_search`, `memory_open`, `memory_write`, `memory_set_status` and `memory://catalog`; preserves custom `env` and extra flags like `--all-tools`) |
 | `.claude/settings.json` | merges `SessionStart`, `UserPromptSubmit`, `PreCompact`, `Stop`, `SessionEnd` hooks (keeps your existing hooks) |
 | `CLAUDE.md` | appends a model-tailored memory manual in a `<!-- memex:start -->…<!-- memex:end -->` section |
 
@@ -46,17 +50,17 @@ Hooks never break a session: failures are logged to stderr and the exit code sta
 - Without `--session`, hooks use the client session id while the MCP server gets its own random id. MCP cannot open a hook's L2 transcript automatically; the integration has no verified host-provided binding between these processes. An explicitly shared `--session` aligns ordinary hook/MCP L2 writes but is shared by every client configured with that id and does not bind the private PreCompact copy. Use L3 for memories intended to be shared between sessions.
 - Project initialization pins hook and MCP workspace identity to the same project directory, including when a hook runs in a subdirectory. For `--user`, hooks prefer `CLAUDE_PROJECT_DIR` and otherwise use the hook payload; the MCP process workspace must agree. User-level MCP registration is in `~/.claude.json` and its manual is in `~/.claude/CLAUDE.md`.
 - The [Claude Code memory documentation](https://code.claude.com/docs/en/memory) describes the user manual location; the [hooks reference](https://code.claude.com/docs/en/hooks) describes `CLAUDE_PROJECT_DIR`.
-- Existing malformed JSON configurations cause `init` to stop before changing its files. Co-located non-Memex hooks and existing configuration symlinks are retained. Each file replacement is atomic, but the three files are not a single transaction. Existing archives are not automatically reclassified or erased by these changes.
+- Existing malformed JSON configurations or non-managed `mcpServers.memex` entries cause `init` to stop before changing its files. Co-located non-Memex hooks and existing configuration symlinks are retained. Each file replacement is atomic, but the three files are not a single transaction.
 
 ## Manual workflows
 
-The credential-free installation regression is `node --test test/audit-install.mjs` from the checkout root. It starts MCP from the generated `.mcp.json` in a new process and verifies record persistence after restart, using temporary user/project/store directories. This does not replace the actual client's approval and `/mcp` checks above.
+The credential-free installation and adapter regressions run via `node --test test/audit-install.mjs test/adapter-evidence-config.mjs` from the checkout root. They start MCP from the generated `.mcp.json` in a new process and verify persistence and evidence flag toggles after restart, without replacing interactive client approval checks.
 
 Ask Claude to "remember this" (it calls `memory_write`), or run:
 
 ```bash
 node packages/memex-claude/bin/cli.mjs status
-node packages/memex-claude/bin/cli.mjs print-manual --model claude-sonnet-4
+node packages/memex-claude/bin/cli.mjs print-manual --model claude-sonnet-5-5
 ```
 
-The shared core means memory written through Claude Code is visible to the DSH plugin, Codex and any MCP client when they use the same root (default `~/.memex`; point DSH at it with `MEMEX_HOME`).
+The shared core means memory written through Claude Code is visible to Codex, generic MCP clients, and the DSH plugin when they use the same root (default `~/.memex` or `$MEMEX_HOME`).

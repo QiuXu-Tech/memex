@@ -14,9 +14,11 @@
 import { DatabaseSync } from 'node:sqlite'
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
+import { chooseEvidencePlan, DEFAULT_PLAN_CALIBRATION } from './evidence-query-plan.js'
 import { recoverOnOpen, withFileTransaction } from './file-transactions.js'
 import { acquireStoreLease, storeCoordinationRoot } from './store-lease.js'
 import {
@@ -88,6 +90,58 @@ function bodyTermHashes(body) {
 }
 
 const DB_FILE = 'index.db'
+
+const REQUIRED_SCHEMA_TABLES = [
+  'records', 'record_terms', 'index_metadata', 'context_events',
+  'records_fts', 'archived_compactions', 'l1_evictions', 'compression_runs', 'session_settings',
+]
+const REQUIRED_SCHEMA_INDEXES = [
+  'records_ws_index', 'records_scope_index', 'records_evidence_source_index',
+  'record_terms_hash', 'context_events_record', 'records_cold_probe', 'records_unindexed_probe',
+]
+
+function isSqliteBusyError(error) {
+  const msg = String(error?.message ?? '')
+  return error?.errcode === 5 || error?.errcode === 6 || /database is locked|SQLITE_BUSY/i.test(msg)
+}
+
+function isHealthySchemaV067(db) {
+  const objects = db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index')").all()
+  const tables = new Set()
+  const indexes = new Set()
+  for (const row of objects) {
+    if (row.type === 'table') tables.add(row.name)
+    else if (row.type === 'index') indexes.add(row.name)
+  }
+  if (REQUIRED_SCHEMA_TABLES.some((name) => !tables.has(name))) return false
+  if (REQUIRED_SCHEMA_INDEXES.some((name) => !indexes.has(name))) return false
+  if (Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0) < 2) return false
+
+  const metaRows = db.prepare("SELECT name, version FROM index_metadata WHERE name IN ('fts', 'schema_v067')").all()
+  const meta = new Map(metaRows.map((r) => [r.name, Number(r.version)]))
+  if (meta.get('fts') !== 1 || meta.get('schema_v067') !== 1) return false
+
+  const recCols = new Set(db.prepare('PRAGMA table_info(records)').all().map((r) => r.name))
+  for (const col of ['cold', 'abstract', 'terms_indexed', 'revision']) {
+    if (!recCols.has(col)) return false
+  }
+  const ftsCols = db.prepare('PRAGMA table_info(records_fts)').all().map((r) => r.name)
+  const expectedFts = ['title', 'summary', 'use_when', 'tags', 'abstract']
+  if (ftsCols.length !== expectedFts.length || expectedFts.some((c, i) => ftsCols[i] !== c)) return false
+
+  const sessCols = new Set(db.prepare('PRAGMA table_info(session_settings)').all().map((r) => r.name))
+  if (!sessCols.has('l2') || !sessCols.has('l3')) return false
+
+  const evtCols = new Set(db.prepare('PRAGMA table_info(context_events)').all().map((r) => r.name))
+  if (!evtCols.has('block_index')) return false
+
+  const compCols = new Set(db.prepare('PRAGMA table_info(compression_runs)').all().map((r) => r.name))
+  if (!compCols.has('attempts_json')) return false
+
+  if (db.prepare('SELECT 1 FROM records WHERE terms_indexed = 0 LIMIT 1').get() !== undefined) return false
+  return true
+}
+
 const RECORDS_DIR = 'records'
 
 function evidenceField(key, provenance = 'provenance_json') {
@@ -207,9 +261,11 @@ export class LocalStoreCore {
     this.sessionCapacityTokens = options.sessionCapacityTokens ?? 10_000_000
     this.defaultLevels = { l2: options.defaultLevels?.l2 === true, l3: options.defaultLevels?.l3 === true }
     this.settingsTtlMs = Number.isSafeInteger(options.settingsTtlMs) ? options.settingsTtlMs : 90 * 24 * 60 * 60 * 1000
+    this.busyTimeoutMs = Number.isSafeInteger(options.busyTimeoutMs) && options.busyTimeoutMs >= 0 ? options.busyTimeoutMs : 5000
     this.logger = options.logger
     this.db = undefined
     this.ready = false
+    this.lastOpenReceipt = undefined
   }
 
   /** Lazily create the root, records tree and database. */
@@ -234,244 +290,313 @@ export class LocalStoreCore {
 
   /** Open under a lifetime shared lease, excluding directory replacement. */
   openDatabase() {
+    const openT0 = performance.now()
+    let recoveryMs = 0
+    let migrationMs = 0
+    let maintenanceMs = 0
+    let writesDuringOpen = 0
+    let fastPath = false
     if (!existsSync(join(this.root, DB_FILE)) && [RECORDS_DIR, 'cold', '.file-transactions', '.file-recovery'].some((name) => hasFiles(join(this.root, name)))) {
       throw new Error('memory: index is missing while archive files exist; restore the matching database backup before opening the store')
     }
+    const dbExisted = existsSync(join(this.root, DB_FILE))
     mkdirSync(join(this.root, RECORDS_DIR), { recursive: true, mode: 0o700 })
     const databasePath = join(this.root, DB_FILE)
     preparePrivateDatabase(databasePath)
     const db = new DatabaseSync(databasePath)
-    db.exec('PRAGMA busy_timeout = 5000')
-    db.exec('PRAGMA journal_mode = WAL')
+    db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`)
+    const currentJournal = String(db.prepare('PRAGMA journal_mode').get()?.journal_mode ?? '').toLowerCase()
+    if (currentJournal !== 'wal') {
+      db.exec('PRAGMA journal_mode = WAL')
+      writesDuringOpen += 1
+    }
     db.exec('PRAGMA synchronous = NORMAL')
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS records (
-        id TEXT PRIMARY KEY,
-        workspace_key TEXT NOT NULL,
-        workspace TEXT NOT NULL DEFAULT '',
-        scope TEXT NOT NULL DEFAULT 'workspace',
-        session_id TEXT NOT NULL DEFAULT '',
-        kind TEXT NOT NULL,
-        title TEXT NOT NULL,
-        summary TEXT NOT NULL DEFAULT '',
-        use_when TEXT NOT NULL DEFAULT '',
-        tags_json TEXT NOT NULL DEFAULT '{}',
-        links_json TEXT NOT NULL DEFAULT '{}',
-        provenance_json TEXT NOT NULL DEFAULT '{}',
-        path TEXT NOT NULL,
-        tokens INTEGER NOT NULL DEFAULT 1,
-        bytes INTEGER NOT NULL DEFAULT 0,
-        trust TEXT NOT NULL DEFAULT 'trusted',
-        status TEXT NOT NULL DEFAULT 'active',
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        read_count INTEGER NOT NULL DEFAULT 0,
-        last_read_at INTEGER,
-        cold INTEGER NOT NULL DEFAULT 0,
-        abstract TEXT NOT NULL DEFAULT ''
-      );
-      CREATE INDEX IF NOT EXISTS records_ws_index ON records(workspace_key, kind, status, updated_at);
-      CREATE INDEX IF NOT EXISTS records_scope_index ON records(workspace_key, scope, session_id, updated_at);
-      CREATE INDEX IF NOT EXISTS records_evidence_source_index
-        ON records(${evidenceField('source')}, workspace_key, ${evidenceField('version')});
-      CREATE TABLE IF NOT EXISTS record_terms (
-        record_id TEXT NOT NULL,
-        term_hash INTEGER NOT NULL,
-        PRIMARY KEY (record_id, term_hash)
-      );
-      CREATE INDEX IF NOT EXISTS record_terms_hash ON record_terms(term_hash);
-      CREATE TABLE IF NOT EXISTS index_metadata (name TEXT PRIMARY KEY, version INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS context_events (
-        event_id TEXT PRIMARY KEY,
-        record_id TEXT NOT NULL,
-        session_id TEXT,
-        sequence INTEGER NOT NULL,
-        role TEXT NOT NULL,
-        type TEXT NOT NULL,
-        content TEXT NOT NULL,
-        content_format TEXT NOT NULL,
-        tool_name TEXT,
-        tool_call_id TEXT,
-        tool_arguments TEXT,
-        attachments_json TEXT NOT NULL,
-        checksum TEXT NOT NULL,
-        created_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS context_events_record ON context_events(record_id, sequence);
-      CREATE VIRTUAL TABLE IF NOT EXISTS records_fts USING fts5(
-        title, summary, use_when, tags, abstract, tokenize = 'trigram'
-      );
-      CREATE TABLE IF NOT EXISTS archived_compactions (
-        session_id TEXT NOT NULL,
-        compaction_id TEXT NOT NULL,
-        record_id TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        PRIMARY KEY (session_id, compaction_id)
-      );
-      CREATE TABLE IF NOT EXISTS l1_evictions (
-        session_id TEXT NOT NULL,
-        start_seq INTEGER NOT NULL,
-        end_seq INTEGER NOT NULL,
-        record_id TEXT NOT NULL,
-        shadowed_tokens INTEGER NOT NULL,
-        created_at INTEGER NOT NULL,
-        PRIMARY KEY (session_id, start_seq, end_seq)
-      );
-      CREATE TABLE IF NOT EXISTS compression_runs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        session_id TEXT NOT NULL DEFAULT '',
-        level TEXT NOT NULL,
-        strategy TEXT NOT NULL,
-        before_hot INTEGER NOT NULL,
-        after_hot INTEGER NOT NULL,
-        cold_moved INTEGER NOT NULL,
-        digests INTEGER NOT NULL,
-        llm_calls INTEGER NOT NULL,
-        errors TEXT NOT NULL DEFAULT '',
-        created_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS session_settings (
-        session_id TEXT PRIMARY KEY,
-        mode TEXT NOT NULL DEFAULT 'off',
-        l2 INTEGER NOT NULL DEFAULT 0,
-        l3 INTEGER NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL
-      );
-    `)
+
+    // Crash recovery always runs before fast-path or migration checks when journals exist.
+    const recT0 = performance.now()
     try {
-      recoverOnOpen(this.root, db)
+      if (recoverOnOpen(this.root, db)) writesDuringOpen += 1
     } catch (error) {
       try { db.close() } catch {}
       throw error
     }
-    // Migration: earlier rounds stored a single `mode`; the sticky L2/L3 levels
-    // replaced it. Add the level columns to an existing table and backfill once.
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      const columns = db.prepare('PRAGMA table_info(session_settings)').all().map((row) => row.name)
-      if (!columns.includes('l2')) db.exec('ALTER TABLE session_settings ADD COLUMN l2 INTEGER NOT NULL DEFAULT 0')
-      if (!columns.includes('l3')) db.exec('ALTER TABLE session_settings ADD COLUMN l3 INTEGER NOT NULL DEFAULT 0')
-      db.exec("UPDATE session_settings SET l2 = 1 WHERE l2 = 0 AND l3 = 0 AND mode = 'session'")
-      db.exec("UPDATE session_settings SET l3 = 1 WHERE l2 = 0 AND l3 = 0 AND mode = 'workspace'")
-      const recordColumns = db.prepare('PRAGMA table_info(records)').all().map((row) => row.name)
-      if (!recordColumns.includes('cold')) db.exec('ALTER TABLE records ADD COLUMN cold INTEGER NOT NULL DEFAULT 0')
-      db.exec('CREATE INDEX IF NOT EXISTS records_cold_probe ON records(cold) WHERE cold = 1')
-      if (!recordColumns.includes('abstract')) db.exec("ALTER TABLE records ADD COLUMN abstract TEXT NOT NULL DEFAULT ''")
-      if (!recordColumns.includes('terms_indexed')) db.exec('ALTER TABLE records ADD COLUMN terms_indexed INTEGER NOT NULL DEFAULT 0')
-      if (!recordColumns.includes('revision')) db.exec('ALTER TABLE records ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
-      const eventColumns = db.prepare('PRAGMA table_info(context_events)').all().map((row) => row.name)
-      if (!eventColumns.includes('block_index')) db.exec('ALTER TABLE context_events ADD COLUMN block_index INTEGER')
-      const compressionColumns = db.prepare('PRAGMA table_info(compression_runs)').all().map(row => row.name)
-      if (!compressionColumns.includes('attempts_json')) db.exec("ALTER TABLE compression_runs ADD COLUMN attempts_json TEXT NOT NULL DEFAULT '[]'")
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      db.close()
-      throw error
-    }
-    // Migration: older rounds indexed record bodies in FTS. Trigram bodies are
-    // the dominant index cost (roughly 13 bytes/token, GBs for a 100M pool), so
-    // the index carries card fields plus a bounded cold abstract only. Cold
-    // records keep the first ~1k characters of their body in `abstract` so
-    // natural-language body terms remain searchable without a full body index.
-    const ftsColumns = db.prepare('PRAGMA table_info(records_fts)').all().map((row) => row.name)
-    const desiredFts = ['title', 'summary', 'use_when', 'tags', 'abstract']
-    const needsRebuild = ftsColumns.includes('body') || desiredFts.some((column) => !ftsColumns.includes(column))
-      || db.prepare("SELECT version FROM index_metadata WHERE name = 'fts'").get()?.version !== 1
-    if (needsRebuild) {
-      const hadBody = ftsColumns.includes('body')
-      db.exec('BEGIN IMMEDIATE')
+    recoveryMs += performance.now() - recT0
+
+    const checkT0 = performance.now()
+    if (dbExisted && isHealthySchemaV067(db)) {
+      fastPath = true
+      migrationMs += performance.now() - checkT0
+    } else {
       try {
-        db.exec('DROP TABLE IF EXISTS records_fts')
-        db.exec("CREATE VIRTUAL TABLE records_fts USING fts5(title, summary, use_when, tags, abstract, tokenize = 'trigram')")
-        const rows = db.prepare('SELECT rowid, title, summary, use_when, tags_json, abstract FROM records').all()
-        const insert = db.prepare('INSERT INTO records_fts (rowid, title, summary, use_when, tags, abstract) VALUES (?, ?, ?, ?, ?, ?)')
-        for (const row of rows) insert.run(row.rowid, row.title, row.summary, row.use_when, row.tags_json, row.abstract ?? '')
-        db.prepare("INSERT OR REPLACE INTO index_metadata (name, version) VALUES ('fts', 1)").run()
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS records (
+            id TEXT PRIMARY KEY,
+            workspace_key TEXT NOT NULL,
+            workspace TEXT NOT NULL DEFAULT '',
+            scope TEXT NOT NULL DEFAULT 'workspace',
+            session_id TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            summary TEXT NOT NULL DEFAULT '',
+            use_when TEXT NOT NULL DEFAULT '',
+            tags_json TEXT NOT NULL DEFAULT '{}',
+            links_json TEXT NOT NULL DEFAULT '{}',
+            provenance_json TEXT NOT NULL DEFAULT '{}',
+            path TEXT NOT NULL,
+            tokens INTEGER NOT NULL DEFAULT 1,
+            bytes INTEGER NOT NULL DEFAULT 0,
+            trust TEXT NOT NULL DEFAULT 'trusted',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            read_count INTEGER NOT NULL DEFAULT 0,
+            last_read_at INTEGER,
+            cold INTEGER NOT NULL DEFAULT 0,
+            abstract TEXT NOT NULL DEFAULT ''
+          );
+          CREATE INDEX IF NOT EXISTS records_ws_index ON records(workspace_key, kind, status, updated_at);
+          CREATE INDEX IF NOT EXISTS records_scope_index ON records(workspace_key, scope, session_id, updated_at);
+          CREATE INDEX IF NOT EXISTS records_evidence_source_index
+            ON records(${evidenceField('source')}, workspace_key, ${evidenceField('version')});
+          CREATE TABLE IF NOT EXISTS record_terms (
+            record_id TEXT NOT NULL,
+            term_hash INTEGER NOT NULL,
+            PRIMARY KEY (record_id, term_hash)
+          );
+          CREATE INDEX IF NOT EXISTS record_terms_hash ON record_terms(term_hash);
+          CREATE TABLE IF NOT EXISTS index_metadata (name TEXT PRIMARY KEY, version INTEGER NOT NULL);
+          CREATE TABLE IF NOT EXISTS context_events (
+            event_id TEXT PRIMARY KEY,
+            record_id TEXT NOT NULL,
+            session_id TEXT,
+            sequence INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            type TEXT NOT NULL,
+            content TEXT NOT NULL,
+            content_format TEXT NOT NULL,
+            tool_name TEXT,
+            tool_call_id TEXT,
+            tool_arguments TEXT,
+            attachments_json TEXT NOT NULL,
+            checksum TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS context_events_record ON context_events(record_id, sequence);
+          CREATE VIRTUAL TABLE IF NOT EXISTS records_fts USING fts5(
+            title, summary, use_when, tags, abstract, tokenize = 'trigram'
+          );
+          CREATE TABLE IF NOT EXISTS archived_compactions (
+            session_id TEXT NOT NULL,
+            compaction_id TEXT NOT NULL,
+            record_id TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (session_id, compaction_id)
+          );
+          CREATE TABLE IF NOT EXISTS l1_evictions (
+            session_id TEXT NOT NULL,
+            start_seq INTEGER NOT NULL,
+            end_seq INTEGER NOT NULL,
+            record_id TEXT NOT NULL,
+            shadowed_tokens INTEGER NOT NULL,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (session_id, start_seq, end_seq)
+          );
+          CREATE TABLE IF NOT EXISTS compression_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL DEFAULT '',
+            level TEXT NOT NULL,
+            strategy TEXT NOT NULL,
+            before_hot INTEGER NOT NULL,
+            after_hot INTEGER NOT NULL,
+            cold_moved INTEGER NOT NULL,
+            digests INTEGER NOT NULL,
+            llm_calls INTEGER NOT NULL,
+            errors TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+          );
+          CREATE TABLE IF NOT EXISTS session_settings (
+            session_id TEXT PRIMARY KEY,
+            mode TEXT NOT NULL DEFAULT 'off',
+            l2 INTEGER NOT NULL DEFAULT 0,
+            l3 INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL
+          );
+        `)
+        writesDuringOpen += 1
+      } catch (error) {
+        try { db.close() } catch {}
+        throw error
+      }
+
+      // Re-run journal check in case newly created tables allow resolving pending file transactions.
+      const recT1 = performance.now()
+      try {
+        if (recoverOnOpen(this.root, db)) writesDuringOpen += 1
+      } catch (error) {
+        try { db.close() } catch {}
+        throw error
+      }
+      recoveryMs += performance.now() - recT1
+
+      db.exec('BEGIN IMMEDIATE')
+      writesDuringOpen += 1
+      try {
+        const columns = db.prepare('PRAGMA table_info(session_settings)').all().map((row) => row.name)
+        if (!columns.includes('l2')) db.exec('ALTER TABLE session_settings ADD COLUMN l2 INTEGER NOT NULL DEFAULT 0')
+        if (!columns.includes('l3')) db.exec('ALTER TABLE session_settings ADD COLUMN l3 INTEGER NOT NULL DEFAULT 0')
+        db.exec("UPDATE session_settings SET l2 = 1 WHERE l2 = 0 AND l3 = 0 AND mode = 'session'")
+        db.exec("UPDATE session_settings SET l3 = 1 WHERE l2 = 0 AND l3 = 0 AND mode = 'workspace'")
+        const recordColumns = db.prepare('PRAGMA table_info(records)').all().map((row) => row.name)
+        if (!recordColumns.includes('cold')) db.exec('ALTER TABLE records ADD COLUMN cold INTEGER NOT NULL DEFAULT 0')
+        db.exec('CREATE INDEX IF NOT EXISTS records_cold_probe ON records(cold) WHERE cold = 1')
+        if (!recordColumns.includes('abstract')) db.exec("ALTER TABLE records ADD COLUMN abstract TEXT NOT NULL DEFAULT ''")
+        if (!recordColumns.includes('terms_indexed')) db.exec('ALTER TABLE records ADD COLUMN terms_indexed INTEGER NOT NULL DEFAULT 0')
+        db.exec('CREATE INDEX IF NOT EXISTS records_unindexed_probe ON records(terms_indexed) WHERE terms_indexed = 0')
+        if (!recordColumns.includes('revision')) db.exec('ALTER TABLE records ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        const eventColumns = db.prepare('PRAGMA table_info(context_events)').all().map((row) => row.name)
+        if (!eventColumns.includes('block_index')) db.exec('ALTER TABLE context_events ADD COLUMN block_index INTEGER')
+        const compressionColumns = db.prepare('PRAGMA table_info(compression_runs)').all().map((row) => row.name)
+        if (!compressionColumns.includes('attempts_json')) db.exec("ALTER TABLE compression_runs ADD COLUMN attempts_json TEXT NOT NULL DEFAULT '[]'")
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')
         db.close()
         throw error
       }
-      if (hadBody) {
-        // Reclaim the old trigram-body index pages once.
+
+      const ftsColumns = db.prepare('PRAGMA table_info(records_fts)').all().map((row) => row.name)
+      const desiredFts = ['title', 'summary', 'use_when', 'tags', 'abstract']
+      const needsRebuild = ftsColumns.includes('body') || desiredFts.some((column) => !ftsColumns.includes(column))
+        || db.prepare("SELECT version FROM index_metadata WHERE name = 'fts'").get()?.version !== 1
+      if (needsRebuild) {
+        const hadBody = ftsColumns.includes('body')
+        db.exec('BEGIN IMMEDIATE')
+        writesDuringOpen += 1
         try {
-          db.exec("INSERT INTO records_fts(records_fts) VALUES('optimize')")
-          db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
-          db.exec('VACUUM')
-          db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
-        } catch {
-          // Maintenance is best-effort; the index is already body-less.
+          db.exec('DROP TABLE IF EXISTS records_fts')
+          db.exec("CREATE VIRTUAL TABLE records_fts USING fts5(title, summary, use_when, tags, abstract, tokenize = 'trigram')")
+          const rows = db.prepare('SELECT rowid, title, summary, use_when, tags_json, abstract FROM records').all()
+          const insert = db.prepare('INSERT INTO records_fts (rowid, title, summary, use_when, tags, abstract) VALUES (?, ?, ?, ?, ?, ?)')
+          for (const row of rows) insert.run(row.rowid, row.title, row.summary, row.use_when, row.tags_json, row.abstract ?? '')
+          db.prepare("INSERT OR REPLACE INTO index_metadata (name, version) VALUES ('fts', 1)").run()
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          db.close()
+          throw error
         }
-      }
-    }
-    // Backfill bounded abstracts for cold records that predate the abstract
-    // column (or were archived before the write path learned to fill it).
-    const missingAbstracts = db.prepare("SELECT id, path FROM records WHERE cold = 1 AND abstract = ''").all()
-    for (const row of missingAbstracts) {
-      try {
-        const abstract = abstractOfBody(recordBodyFromFile(readFileSync(row.path, 'utf8')))
-        db.prepare('UPDATE records SET abstract = ? WHERE id = ?').run(abstract, row.id)
-        db.prepare('UPDATE records_fts SET abstract = ? WHERE rowid = (SELECT rowid FROM records WHERE id = ?)').run(abstract, row.id)
-      } catch {
-        // Missing file: card fields remain searchable.
-      }
-    }
-    // v2 term index: card fields + bare numbers are indexed too (cold
-    // natural-language anchors). Rebuild once for databases created before v2.
-    const termIndexVersion = Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0)
-    if (termIndexVersion < 2) {
-      const rows = db.prepare('SELECT id, path, title, summary, use_when, tags_json FROM records').all()
-      const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
-      db.exec('BEGIN IMMEDIATE')
-      try {
-        db.exec('DELETE FROM record_terms')
-        for (const row of rows) {
-          const cardText = `${row.title} ${row.summary} ${row.use_when} ${row.tags_json ?? ''}`
-          const hashes = new Set(bodyTermHashes(cardText))
+        if (hadBody) {
           try {
-            for (const hash of bodyTermHashes(recordBodyFromFile(readFileSync(row.path, 'utf8')))) hashes.add(hash)
+            db.exec("INSERT INTO records_fts(records_fts) VALUES('optimize')")
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+            db.exec('VACUUM')
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+            writesDuringOpen += 1
           } catch {
-            // Missing file: card terms still get indexed.
-          }
-          for (const hash of hashes) insertTerm.run(row.id, hash)
-        }
-        db.exec('PRAGMA user_version = 2')
-        db.exec('COMMIT')
-      } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
-      }
-    }
-    // Backfill the body-term index for records whose bodies were written
-    // before `record_terms` existed (one-time migration).
-    const missingTerms = db.prepare('SELECT id, path, title, summary, use_when, tags_json FROM records WHERE terms_indexed = 0').all()
-    if (missingTerms.length > 0) {
-      const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
-      db.exec('BEGIN IMMEDIATE')
-      try {
-        for (const row of missingTerms) {
-          try {
-            const body = recordBodyFromFile(readFileSync(row.path, 'utf8'))
-            const card = `${row.title} ${row.summary} ${row.use_when} ${row.tags_json}`
-            for (const hash of new Set(bodyTermHashes(body + ' ' + card))) insertTerm.run(row.id, hash)
-            db.prepare('UPDATE records SET terms_indexed = 1 WHERE id = ?').run(row.id)
-          } catch {
-            // Missing file: card fields remain searchable; rescue treats it as empty.
+            // Maintenance is best-effort; the index is already body-less.
           }
         }
-        db.exec('COMMIT')
+      }
+
+      const missingAbstracts = db.prepare("SELECT id, path FROM records WHERE cold = 1 AND abstract = ''").all()
+      if (missingAbstracts.length > 0) {
+        for (const row of missingAbstracts) {
+          try {
+            const abstract = abstractOfBody(recordBodyFromFile(readFileSync(row.path, 'utf8')))
+            if (abstract.length > 0) {
+              db.prepare('UPDATE records SET abstract = ? WHERE id = ?').run(abstract, row.id)
+              db.prepare('UPDATE records_fts SET abstract = ? WHERE rowid = (SELECT rowid FROM records WHERE id = ?)').run(abstract, row.id)
+              writesDuringOpen += 1
+            }
+          } catch {
+            // Missing file: card fields remain searchable.
+          }
+        }
+      }
+
+      const termIndexVersion = Number(db.prepare('PRAGMA user_version').get()?.user_version ?? 0)
+      if (termIndexVersion < 2) {
+        const rows = db.prepare('SELECT id, path, title, summary, use_when, tags_json FROM records').all()
+        const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
+        db.exec('BEGIN IMMEDIATE')
+        writesDuringOpen += 1
+        try {
+          db.exec('DELETE FROM record_terms')
+          for (const row of rows) {
+            const cardText = `${row.title} ${row.summary} ${row.use_when} ${row.tags_json ?? ''}`
+            const hashes = new Set(bodyTermHashes(cardText))
+            try {
+              for (const hash of bodyTermHashes(recordBodyFromFile(readFileSync(row.path, 'utf8')))) hashes.add(hash)
+            } catch {
+              // Missing file: card terms still get indexed.
+            }
+            for (const hash of hashes) insertTerm.run(row.id, hash)
+          }
+          db.exec('PRAGMA user_version = 2')
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          db.close()
+          throw error
+        }
+      }
+
+      const missingTerms = db.prepare('SELECT id, path, title, summary, use_when, tags_json FROM records WHERE terms_indexed = 0').all()
+      if (missingTerms.length > 0) {
+        const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
+        db.exec('BEGIN IMMEDIATE')
+        writesDuringOpen += 1
+        try {
+          for (const row of missingTerms) {
+            try {
+              const body = recordBodyFromFile(readFileSync(row.path, 'utf8'))
+              const card = `${row.title} ${row.summary} ${row.use_when} ${row.tags_json}`
+              for (const hash of new Set(bodyTermHashes(body + ' ' + card))) insertTerm.run(row.id, hash)
+              db.prepare('UPDATE records SET terms_indexed = 1 WHERE id = ?').run(row.id)
+            } catch {
+              // Missing file: card fields remain searchable; rescue treats it as empty.
+            }
+          }
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          db.close()
+          throw error
+        }
+      }
+
+      db.prepare("INSERT OR REPLACE INTO index_metadata (name, version) VALUES ('schema_v067', 1)").run()
+      writesDuringOpen += 1
+      migrationMs += performance.now() - checkT0
+    }
+
+    const maintT0 = performance.now()
+    const ttlCutoff = Date.now() - this.settingsTtlMs
+    const hasExpiredSettings = db.prepare('SELECT 1 FROM session_settings WHERE updated_at < ? LIMIT 1').get(ttlCutoff) !== undefined
+    if (hasExpiredSettings) {
+      try {
+        const del = db.prepare('DELETE FROM session_settings WHERE updated_at < ?').run(ttlCutoff)
+        if (Number(del.changes ?? 0) > 0) writesDuringOpen += 1
       } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
+        if (!isSqliteBusyError(error)) {
+          try { db.close() } catch {}
+          throw error
+        }
       }
     }
-    // TTL prune for sticky-level settings rows of long-dead sessions.
-    db.prepare('DELETE FROM session_settings WHERE updated_at < ?').run(Date.now() - this.settingsTtlMs)
+    maintenanceMs += performance.now() - maintT0
+
     this.db = db
     this.databaseIdentity = statSync(databasePath)
     this.ready = true
+    this.lastOpenReceipt = {
+      recoveryMs: Number(recoveryMs.toFixed(3)),
+      migrationMs: Number(migrationMs.toFixed(3)),
+      maintenanceMs: Number(maintenanceMs.toFixed(3)),
+      readyMs: Number((performance.now() - openT0).toFixed(3)),
+      writesDuringOpen,
+      fastPath,
+    }
     return this
   }
 
@@ -798,7 +923,7 @@ export class LocalStoreCore {
       // Unknown or legacy metadata is not an expiry claim. New evidence uses
       // canonical UTC timestamps; normalize dates to reject malformed historical values.
       clauses.push(`(typeof(${source}) != 'text' OR trim(${source}) = '' OR typeof(${expiry}) != 'text' OR ${expiry} NOT GLOB '????-??-??T??:??:??.???Z' OR strftime('%Y-%m-%dT%H:%M:%fZ', julianday(${expiry})) IS NOT ${expiry} OR ${expiry} > ?)`)
-      params.push(new Date().toISOString())
+      params.push(typeof filter.asOfIso === 'string' && filter.asOfIso ? filter.asOfIso : new Date().toISOString())
     }
     if (filter.source !== undefined) { clauses.push(`${evidence('source')} = ?`); params.push(typeof filter.source === 'string' ? filter.source.trim() : filter.source) }
     if (filter.version !== undefined) { clauses.push(`${evidence('version')} = ?`); params.push(typeof filter.version === 'string' ? filter.version.trim() : filter.version) }
@@ -851,17 +976,49 @@ export class LocalStoreCore {
     const where = clauses.map(clause => ` AND ${clause}`).join('')
     const cap = Math.min(80, Math.max(16, limit * 8))
     const ftsTerm = term => '"' + term.replaceAll('"', '""') + '"'
-    // For exact provenance, let SQLite narrow the record rows before probing FTS.
-    // CROSS JOIN preserves this access order while applying the same predicates.
+    // Adaptive source-first vs FTS-first plan: probe at most (sourceFirstMaxRows + 1)
+    // entries in the covering `records_evidence_source_index` B-tree (zero heap page reads!).
     const scoped = query.source !== undefined
-    const from = scoped
+    let indexRowsCapped = 0
+    if (scoped && !query._forceEvidencePlan) {
+      const probeLimit = (anchors.length ? DEFAULT_PLAN_CALIBRATION.anchorSourceFirstMaxRows : DEFAULT_PLAN_CALIBRATION.sourceFirstMaxRows) + 1
+      const srcExpr = evidenceField('source')
+      const verExpr = evidenceField('version')
+      if (query.version !== undefined && query.workspaceKey !== undefined) {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? AND workspace_key = ? AND ${verExpr} = ? LIMIT ?`,
+        ).all(query.source.trim(), query.workspaceKey, query.version.trim(), probeLimit).length
+      } else if (query.workspaceKey !== undefined) {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? AND workspace_key = ? LIMIT ?`,
+        ).all(query.source.trim(), query.workspaceKey, probeLimit).length
+      } else {
+        indexRowsCapped = this.#prepareSearch(
+          db,
+          `SELECT rowid FROM records INDEXED BY records_evidence_source_index WHERE ${srcExpr} = ? LIMIT ?`,
+        ).all(query.source.trim(), probeLimit).length
+      }
+    }
+    const plan = chooseEvidencePlan({
+      hasSource: scoped,
+      indexRowsCapped,
+      queryClass: anchors.length ? 'anchor' : 'fts',
+      forcePlan: query._forceEvidencePlan,
+    })
+    const ftsPlan = anchors.length && scoped && !query._forceEvidencePlan
+      ? chooseEvidencePlan({ hasSource: scoped, indexRowsCapped, queryClass: 'fts' })
+      : plan
+    const useSourceFirstFts = ftsPlan.strategy === 'source_first'
+    const from = useSourceFirstFts
       ? 'records r INDEXED BY records_evidence_source_index CROSS JOIN records_fts'
       : 'records_fts JOIN records r'
-    // The source index groups versions differently from FTS row order. Keep
-    // equal-rank candidates in rowid order before LIMIT truncates the set.
+    // Keep equal-rank candidates in deterministic rowid order before LIMIT truncates the set
+    // across both source_first and fts_first plans.
     const fts = (expression, ranked) => this.#prepareSearch(db, `
       SELECT r.* FROM ${from} ON r.rowid = records_fts.rowid
-      WHERE records_fts MATCH ? ${where} ${ranked ? (scoped ? 'ORDER BY rank, r.rowid' : 'ORDER BY rank') : scoped ? 'ORDER BY r.rowid' : ''} LIMIT ?
+      WHERE records_fts MATCH ? ${where} ${ranked ? (scoped ? 'ORDER BY rank, r.rowid' : 'ORDER BY rank, r.rowid') : 'ORDER BY r.rowid'} LIMIT ?
     `).all(expression, ...params, cap)
     const boundary = anchors.map(term =>
       new RegExp('(?:^|[^a-z0-9_./:-])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^a-z0-9_./:-]|[.]($|\\s))', 'i'))
@@ -873,7 +1030,15 @@ export class LocalStoreCore {
         const matches = text => boundary.every(pattern => pattern.test(text)) && phrases.every(phrase => text.includes(phrase))
         let text = metadata
         if (!matches(text)) {
-          text += '\n' + recordBodyFromFile(readFileSync(row.path, 'utf8')).toLowerCase()
+          let bodyText = ''
+          if (query._reader) {
+            const readRes = query._reader.read(row.id, { phase: 'retrieval' })
+            if (readRes.status !== 'ok') continue
+            bodyText = readRes.body
+          } else {
+            bodyText = recordBodyFromFile(readFileSync(row.path, 'utf8'))
+          }
+          text += '\n' + bodyText.toLowerCase()
           if (!matches(text)) continue
         }
         const score = terms.reduce((n, term) => n + 3 * Number(title.includes(term)) + Number(text.includes(term)), 0)
@@ -889,22 +1054,49 @@ export class LocalStoreCore {
     let rows
     if (anchors.length) {
       const slots = anchors.map(() => '?').join(', ')
-      rows = this.#prepareSearch(db, `
-        SELECT r.* FROM records r WHERE r.id IN (
-          SELECT id FROM records WHERE id IN (${slots})
-          UNION SELECT record_id FROM record_terms WHERE term_hash IN (${slots})
-        ) ${where} ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC LIMIT ?
-      `).all(...anchors, ...anchors.map(fnv1a32), ...params, ...anchors, cap)
+      const hashes = anchors.map(fnv1a32)
+      if (scoped && plan.strategy === 'source_first') {
+        rows = this.#prepareSearch(db, `
+          SELECT r.* FROM records r INDEXED BY records_evidence_source_index
+          WHERE (r.id IN (${slots}) OR EXISTS (
+            SELECT 1 FROM record_terms t WHERE t.record_id = r.id AND t.term_hash IN (${slots})
+          )) ${where}
+          ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
+        `).all(...anchors, ...hashes, ...params, ...anchors, cap)
+      } else {
+        const { clauses: c1, params: p1 } = this.workspaceClause(query, { alias: 'r1.' })
+        const { clauses: c2, params: p2 } = this.workspaceClause(query, { alias: 'r2.' })
+        const w1 = c1.map((c) => ` AND ${c}`).join('')
+        const w2 = c2.map((c) => ` AND ${c}`).join('')
+        rows = this.#prepareSearch(db, `
+          SELECT r.* FROM records r WHERE r.rowid IN (
+            SELECT r1.rowid FROM records r1 WHERE r1.id IN (${slots}) ${w1}
+            UNION
+            SELECT r2.rowid FROM record_terms t JOIN records r2 ON r2.id = t.record_id WHERE t.term_hash IN (${slots}) ${w2}
+          ) ORDER BY (r.id IN (${slots})) DESC, r.updated_at DESC, r.rowid ASC LIMIT ?
+        `).all(...anchors, ...p1, ...hashes, ...p2, ...anchors, cap)
+      }
     } else if (lexical.length) {
       rows = fts('title : (' + lexical.map(ftsTerm).join(' AND ') + ')', false)
     } else {
       rows = []
     }
+    if (query._planTrace && typeof query._planTrace === 'object') {
+      query._planTrace.plan = ftsPlan
+      query._planTrace.anchorPlan = plan
+      query._planTrace.candidateIdsStage1 = rows.map((r) => r.id)
+      query._planTrace.candidateIdsStage2 = null
+    }
     let hits = scoreRows(rows)
     if (!hits.length) {
       const retryTerms = [...new Set([...anchors, ...phrases, ...lexical])].filter(term => [...term].length >= 3)
-      if (retryTerms.length) hits = scoreRows(fts(retryTerms.map(ftsTerm).join(' OR '), true))
-      else if (terms.length) return this.search({ ...query, evidenceSearch: false })
+      if (retryTerms.length) {
+        const retryRows = fts(retryTerms.map(ftsTerm).join(' OR '), true)
+        if (query._planTrace && typeof query._planTrace === 'object') {
+          query._planTrace.candidateIdsStage2 = retryRows.map((r) => r.id)
+        }
+        hits = scoreRows(retryRows)
+      } else if (terms.length) return this.search({ ...query, evidenceSearch: false })
     }
     return { hits, total: hits.length }
   }
@@ -1396,7 +1588,8 @@ export class LocalStoreCore {
       const abstract = abstractOfBody(recordBodyFromFile(readFileSync(row.path, 'utf8')))
       const preferred = join(this.root, 'cold', row.workspace_key, id + '.md')
       const target = stage('move', id, row.path, preferred).path
-      db.prepare('UPDATE records SET cold = 1, path = ?, updated_at = ?, abstract = ? WHERE id = ?').run(target, Date.now(), abstract, id)
+      const nextRev = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
+      db.prepare('UPDATE records SET cold = 1, path = ?, updated_at = ?, abstract = ?, revision = ? WHERE id = ?').run(target, Date.now(), abstract, nextRev, id)
       db.prepare('UPDATE records_fts SET abstract = ? WHERE rowid = (SELECT rowid FROM records WHERE id = ?)').run(abstract, id)
       return this.cardFromRow(db.prepare('SELECT * FROM records WHERE id = ?').get(id))
     }, (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message))
@@ -1416,7 +1609,8 @@ export class LocalStoreCore {
       if (!existsSync(row.path)) throw new Error('memory: record file missing; original and candidate files were preserved: ' + row.path)
       const preferred = this.recordPath(row.workspace_key, id)
       const target = stage('move', id, row.path, preferred).path
-      db.prepare("UPDATE records SET cold = 0, path = ?, updated_at = ?, abstract = '' WHERE id = ?").run(target, Date.now(), id)
+      const nextRev = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
+      db.prepare("UPDATE records SET cold = 0, path = ?, updated_at = ?, abstract = '', revision = ? WHERE id = ?").run(target, Date.now(), nextRev, id)
       db.prepare("UPDATE records_fts SET abstract = '' WHERE rowid = (SELECT rowid FROM records WHERE id = ?)").run(id)
       return this.cardFromRow(db.prepare('SELECT * FROM records WHERE id = ?').get(id))
     }, (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message))
@@ -1683,12 +1877,25 @@ export class LocalStoreCore {
   enableLevel(sessionId, level) {
     if (!MEMORY_LEVELS.includes(level)) throw new TypeError(`memory: unknown cache level "${level}"`)
     if (typeof sessionId !== 'string' || sessionId.length === 0) throw new TypeError('memory: session id is required')
-    const current = this.getLevels(sessionId)
+    const db = this.database()
+    const row = this.#prepareSearch(db, 'SELECT l2, l3, updated_at FROM session_settings WHERE session_id = ?').get(sessionId)
+    const current = row !== undefined ? memoryLevelsFromRow(row) : { ...this.defaultLevels }
     const next = { l2: current.l2 || level === 'l2', l3: current.l3 || level === 'l3' }
-    this.database().prepare(`
+    const now = Date.now()
+    const refreshWindowMs = Math.max(60_000, Math.floor(this.settingsTtlMs / 2))
+    if (
+      row !== undefined
+      && current.l2 === next.l2
+      && current.l3 === next.l3
+      && Number.isFinite(row.updated_at)
+      && (now - Number(row.updated_at)) < refreshWindowMs
+    ) {
+      return current
+    }
+    db.prepare(`
       INSERT INTO session_settings (session_id, mode, l2, l3, updated_at) VALUES (?, 'off', ?, ?, ?)
       ON CONFLICT(session_id) DO UPDATE SET l2 = MAX(session_settings.l2, excluded.l2), l3 = MAX(session_settings.l3, excluded.l3), updated_at = excluded.updated_at
-    `).run(sessionId, next.l2 ? 1 : 0, next.l3 ? 1 : 0, Date.now())
+    `).run(sessionId, next.l2 ? 1 : 0, next.l3 ? 1 : 0, now)
     return this.getLevels(sessionId)
   }
 

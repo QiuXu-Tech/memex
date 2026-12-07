@@ -275,10 +275,12 @@ export function withFileTransaction(root, db, work, onCleanupError) {
   return result
 }
 
-/** Recover a prior interrupted mutation on open, when any journal exists. */
+/** Recover a prior interrupted mutation on open, when any journal exists. Returns true when recovery ran with write lock. */
 export function recoverOnOpen(root, db) {
   const directory = join(root, JOURNALS)
   if (existsSync(directory) && readdirSync(directory).some((entry) => entry !== '.DS_Store')) {
     recoverWithLock(root, db)
+    return true
   }
+  return false
 }

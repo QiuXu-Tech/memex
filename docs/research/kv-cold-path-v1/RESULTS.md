@@ -14,3 +14,4 @@
 
 - [ ] **真机 GPU 最小冷路径矩阵（`128 / 512 / 2048 / 8192` × `cold/warm/restart` × `concurrency 1/4`）**：当前研发环境为无 GPU 的纯 CPU 离线容器，且按 `PLAN.zh-CN.md` 预算门控本轮新增 GPU 租用预算为 `0`。
 - **引用禁令**：历史 `RTX PRO 6000 96GB` + `vLLM 0.10.2` 上的测量（`vllm-memex-kv-connector-real-7b.json` 与 dummy-weight 硬化测试）仅作历史背景存档，**不代表当前 vLLM 版本或中小显存设备上的性能优势**。待目标 GPU 环境就绪后，按 `PROTOCOL.md` 补齐实测表。
+- **能力声明边界**：宿主侧 `context-kv.js` / `context-kv-host.js` 仅完成离线协议与块索引单测，**未证明且不宣称优于上游 vLLM `OffloadingConnector`**；具体 vLLM wheel/commit 绑定与冷路径吞吐/TTFT 结论须待 GPU 准入门与 canonical 账本放行后实测。

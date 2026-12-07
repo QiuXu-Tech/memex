@@ -1,0 +1,34 @@
+{
+  "schema_version": "v0.67-exposure-register-1.0",
+  "generated_at": "2026-12-06T18:35:00Z",
+  "policy": "Any dataset, family, template ancestor, or entity phrase listed here has been inspected during development or prior benchmarks and is strictly barred from v0.67 unsealed G2 QA.",
+  "exposed_sets": [
+    {
+      "set_id": "unscoped-evidence-v1-840",
+      "description": "Original R1 240-item dev + 600-item synthetic holdout (60 families) including HOLDOUT-433, HOLDOUT-473, and HOLDOUT-553",
+      "exposure_status": "exposed_regression",
+      "allowed_in_v067_unsealed_qa": false,
+      "banned_id_prefixes": ["DEV-", "HOLDOUT-", "SCOPED-"],
+      "banned_family_prefixes": ["FAM-DEV-", "FAM-HOLD-"],
+      "banned_phrases": ["Marigold Narrows", "Indigo Lantern"]
+    },
+    {
+      "set_id": "p1-workflows-and-historical-replays",
+      "description": "P1 development workflows w-101/w-102, synthetic families D01-D08, and PR #7/#8 E01-E24 historical set",
+      "exposure_status": "exposed_regression",
+      "allowed_in_v067_unsealed_qa": false,
+      "banned_id_prefixes": ["w-101", "w-102", "d-20", "E0", "E1", "E2"],
+      "banned_family_prefixes": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "HIST-ER-"],
+      "banned_phrases": ["pallets__flask-5014", "psf__requests-6028"]
+    },
+    {
+      "set_id": "quarantine-20261202-offline-handoff",
+      "description": "Offline host handoff items pending raw readback and canonical ledger verification",
+      "exposure_status": "quarantined",
+      "allowed_in_v067_unsealed_qa": false,
+      "banned_id_prefixes": ["J25", "C06"],
+      "banned_family_prefixes": ["QUARANTINE-20261202"],
+      "banned_phrases": []
+    }
+  ]
+}
