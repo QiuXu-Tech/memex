@@ -805,25 +805,41 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     ...parsed.subjectTerms,
   ].filter((t) => Array.from(t).length >= 2).slice(0, 4)
 
+  let precollectedStaleRows = null
   if (mode === 'c2_full_verification' && supported.length === 0 && entityTerms.length > 0) {
     const db = store.database()
-    const { clauses, params } = store.workspaceClause(q.toStoreFilter(), { alias: 'r.' })
+    // Fetch active + historical rows in a single FTS/title pass so unanswerable/stale queries never scan FTS twice!
+    const broadFilter = q.includeExpired
+      ? q.toStoreFilter()
+      : q.toStoreFilter({ excludeSuperseded: false, excludeExpired: false, includeExpired: true })
+    const { clauses, params } = store.workspaceClause(broadFilter, { alias: 'r.' })
     const ftsEligible = entityTerms.filter((t) => Array.from(t).length >= 3)
-    let rescueRows = []
+    const combinedLimit = MAX_ENTITY_RESCUE_ROWS + MAX_STALE_PROBE_ROWS
+    let combinedRows = []
     if (ftsEligible.length > 0) {
       const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
       const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
-      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_ENTITY_RESCUE_ROWS}`
-      rescueRows = prepareCached(db, sql).all(ftsExpr, ...params)
+      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${combinedLimit}`
+      combinedRows = prepareCached(db, sql).all(ftsExpr, ...params)
     } else {
       const likeClause = entityTerms.map(() => 'r.title LIKE ?').join(' AND ')
       const whereSql = [...clauses, likeClause].join(' AND ')
-      const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_ENTITY_RESCUE_ROWS}`
-      rescueRows = prepareCached(db, sql).all(...params, ...entityTerms.map((t) => `%${t}%`))
+      const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${combinedLimit}`
+      combinedRows = prepareCached(db, sql).all(...params, ...entityTerms.map((t) => `%${t}%`))
     }
-    for (const row of rescueRows) {
-      if (inspectedIds.has(row.id)) continue
+    precollectedStaleRows = []
+    let activeChecked = 0
+    for (const row of combinedRows) {
       const card = store.cardFromRow(row)
+      const isSuperseded = q.status === undefined && card.status === 'superseded'
+      const validUntil = card?.provenance?.evidence?.validUntil
+      const isExpired = !q.includeExpired && typeof validUntil === 'string' && Number.isFinite(Date.parse(validUntil)) && Date.parse(validUntil) <= q.asOfMs
+      if (isSuperseded || isExpired) {
+        precollectedStaleRows.push(row)
+        continue
+      }
+      if (activeChecked >= MAX_ENTITY_RESCUE_ROWS || inspectedIds.has(row.id)) continue
+      activeChecked += 1
       const prevLen = supported.length
       evaluateCandidate(card, true)
       if (supported.length > prevLen) rescuedCards.push(card)
@@ -846,13 +862,13 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         ? `AND COALESCE(CASE WHEN json_valid(r.provenance_json) THEN json_extract(r.provenance_json, '$.evidence.version') ELSE NULL END, '') != ?`
         : ''
       const whereSql = `${clauses.join(' AND ')} ${diffVerClause}`
-      const sql = `SELECT r.* FROM records r INDEXED BY records_evidence_source_index WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${probeLimit}`
+      const sql = `SELECT r.* FROM records r INDEXED BY records_evidence_source_index WHERE ${whereSql} LIMIT ${probeLimit}`
       const runParams = diffVerClause ? [...params, primaryVersion] : params
       for (const row of prepareCached(db, sql).all(...runParams)) probeRowsById.set(row.id, row)
     }
 
     const ftsEntityTerms = entityTerms.filter((t) => Array.from(t).length >= 3)
-    if (probeRowsById.size <= MAX_CONFLICT_PROBE_ROWS && ftsEntityTerms.length > 0) {
+    if (q.source === undefined && probeRowsById.size <= MAX_CONFLICT_PROBE_ROWS && ftsEntityTerms.length > 0) {
       const { clauses, params } = store.workspaceClause(q.toStoreFilter(), { alias: 'r.' })
       const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
       const ftsParts = ftsEntityTerms.map((t) => `"${t.replaceAll('"', '""')}"`)
@@ -872,7 +888,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         }
       }
       const ftsExpr = ftsParts.join(' AND ')
-      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${probeLimit}`
+      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${probeLimit}`
       for (const row of prepareCached(db, sql).all(ftsExpr, ...params)) {
         if (!probeRowsById.has(row.id)) probeRowsById.set(row.id, row)
       }
@@ -1030,10 +1046,12 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       const staleClause = `(r.status = 'superseded' OR (json_valid(r.provenance_json) AND typeof(json_extract(r.provenance_json, '$.evidence.validUntil')) = 'text' AND json_extract(r.provenance_json, '$.evidence.validUntil') <= ?))`
       const ftsEligible = probeTerms.filter((t) => Array.from(t).length >= 3)
       let probeRows
-      if (ftsEligible.length > 0) {
+      if (precollectedStaleRows !== null && parsed.anchors.length === 0) {
+        probeRows = precollectedStaleRows.slice(0, MAX_STALE_PROBE_ROWS)
+      } else if (ftsEligible.length > 0) {
         const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
         const whereSql = [...clauses, staleClause].map((c) => `AND ${c}`).join(' ')
-        const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_STALE_PROBE_ROWS}`
+        const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${MAX_STALE_PROBE_ROWS}`
         probeRows = prepareCached(db, sql).all(ftsExpr, ...params, q.asOfIso)
       } else {
         const termClause = probeTerms.map(() => '(r.title LIKE ? OR r.summary LIKE ?)').join(' AND ')

@@ -63,12 +63,23 @@ export function createEvidenceReader({
     return true
   }
 
-  function read(id, { phase = 'verification' } = {}) {
+  let cachedDbRef = null
+  let quickRevStmt = null
+  function getQuickRev(id) {
+    const db = store.database()
+    if (db !== cachedDbRef) {
+      cachedDbRef = db
+      quickRevStmt = db.prepare('SELECT revision, path FROM records WHERE id = ?')
+    }
+    return quickRevStmt.get(id)
+  }
+
+  function read(id, { phase = 'verification', hintRow = undefined } = {}) {
     if (closed) throw new Error('evidence-reader: reader session is already closed')
     const dbIdent = storeIdentity()
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const row1 = store.rowById(id, rowFilter)
+      const row1 = (attempt === 0 && hintRow !== undefined) ? hintRow : store.rowById(id, rowFilter)
       if (row1 === undefined) return { status: 'missing' }
       const rev1 = Number(row1.revision ?? 0)
       const path1 = row1.path
@@ -76,16 +87,16 @@ export function createEvidenceReader({
 
       const cached = cache.get(cacheKey)
       if (cached !== undefined) {
-        const row2 = store.rowById(id, rowFilter)
-        if (row2 === undefined) return { status: 'missing' }
-        if (Number(row2.revision ?? 0) !== rev1 || row2.path !== path1) continue
+        const quick = getQuickRev(id)
+        if (quick === undefined) return { status: 'missing' }
+        if (Number(quick.revision ?? 0) !== rev1 || quick.path !== path1) continue
         if (phase === 'verification' && !chargeVerificationQuota(id, cached.rawBytes)) {
           return { status: 'budget_exhausted' }
         }
         reusedReads += 1
         return {
           status: 'ok',
-          card: store.cardFromRow(row2),
+          card: cached.card ?? store.cardFromRow(row1),
           body: cached.body,
           revision: rev1,
         }
@@ -129,9 +140,9 @@ export function createEvidenceReader({
       // Re-verify store identity & row revision after disk read so mixed metadata+body is impossible
       const dbIdentAfter = storeIdentity()
       if (dbIdentAfter !== dbIdent) continue
-      const row2 = store.rowById(id, rowFilter)
-      if (row2 === undefined) return { status: 'missing' }
-      if (Number(row2.revision ?? 0) !== rev1 || row2.path !== path1) {
+      const quick2 = getQuickRev(id)
+      if (quick2 === undefined) return { status: 'missing' }
+      if (Number(quick2.revision ?? 0) !== rev1 || quick2.path !== path1) {
         continue
       }
 
@@ -146,15 +157,16 @@ export function createEvidenceReader({
       uniqueDiskReads += 1
       readsByRecord[id] = (readsByRecord[id] ?? 0) + 1
       const body = recordBodyFromFile(raw)
+      const cardObj = store.cardFromRow(row1)
 
       if (retainedCacheBytes + rawBytes <= cacheBytes) {
-        cache.set(cacheKey, { body, rawBytes })
+        cache.set(cacheKey, { body, rawBytes, card: cardObj })
         retainedCacheBytes += rawBytes
       }
 
       return {
         status: 'ok',
-        card: store.cardFromRow(row2),
+        card: cardObj,
         body,
         revision: rev1,
       }
