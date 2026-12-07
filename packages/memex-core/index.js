@@ -85,12 +85,16 @@ export const MEMORY_STATUSES = Object.freeze(['active', 'open', 'resolved', 'sup
 /** Trust level of the record content. `untrusted` content must never be obeyed as instructions. */
 export const MEMORY_TRUST = Object.freeze(['trusted', 'untrusted', 'derived'])
 
-/** Return a canonical UTC timestamp only when the supplied date is valid. */
-function normalizeEvidenceTimestamp(value) {
-  const match = typeof value === 'string' && value.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/)
-  const normalized = match && `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}Z`
-  const time = normalized && Date.parse(normalized)
-  return normalized && Number.isFinite(time) && new Date(time).toISOString() === normalized ? normalized : undefined
+/** Return canonical UTC for a real calendar date with an explicit timezone. */
+export function normalizeEvidenceTimestamp(value, allowOffset = false) {
+  const match = typeof value === 'string' && value.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/)
+  if (!match || (!allowOffset && match[3] !== 'Z')) return undefined
+  const local = `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}`
+  const localAsUtc = `${local}Z`
+  const time = Date.parse(localAsUtc)
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== localAsUtc) return undefined
+  const normalized = new Date(Date.parse(`${local}${match[3]}`)).toISOString()
+  return /^\d{4}-/.test(normalized) ? normalized : undefined
 }
 
 /** Normalize an agent-supplied source reference without asserting it is true. */

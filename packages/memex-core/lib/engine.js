@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { LocalStoreCore } from './store.js'
 import { materializeStoreContext } from './context-pager.js'
 import { EVIDENCE_VERIFY_MODES, verifySearchEvidence } from './evidence-verifier.js'
-import { contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '../index.js'
+import { contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey, normalizeEvidenceTimestamp } from '../index.js'
 import { profileTokens, resolveModelProfile } from './model-profiles.js'
 
 /** Default storage location for non-DSH agents (with legacy DSH_MEMORY_HOME fallback). */
@@ -109,6 +109,13 @@ export class AgentMemory {
     if (verifyMode !== undefined && !EVIDENCE_VERIFY_MODES.includes(verifyMode)) {
       throw new TypeError(`memory: verifyMode must be one of ${EVIDENCE_VERIFY_MODES.join(', ')}`)
     }
+    const evidenceCutoff = normalizeEvidenceTimestamp(asOf, true)
+    if (asOf !== undefined) {
+      if (evidenceCutoff === undefined) throw new TypeError('memory: asOf must be a valid ISO 8601 timestamp with a timezone')
+      if (!verifyEvidence || (verifyMode !== undefined && verifyMode !== 'c2_full_verification')) {
+        throw new TypeError('memory: asOf requires full evidence verification')
+      }
+    }
     const effectiveLimit = limit ?? this.profile.maxSearchResults
     const result = this.store.search({
       query,
@@ -124,12 +131,13 @@ export class AgentMemory {
       ...(source === undefined ? {} : { source }),
       ...(version === undefined ? {} : { version }),
       ...(includeExpired === undefined ? {} : { includeExpired }),
+      ...(evidenceCutoff === undefined ? {} : { evidenceCutoff }),
     })
     if (verifyEvidence) {
       const { rescuedCards = [], ...verification } = verifySearchEvidence({
         store: this.store,
         visibility: this.visibilityFilter(),
-        request: { query, source, version, includeExpired, asOf, verifyMode },
+        request: { query, source, version, includeExpired, asOf: evidenceCutoff, verifyMode },
         hits: result.hits,
       })
       if (verification.accepted && verification.acceptedIds.length > 0) {
@@ -149,6 +157,7 @@ export class AgentMemory {
       }
       result.total = result.hits.length
       verification.candidateIds = result.hits.map((h) => h.id)
+      if (evidenceCutoff !== undefined) verification.asOf = evidenceCutoff
       result.verification = verification
     }
     if (sourceEvents) {

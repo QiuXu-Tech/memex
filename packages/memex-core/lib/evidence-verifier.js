@@ -18,7 +18,7 @@
  * @module @qiuxu/memex-core/evidence-verifier
  */
 import { readFileSync } from 'node:fs'
-import { estimateTokens, memoryQueryTerms } from '../index.js'
+import { estimateTokens, memoryQueryTerms, normalizeEvidenceTimestamp } from '../index.js'
 import { recordBodyFromFile } from './store.js'
 
 export const EVIDENCE_VERIFICATION_STATUSES = Object.freeze([
@@ -341,6 +341,18 @@ function parseStructuredReceipt(body) {
   }
 }
 
+function cutoffEvidenceProblem(card, body, cutoff) {
+  if (cutoff === undefined) return null
+  const observed = normalizeEvidenceTimestamp(card?.provenance?.evidence?.observedAt)
+  if (observed === undefined || observed > cutoff) return 'observation_outside_cutoff'
+  if (!body.trim()) return 'original_body_missing'
+  const originalObservedAt = parseStructuredReceipt(body)?.observedAt
+  if (originalObservedAt !== undefined && normalizeEvidenceTimestamp(originalObservedAt, true) !== observed) {
+    return 'observation_time_conflict'
+  }
+  return null
+}
+
 function isRecordIncomplete(card, body) {
   if (card?.provenance?.incomplete === true || card?.provenance?.truncated === true) return true
   const text = `${card?.title ?? ''}\n${card?.summary ?? ''}\n${body ?? ''}`
@@ -522,9 +534,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     }
   }
 
-  const asOfMs = typeof request.asOf === 'string' && Number.isFinite(Date.parse(request.asOf))
-    ? Date.parse(request.asOf)
-    : Date.now()
+  const asOfMs = request.asOf === undefined ? Date.now() : Date.parse(request.asOf)
   const parsed = analyzeEvidenceQuery(request.query)
 
   let bytesRead = 0
@@ -578,6 +588,11 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     inspectedIds.add(card.id)
     const body = readCandidateBody(card)
     inspectedCount += 1
+    const cutoffProblem = cutoffEvidenceProblem(card, body, request.asOf)
+    if (cutoffProblem !== null) {
+      failureReasons.push(cutoffProblem)
+      return
+    }
 
     const entityScope = checkEntityAndScope(card, body, parsed, request)
     if (!entityScope.ok) {
@@ -592,7 +607,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
 
     const topicMatch = hasPredicateTopicCoverage(entityScope.lower, parsed)
 
-    if (request.includeExpired !== true) {
+    if (request.asOf !== undefined || request.includeExpired !== true) {
       const temporal = isRecordRevokedOrExpired(card, body, asOfMs)
       if (temporal.stale) {
         if (topicMatch) staleMatches.push({ id: card.id, reason: temporal.reason })
@@ -631,6 +646,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
       ...visibility,
       excludeSuperseded: true,
       excludeExpired: request.includeExpired !== true,
+      evidenceCutoff: request.asOf,
       ...(request.source === undefined ? {} : { source: request.source }),
       ...(request.version === undefined ? {} : { version: request.version }),
     }, { alias: 'r.' })
@@ -716,6 +732,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
         ...visibility,
         excludeSuperseded: false,
         excludeExpired: false,
+        evidenceCutoff: request.asOf,
         ...(request.source === undefined ? {} : { source: request.source }),
         ...(request.version === undefined ? {} : { version: request.version }),
       }, { alias: 'r.' })
@@ -738,6 +755,7 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
         const card = store.cardFromRow(row)
         const body = readCandidateBody(card)
         inspectedCount += 1
+        if (cutoffEvidenceProblem(card, body, request.asOf) !== null) continue
         const entityScope = checkEntityAndScope(card, body, parsed, request)
         if (!entityScope.ok) continue
         const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
@@ -763,6 +781,9 @@ export function verifySearchEvidence({ store, visibility, request, hits }) {
     'truncated_or_incomplete',
     'partial_evidence',
     'scope_or_version_mismatch',
+    'original_body_missing',
+    'observation_time_conflict',
+    'observation_outside_cutoff',
     'missing_quoted_literal',
     'near_name_mismatch',
     'missing_entity',

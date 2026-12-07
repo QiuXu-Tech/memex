@@ -38,6 +38,7 @@ Choose one or more integrations backed by the same local store (`$MEMEX_HOME`, d
   node packages/memex-mcp/bin/server.mjs --root ~/.memex --model deepseek-flash --levels l3
   ```
   Pass `--evidence-verify` (optional `--verify-mode c2_full_verification`) to attach opt-in four-state evidence verification (`supported` / `ambiguous` / `insufficient` / `stale`) to `memory_search` responses.
+  For a point-in-time check, enable full verification and set `asOf` to an ISO 8601 timestamp with an explicit timezone. Search limits candidates to visible records with a recorded observation at or before that cutoff. Verification reads the original, uses the same cutoff for expiry, and reports the normalized UTC time. `includeExpired` can show expired candidates for inspection. Those candidates cannot support the cutoff verdict. The archive's current workspace, session, and supersession rules still apply. A historical permission or continuous state claim requires its own source evidence.
 
 ## 3. Verify local installation
 

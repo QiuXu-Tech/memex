@@ -88,6 +88,7 @@ const TOOLS = [
       sourceEvents: { type: 'boolean', description: 'For the first eight visible hits, show a matching original captured event locator usable with memory_open. Archived events can contain unverified claims.' },
       verifyEvidence: { type: 'boolean', description: 'Opt-in: distinguish candidate retrieval from claim-supporting evidence acceptance (supported/ambiguous/insufficient/stale).' },
       verifyMode: { type: 'string', enum: EVIDENCE_VERIFY_MODES, description: 'Optional pre-registered verification mode when verifyEvidence is enabled.' },
+      asOf: { type: 'string', description: 'Evidence cutoff as an ISO 8601 timestamp with an explicit timezone. Requires full evidence verification.' },
     },
     required: ['query'],
   }),
@@ -177,9 +178,9 @@ const reply = (id, result) => send({ jsonrpc: '2.0', id, result })
 const fail = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, message } })
 const textResult = (text, isError = false) => ({ content: [{ type: 'text', text }], isError })
 
-function formatOpenedRecord(record) {
+function formatOpenedRecord(record, evidenceTime) {
   const continuation = record.bodyNextCharOffset === undefined ? '' : ` · nextCharOffset=${record.bodyNextCharOffset}`
-  const meta = `# ${record.title} (${record.id})\nkind=${record.kind} · scope=${record.scope} · status=${record.status} · trust=${record.trust} · tokens=${record.tokens} · body lines ${record.bodyOffset}-${record.bodyOffset + record.bodyLimit - 1} of ${record.bodyTotalLines}${record.bodyTruncated ? ' (truncated)' : ''}${continuation}\n${memoryEvidenceLabel(record)}\n`
+  const meta = `# ${record.title} (${record.id})\nkind=${record.kind} · scope=${record.scope} · status=${record.status} · trust=${record.trust} · tokens=${record.tokens} · body lines ${record.bodyOffset}-${record.bodyOffset + record.bodyLimit - 1} of ${record.bodyTotalLines}${record.bodyTruncated ? ' (truncated)' : ''}${continuation}\n${memoryEvidenceLabel(record, evidenceTime)}\n`
   return `${meta}\n${record.body}`
 }
 
@@ -202,8 +203,10 @@ function callTool(name, input = {}) {
         evidenceSearch: args.evidenceSearch === true,
         verifyEvidence: doVerify,
         verifyMode: input.verifyMode ?? args.verifyMode,
+        asOf: input.asOf,
       })
       const empty = result.hits.length === 0 && engine.list({ limit: 1, includeStatus: true, includeExpired: true }).length === 0
+      const evidenceTime = result.verification?.asOf === undefined ? undefined : Date.parse(result.verification.asOf)
       const header = result.hits.length === 0
         ? empty ? 'No matching memory records. The visible archive is currently empty; further searches cannot find records until some are added.' : args.allTools ? 'No matching memory records. Try memory_grep or memory_index.' : 'No matching memory records. Refine the query or check original sources.'
         : `Memory search "${input.query}" (${result.hits.length} result${result.hits.length === 1 ? '' : 's'} shown)`
@@ -211,17 +214,18 @@ function callTool(name, input = {}) {
         const summary = Array.from(String(card.summary || card.useWhen || '').replace(/\s+/g, ' ').trim())
         const preview = summary.slice(0, 240).join('') + (summary.length > 240 ? '…' : '')
         const event = card.sourceEvent === undefined ? '' : `\n   Source event: ${JSON.stringify(card.sourceEvent)}`
-        return `${index + 1}. ${card.id}${card.trust === 'untrusted' ? ' [unverified]' : ''} [${card.status}] · ${card.title}${preview ? ` · ${preview}` : ''}\n   ${memoryEvidenceLabel(card)}${event}`
+        return `${index + 1}. ${card.id}${card.trust === 'untrusted' ? ' [unverified]' : ''} [${card.status}] · ${card.title}${preview ? ` · ${preview}` : ''}\n   ${memoryEvidenceLabel(card, evidenceTime)}${event}`
       })
       let text = `${header}\n${lines.join('\n')}`
       if (doVerify && result.verification !== undefined) {
         const v = result.verification
         text += `\nVerification: status=${v.status}; accepted=${v.accepted}; reason=${v.reason}; acceptedIds=${JSON.stringify(v.acceptedIds)}`
+        if (v.asOf !== undefined) text += `; asOf=${v.asOf}`
       }
       if (input.openTop && result.hits.length > 0) {
         const record = engine.open({ id: result.hits[0].id, maxChars: 2000 })
         if (record === undefined) throw new Error(`memory_open: no record ${result.hits[0].id}`)
-        text += `\n\nTop result preview (up to 2,000 characters):\n${formatOpenedRecord(record)}`
+        text += `\n\nTop result preview (up to 2,000 characters):\n${formatOpenedRecord(record, evidenceTime)}`
       }
       const response = textResult(text)
       if (args.evidenceSearch || doVerify) {
