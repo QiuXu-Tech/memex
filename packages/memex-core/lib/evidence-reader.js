@@ -48,6 +48,7 @@ export function createEvidenceReader({
   const readsByRecord = {}
   let closed = false
 
+  let initialIdent = null
   function storeIdentity() {
     store.ensure()
     const id = store.databaseIdentity
@@ -76,7 +77,7 @@ export function createEvidenceReader({
 
   function read(id, { phase = 'verification', hintRow = undefined } = {}) {
     if (closed) throw new Error('evidence-reader: reader session is already closed')
-    const dbIdent = storeIdentity()
+    const dbIdent = (initialIdent ??= storeIdentity())
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const row1 = (attempt === 0 && hintRow !== undefined) ? hintRow : store.rowById(id, rowFilter)

@@ -722,7 +722,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
   const inspectedIds = new Set()
   const rescuedCards = []
 
-  const evaluateCandidate = (card, forceRead = false) => {
+  const evaluateCandidate = (card, forceRead = false, hintRow = undefined) => {
     if (inspectedIds.has(card.id)) return
     if (!q.matchesCardFilter(card)) {
       failureReasons.push('scope_or_version_mismatch')
@@ -747,7 +747,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     }
 
     inspectedIds.add(card.id)
-    const readRes = reader.read(card.id, { phase: 'verification' })
+    const readRes = reader.read(card.id, { phase: 'verification', hintRow })
     if (readRes.status === 'budget_exhausted') {
       budgetExhausted = true
       failureReasons.push('verification_budget_exhausted')
@@ -841,7 +841,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       if (activeChecked >= MAX_ENTITY_RESCUE_ROWS || inspectedIds.has(row.id)) continue
       activeChecked += 1
       const prevLen = supported.length
-      evaluateCandidate(card, true)
+      evaluateCandidate(card, true, row)
       if (supported.length > prevLen) rescuedCards.push(card)
     }
   }
@@ -919,7 +919,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       if (inspectedIds.has(row.id)) continue
       const card = store.cardFromRow(row)
       if (!q.matchesCardFilter(card)) continue
-      evaluateCandidate(card, true)
+      evaluateCandidate(card, true, row)
       if (budgetExhausted) {
         conflictProbeIncomplete = true
         break
@@ -1062,7 +1062,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       for (const row of probeRows) {
         const card = store.cardFromRow(row)
         if (!q.matchesCardFilter(card)) continue
-        const readRes = reader.read(card.id, { phase: 'verification' })
+        const readRes = reader.read(card.id, { phase: 'verification', hintRow: row })
         if (readRes.status === 'budget_exhausted') {
           budgetExhausted = true
           break
