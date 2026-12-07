@@ -1,0 +1,16 @@
+{
+  "schema_version": "memex-ci-receipt-v0.67.0",
+  "generated_at": "2026-12-07T04:40:15Z",
+  "node_version": "v24.23.0",
+  "python_flags": "-W error",
+  "all_passed": true,
+  "suites": {
+    "audit_install": true,
+    "adapter_evidence_config": true,
+    "upgrade_v066_to_v067": true,
+    "docs_and_manifests": true,
+    "full_node_suite": true,
+    "python_eval_and_gate_suites": true,
+    "unscoped_evidence_audit": true
+  }
+}

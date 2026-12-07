@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "memex-archive-scale-v2.0",
+  "status": "resource_abort",
+  "preset": "100m",
+  "protocolVersion": "v0.67-eval-protocol-1.0",
+  "precheck": {
+    "passed": false,
+    "reason": "insufficient_disk_budget: avail=18661068800 required=21810380800",
+    "totalDiskBytes": 20139769856,
+    "availDiskBytes": 18661068800,
+    "predictedDeltaBytes": 10905190400,
+    "requiredAvailBytes": 21810380800,
+    "cgroupMemMaxBytes": null,
+    "memTotalBytes": 8333783040,
+    "effectiveMemoryLimitBytes": 8333783040,
+    "rssAbortCeilingBytes": 6667026432
+  },
+  "runtimes": {
+    "B66": {
+      "name": "B66",
+      "root": "<workspace>/wt_b66",
+      "packageVersion": "0.66.0",
+      "commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
+      "tree": "07552d4925b56154427543c9cb90a937aae42afd",
+      "runtimeSha256": "c829bd183a19ef078000de4a2dd8d8ee124ae929c028ae91ed8f7c224b16906b",
+      "hashAlgo": "memex-runtime-sha256-v1",
+      "clean": true,
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": false,
+        "eval_modes": false,
+        "stage_timing": false
+      },
+      "entryRelpath": "packages/memex-mcp/bin/server.mjs"
+    },
+    "C67": {
+      "name": "C67",
+      "root": "<workspace>/wt_c67",
+      "packageVersion": "0.67.0",
+      "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
+      "tree": "528ac1496961632ad06e1f41bf274c1881718522",
+      "runtimeSha256": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+      "hashAlgo": "memex-runtime-sha256-v1",
+      "clean": true,
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": true,
+        "eval_modes": true,
+        "stage_timing": true
+      },
+      "entryRelpath": "packages/memex-mcp/bin/server.mjs"
+    }
+  }
+}

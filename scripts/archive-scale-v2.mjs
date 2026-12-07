@@ -6,7 +6,7 @@
  *   node scripts/archive-scale-v2.mjs --runtime-manifest docs/research/v0.67/baseline-manifest.json --preset smoke --out /tmp/scale-out
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -68,8 +68,14 @@ function parseCli(argv) {
     outDir: null,
     rounds: null,
     replays: null,
+    secondaryReplays: 8,
     sourceModes: null,
     concurrencies: null,
+    cacheStates: null,
+    reuseStores: null,
+    skipUnscoped: false,
+    skipMutations: false,
+    onlyUnscopedAndMutations: false,
   }
   for (let i = 2; i < argv.length; i += 1) {
     const tok = argv[i]
@@ -79,9 +85,22 @@ function parseCli(argv) {
     else if (tok === '--out') args.outDir = resolve(next())
     else if (tok === '--rounds') args.rounds = Number(next())
     else if (tok === '--replays') args.replays = Number(next())
+    else if (tok === '--secondary-replays') args.secondaryReplays = Number(next())
     else if (tok === '--source-modes') args.sourceModes = next().split(',').map((s) => s.trim()).filter(Boolean)
-    else if (tok === '--concurrencies') args.concurrencies = next().split(',').map(Number)
-    else throw new Error(`Unknown CLI argument: ${tok}`)
+    else if (tok === '--concurrencies') {
+      const raw = next().trim()
+      args.concurrencies = raw ? raw.split(',').map(Number) : []
+    } else if (tok === '--cache-states') {
+      args.cacheStates = next().split(',').map((s) => s.trim()).filter(Boolean)
+    } else if (tok === '--reuse-stores') {
+      args.reuseStores = resolve(next())
+    } else if (tok === '--skip-unscoped') {
+      args.skipUnscoped = true
+    } else if (tok === '--skip-mutations') {
+      args.skipMutations = true
+    } else if (tok === '--only-unscoped-and-mutations') {
+      args.onlyUnscopedAndMutations = true
+    } else throw new Error(`Unknown CLI argument: ${tok}`)
   }
   if (!args.runtimeManifest) throw new Error('--runtime-manifest FILE is required (implicit current checkout is disallowed)')
   if (!PRESETS[args.preset]) throw new Error(`Unsupported --preset ${args.preset}`)
@@ -134,7 +153,7 @@ async function main() {
   const rounds = cli.rounds ?? presetCfg.defaultRounds
   const replays = cli.replays ?? presetCfg.defaultReplays
   const sourceModes = cli.sourceModes ?? presetCfg.sourceModes
-  const concurrencies = cli.concurrencies ?? presetCfg.concurrencies
+  const concurrencies = cli.onlyUnscopedAndMutations ? [] : (cli.concurrencies ?? presetCfg.concurrencies)
 
   mkdirSync(cli.outDir, { recursive: true })
   const { raw: manifestRaw, specs } = loadScaleManifest(cli.runtimeManifest, { repoRoot: REPO_ROOT })
@@ -162,7 +181,8 @@ async function main() {
   }
 
   const rssCeilingMib = precheck.rssAbortCeilingBytes ? precheck.rssAbortCeilingBytes / (1024 * 1024) : null
-  const workRoot = mkdtempSync(join(workBase, `memex-scale-v2-${cli.preset}-`))
+  const workRoot = cli.reuseStores ? cli.reuseStores : mkdtempSync(join(workBase, `memex-scale-v2-${cli.preset}-`))
+  mkdirSync(workRoot, { recursive: true })
 
   try {
     const arms = []
@@ -189,46 +209,59 @@ async function main() {
         const stDir = join(workRoot, `${sourceMode}-${rtName}-store`)
         const wsDir = join(workRoot, `${sourceMode}-ws`)
         const otherDir = join(workRoot, `${sourceMode}-other`)
+        const metaPath = join(workRoot, `${sourceMode}-${rtName}-meta.json`)
         mkdirSync(wsDir, { recursive: true })
         mkdirSync(otherDir, { recursive: true })
 
-        const out = execFileSync(
-          process.execPath,
-          [WORKER_SCRIPT, spec.root, 'build', JSON.stringify({
-            storeRoot: stDir,
-            wsDir,
-            otherWsDir: otherDir,
-            targetVisibleTokens: presetCfg.targetVisibleTokens,
-            sourceMode,
-          })],
-          { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-        )
-        const parsed = JSON.parse(out.trim().split('\n').pop())
-        builtByRt[rtName] = { ...parsed, storeRoot: stDir, wsDir }
-        const coreOut = execFileSync(
-          process.execPath,
-          [WORKER_SCRIPT, spec.root, 'core_bench', JSON.stringify({
-            storeRoot: stDir,
-            wsDir,
-            queries: parsed.queries,
-            replays: Math.min(replays, 25),
-            evidenceSearch: true,
-          })],
-          { encoding: 'utf8' },
-        )
-        const coreParsed = JSON.parse(coreOut.trim().split('\n').pop())
-        storeStatsByRuntime[`${sourceMode}:${rtName}`] = {
-          buildMs: parsed.buildMs,
-          sameProcessReopenMs: parsed.sameProcessReopenMs,
-          sqliteIndexBytes: parsed.corpus.sqliteIndexBytes,
-          totalStoreBytes: parsed.corpus.totalStoreBytes,
-          coreDirectSearchMs: coreParsed,
+        if (cli.reuseStores && existsSync(metaPath) && existsSync(stDir)) {
+          const cached = JSON.parse(readFileSync(metaPath, 'utf8'))
+          builtByRt[rtName] = { ...cached.parsed, storeRoot: stDir, wsDir }
+          storeStatsByRuntime[`${sourceMode}:${rtName}`] = cached.storeStats
+          primaryCorpus ??= cached.parsed.corpus
+        } else {
+          const out = execFileSync(
+            process.execPath,
+            [WORKER_SCRIPT, spec.root, 'build', JSON.stringify({
+              storeRoot: stDir,
+              wsDir,
+              otherWsDir: otherDir,
+              targetVisibleTokens: presetCfg.targetVisibleTokens,
+              sourceMode,
+            })],
+            { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+          )
+          const parsed = JSON.parse(out.trim().split('\n').pop())
+          builtByRt[rtName] = { ...parsed, storeRoot: stDir, wsDir }
+          const coreOut = execFileSync(
+            process.execPath,
+            [WORKER_SCRIPT, spec.root, 'core_bench', JSON.stringify({
+              storeRoot: stDir,
+              wsDir,
+              queries: parsed.queries,
+              replays: Math.min(replays, 25),
+              evidenceSearch: true,
+            })],
+            { encoding: 'utf8' },
+          )
+          const coreParsed = JSON.parse(coreOut.trim().split('\n').pop())
+          const storeStats = {
+            buildMs: parsed.buildMs,
+            sameProcessReopenMs: parsed.sameProcessReopenMs,
+            sqliteIndexBytes: parsed.corpus.sqliteIndexBytes,
+            totalStoreBytes: parsed.corpus.totalStoreBytes,
+            coreDirectSearchMs: coreParsed,
+          }
+          storeStatsByRuntime[`${sourceMode}:${rtName}`] = storeStats
+          if (cli.reuseStores) {
+            writeFileSync(metaPath, `${JSON.stringify({ parsed, storeStats }, null, 2)}\n`)
+          }
+          primaryCorpus ??= parsed.corpus
         }
-        primaryCorpus ??= parsed.corpus
       }
 
       for (const concurrency of concurrencies) {
-        const cacheStates = concurrency === 1 ? ['warm_process', 'restarted_process_warm_fs'] : ['warm_process']
+        const defaultStates = concurrency === 1 ? ['warm_process', 'restarted_process_warm_fs'] : ['warm_process']
+        const cacheStates = cli.cacheStates ?? defaultStates
         for (const cacheState of cacheStates) {
           const perArmRounds = new Map(arms.map((a) => [a.armName, []]))
 
@@ -237,7 +270,7 @@ async function main() {
             for (const arm of orderedArms) {
               const built = builtByRt[arm.rtName]
               const baseQueries = built.queries
-              const effectiveReplays = concurrency === 1 && cacheState === 'warm_process' ? replays : Math.max(1, Math.min(replays, 12))
+              const effectiveReplays = concurrency === 1 && cacheState === 'warm_process' ? replays : Math.max(1, Math.min(replays, cli.secondaryReplays))
               const requests = []
               for (let rep = 0; rep < effectiveReplays; rep += 1) {
                 for (const bq of baseQueries) {
@@ -279,6 +312,7 @@ async function main() {
                 osVmHwmMib: loadRes.osVmHwmMib,
               })
               const quality = scoreScaleQuality(loadRes.samples, baseQueries, arm.verify)
+              console.error(`[progress] ${sourceMode} c${concurrency} ${cacheState} r${r + 1}/${rounds} ${arm.armName} n=${requests.length} wallMs=${loadRes.steadyStateWallMs} err=${agg.errorCount}`)
               perArmRounds.get(arm.armName).push({
                 round: r,
                 startupMs: loadRes.startupMs,
@@ -343,7 +377,7 @@ async function main() {
       }
 
       // Run unscoped default search regression protection cell (evidenceSearch=false, verifyEvidence=false) once on shared-uniform (or first mode)
-      if (!cells.some((c) => c.sourceMode === 'unscoped-default') && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
+      if (!cli.skipUnscoped && !cells.some((c) => c.sourceMode === 'unscoped-default') && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
         const defaultArms = Object.entries(specs).map(([rtName, spec]) => ({
           armName: rtName === 'B66' ? 'B66' : `${rtName}_off`,
           rtName,
@@ -357,7 +391,7 @@ async function main() {
           for (const arm of orderedDef) {
             const built = builtByRt[arm.rtName]
             const baseQueries = built.queries
-            const defReplays = Math.max(1, Math.min(replays, 25))
+            const defReplays = Math.max(1, Math.min(replays, 8))
             const requests = []
             for (let rep = 0; rep < defReplays; rep += 1) {
               for (const bq of baseQueries) {
@@ -438,7 +472,7 @@ async function main() {
       }
 
       // Run 50-op mutation benchmark per runtime on shared-uniform (or first sourceMode)
-      if (primaryMutations === null && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
+      if (!cli.skipMutations && primaryMutations === null && (sourceMode === 'shared-uniform' || sourceMode === sourceModes[0])) {
         const mutByRt = {}
         for (const [rtName, spec] of Object.entries(specs)) {
           const built = builtByRt[rtName]
@@ -457,9 +491,11 @@ async function main() {
         }
       }
 
-      // Reclaim per-sourceMode temporary store directories promptly
-      for (const built of Object.values(builtByRt)) {
-        rmSync(built.storeRoot, { recursive: true, force: true })
+      // Reclaim per-sourceMode temporary store directories promptly unless caller requested reuse
+      if (!cli.reuseStores) {
+        for (const built of Object.values(builtByRt)) {
+          rmSync(built.storeRoot, { recursive: true, force: true })
+        }
       }
     }
 
@@ -493,7 +529,9 @@ async function main() {
       cellsCount: receipt.cells.length,
     }, null, 2))
   } finally {
-    rmSync(workRoot, { recursive: true, force: true })
+    if (!cli.reuseStores) {
+      rmSync(workRoot, { recursive: true, force: true })
+    }
   }
 }
 

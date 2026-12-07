@@ -1,0 +1,332 @@
+{
+  "schema_version": "memex-release-validation-v0.67.0",
+  "version": "0.67.0",
+  "release_status": "rc_blocked",
+  "stable_tag_eligible": false,
+  "generated_at": "2026-12-07T04:40:16Z",
+  "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
+  "tree": "528ac1496961632ad06e1f41bf274c1881718522",
+  "runtime_digest": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+  "baselines": {
+    "B66": {
+      "description": "Official v0.66.0 release tag checkout (unmodified baseline)",
+      "root": "../../../../wt_b66",
+      "commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
+      "tree": "07552d4925b56154427543c9cb90a937aae42afd",
+      "runtime_sha256": "c829bd183a19ef078000de4a2dd8d8ee124ae929c028ae91ed8f7c224b16906b",
+      "entry_relpath": "packages/memex-mcp/bin/server.mjs",
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": false,
+        "eval_modes": false,
+        "stage_timing": false
+      }
+    },
+    "M66": {
+      "description": "Pre-v0.67 review baseline on main (fcce7f2245)",
+      "root": "../../../../wt_m66",
+      "commit": "fcce7f224593bf6e54cf4219416bc2a00b8aecca",
+      "tree": "92fe4cc6b965c7500eaa82ae4f2c9ce6f055cf4f",
+      "runtime_sha256": "f3e11b2f5bc7f03510ec80ea7a930d8d1a809b46f5b65be2e7663a5f672a2adc",
+      "entry_relpath": "packages/memex-mcp/bin/server.mjs",
+      "capabilities": {
+        "evidence_search": true,
+        "verify_evidence": true,
+        "eval_modes": true,
+        "legacy_unflagged_eval_modes": true,
+        "stage_timing": false
+      }
+    }
+  },
+  "gate_results": {
+    "G0": {
+      "name": "identity_and_measurement",
+      "status": "passed",
+      "reasons": []
+    },
+    "G1": {
+      "name": "correctness_and_exposed_regressions",
+      "status": "passed",
+      "reasons": [],
+      "exposed_r1_holdout_metrics": {
+        "has_acceptance_layer": true,
+        "verification_level": "production",
+        "expected_n": 600,
+        "observed_n": 600,
+        "error_count": 0,
+        "timeout_count": 0,
+        "answerable_n": 300,
+        "unanswerable_n": 300,
+        "families_n": 60,
+        "answerable_top5_hits": 300,
+        "answerable_top5_recall": 1.0,
+        "recall_delta_vs_baseline": 0.2033,
+        "at_least_one_correct_count": 300,
+        "exact_support_count": 300,
+        "exact_support_rate": 1.0,
+        "extra_wrong_acceptance_count": 0,
+        "mismatched_support_count": 0,
+        "mismatched_support_rate": 0.0,
+        "mismatched_support_ids": [],
+        "false_rejection_count": 0,
+        "false_rejection_rate": 0.0,
+        "false_rejection_ids": [],
+        "unanswerable_with_lexical_candidates": 291,
+        "false_acceptance_count": 0,
+        "false_acceptance_rate": 0.0,
+        "false_acceptance_ids": [],
+        "cluster_bootstrap_95_ci": [
+          0.0,
+          0.0
+        ],
+        "cluster_bootstrap_degenerate": true,
+        "error_families_count": 0,
+        "exact_binomial_95_upper_bound": 0.0099,
+        "iid_binomial_95_upper_assumption": "iid_reference_only_ignores_family_clustering",
+        "correct_abstention_count": 300,
+        "correct_abstention_rate": 1.0,
+        "status_distribution_answerable": {
+          "supported": 300
+        },
+        "status_distribution_unanswerable": {
+          "insufficient": 244,
+          "stale": 56
+        },
+        "per_unanswerable_category": {
+          "expired_or_superseded_version": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "stale": 50
+            }
+          },
+          "missing_entity_common_words": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "insufficient": 50
+            }
+          },
+          "near_name_wrong_object": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "insufficient": 50
+            }
+          },
+          "partial_evidence_unsupported_claim": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "insufficient": 50
+            }
+          },
+          "revoked_or_wrong_scope": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "insufficient": 44,
+              "stale": 6
+            }
+          },
+          "truncated_or_incomplete_record": {
+            "n": 50,
+            "false_accept": 0,
+            "false_accept_rate": 0.0,
+            "correct_abstain": 50,
+            "status_counts": {
+              "insufficient": 50
+            }
+          }
+        },
+        "performance": {
+          "p50": 7.419,
+          "p95": 10.117,
+          "p99": 11.125,
+          "mean": 7.465,
+          "per_round": [
+            {
+              "round": 0,
+              "n_total": 600,
+              "n_ok": 600,
+              "error_count": 0,
+              "timeout_count": 0,
+              "p50": 7.708,
+              "p95": 10.545,
+              "p99": 11.158,
+              "mean": 7.72
+            },
+            {
+              "round": 1,
+              "n_total": 600,
+              "n_ok": 600,
+              "error_count": 0,
+              "timeout_count": 0,
+              "p50": 7.419,
+              "p95": 10.117,
+              "p99": 11.125,
+              "mean": 7.465
+            },
+            {
+              "round": 2,
+              "n_total": 600,
+              "n_ok": 600,
+              "error_count": 0,
+              "timeout_count": 0,
+              "p50": 7.219,
+              "p95": 9.644,
+              "p99": 10.452,
+              "mean": 7.313
+            }
+          ],
+          "bytes_read_round0": 3879531,
+          "evidence_tokens_round0": 63858
+        }
+      }
+    },
+    "G2": {
+      "name": "independent_evidence_qa",
+      "status": "blocked",
+      "reasons": [
+        "awaiting_independent_evaluator_unsealing"
+      ],
+      "note": "Exposed 600-item R1 passed strictly under G1 (100% exact_support, 0% false acceptance), which does not substitute for unsealed G2."
+    },
+    "G3": {
+      "name": "core_10m_performance",
+      "status": "passed",
+      "reasons": [],
+      "metrics": {
+        "10m/shared-uniform/c1/warm_process/mcp": {
+          "b66_p95_ms": 118.204,
+          "c67_off_p95_ms": 20.251,
+          "p95_reduction_ratio": 0.8287,
+          "stretch_50pct_met": true,
+          "b66_p99_ms": 120.578,
+          "c67_off_p99_ms": 20.889,
+          "p99_reduction_ratio": 0.8268,
+          "stretch_p99_40pct_met": true,
+          "candidate_top5_recall_b66": 0.8333,
+          "candidate_top5_recall_c67_off": 0.8333
+        },
+        "10m/shared-zipf/c1/warm_process/mcp": {
+          "b66_p95_ms": 2654.982,
+          "c67_off_p95_ms": 20.18,
+          "p95_reduction_ratio": 0.9924,
+          "stretch_50pct_met": true,
+          "b66_p99_ms": 2674.397,
+          "c67_off_p99_ms": 20.744,
+          "p99_reduction_ratio": 0.9922,
+          "stretch_p99_40pct_met": true,
+          "candidate_top5_recall_b66": 0.8333,
+          "candidate_top5_recall_c67_off": 0.8333
+        },
+        "10m/unique/c1/warm_process/mcp": {
+          "b66_p95_ms": 20.922,
+          "c67_off_p95_ms": 21.204,
+          "delta_ms": 0.282,
+          "allowed_delta_ms": 2.092
+        },
+        "10m/unscoped-default/c1/warm_process/mcp": {
+          "b66_p95_ms": 169.915,
+          "c67_off_p95_ms": 171.499,
+          "delta_ms": 1.584,
+          "allowed_delta_ms": 16.991
+        }
+      }
+    },
+    "G4": {
+      "name": "verification_and_resource_overhead",
+      "status": "passed",
+      "reasons": [],
+      "metrics": {
+        "same_c67_verify_p95_overhead_ratio": 0.1164,
+        "c67_off_qa_p95_ms": 9.062,
+        "c67_on_qa_p95_ms": 10.117,
+        "sqlite_index_bytes_b66": 175804416,
+        "sqlite_index_bytes_c67": 175808512,
+        "sqlite_index_delta_ratio": 0.0,
+        "peak_rss_mib_b66": 69.65,
+        "peak_rss_mib_c67_off": 75.45,
+        "peak_rss_mib_c67_on": 81.86,
+        "peak_rss_delta_ratio": 0.0833,
+        "insert_p95_ms_b66": 4.065,
+        "insert_p95_ms_c67": 3.964,
+        "insert_p95_delta_ratio": -0.0248
+      }
+    },
+    "G5": {
+      "name": "scale_100m_200m_and_operations",
+      "status": "blocked",
+      "reasons": [
+        "100m_200m_resource_abort:insufficient_disk_budget: avail=18661068800 required=21810380800"
+      ],
+      "precheck": {
+        "passed": false,
+        "reason": "insufficient_disk_budget: avail=18661068800 required=21810380800",
+        "totalDiskBytes": 20139769856,
+        "availDiskBytes": 18661068800,
+        "predictedDeltaBytes": 10905190400,
+        "requiredAvailBytes": 21810380800,
+        "cgroupMemMaxBytes": null,
+        "memTotalBytes": 8333783040,
+        "effectiveMemoryLimitBytes": 8333783040,
+        "rssAbortCeilingBytes": 6667026432
+      }
+    },
+    "G6": {
+      "name": "install_adapters_and_release_hygiene",
+      "status": "passed",
+      "reasons": []
+    }
+  },
+  "artifacts": {
+    "candidate_manifest": {
+      "path": "docs/research/v0.67/candidate-manifest.json",
+      "sha256": "7431ae1cf90c2602e85d0df90bc6622d888cd3945af15911ce37b4d9bc9f4ecd"
+    },
+    "exposed_r1_summary": {
+      "path": "docs/research/v0.67/exposed-r1-recalc/summary.json",
+      "sha256": "711cf31b2c2dce22410d55920d8578500d81fa865605e31e3048b1f9d9bbcf51"
+    },
+    "scale_10m_receipt": {
+      "path": "docs/research/v0.67/scale-10m/scale-receipt.json",
+      "sha256": "0b3e7c68cbb070f6224469d94d32e0389d8a44b6537cbcdd028e0db3d8eeb1bb"
+    },
+    "scale_100m_receipt": {
+      "path": "docs/research/v0.67/scale-100m/scale-receipt.json",
+      "sha256": "89d90174a21a8a933d02346b1ccd1e25d193fc08947f57ee6db56d0e14c37352"
+    },
+    "qa_manifest": {
+      "path": "docs/research/v0.67/qa-manifest.json",
+      "sha256": "11679e6d61e1e0c280c93cd3ef9a475daf1fb2f8b6bf81ea74736c0d7ed09ecf"
+    }
+  },
+  "platforms": {
+    "verified": [
+      "linux-x64 / Node.js v24.23.0 / SQLite 3.54.1 (source, git-archive, stdio MCP, Claude/Codex config round-trip)"
+    ],
+    "not_certified": [
+      "native Windows",
+      "interactive Claude/Codex desktop approval UI",
+      "DSH Web UI host flows",
+      "GPU vLLM KV cold-path"
+    ]
+  },
+  "known_limits": [
+    "G2 blocked pending independent evaluator execution of unsealed 600-item real-source QA suite against frozen C67.",
+    "G5 blocked on current 19 GiB container disk precheck (100M/200M requires >= 42 GiB free disk for 2x delta + 20% reserve).",
+    "DSH native Cordis tools on dsh-plugin do not yet wire verifyEvidence; use @qiuxu/memex-mcp or AgentMemory for four-state verification.",
+    "Rule-based software verification does not substitute for live paid LLM reader workflows (R3/R4)."
+  ]
+}
