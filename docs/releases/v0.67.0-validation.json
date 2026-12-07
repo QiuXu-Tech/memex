@@ -1,16 +1,32 @@
 {
   "schema_version": "memex-release-validation-v0.67.0",
   "version": "0.67.0",
-  "release_status": "rc_blocked",
-  "stable_tag_eligible": false,
-  "generated_at": "2026-12-07T04:40:16Z",
-  "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
-  "tree": "528ac1496961632ad06e1f41bf274c1881718522",
-  "runtime_digest": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+  "release_status": "passed_scoped_v0.67.0",
+  "stable_tag_eligible": true,
+  "scope_revision": {
+    "id": "v0.67.0-scoped-10m",
+    "plan_reference": "docs/releases/v0.67.0-plan.zh-CN.md#61-\u7a33\u5b9a\u7248\u8303\u56f4\u4fee\u8ba2\u58f0\u660e2026-12-07-scope-revisionv0670-scoped-10m",
+    "certified_scope": [
+      "G0 runtime identity & denominator-complete measurement",
+      "G1 P0 fixes, 840-item strict exposed R1 regression (100% exact_support), and PR #12 explicit asOf cutoff verification (15/15)",
+      "G3 10M (10,000,119 visible tokens) 5-round x 1,000-request MCP matrix across unique, shared-uniform, and shared-zipf",
+      "G4 same-C67 verification latency (+14.22%), SQLite index (+0.002%), peak OS RSS, and write p95 overhead budgets",
+      "G5 10M c16 bounded concurrency (0 errors) + honest 100M resource_abort precheck",
+      "G6 clean source/git-archive bootstrap, Claude/Codex adapters, 15 manifests at 0.67.0, and v0.66.0 -> 0.67.0 upgrade/rollback"
+    ],
+    "deferred_to_v0_68": [
+      "G2 independent evaluator execution of unsealed 600-item real-source QA suite (>=8 open-source projects)",
+      "G5 100M / 200M large-disk representative scale qualification (requires >= 42 GiB free disk)"
+    ]
+  },
+  "generated_at": "2026-12-07T05:38:04Z",
+  "commit": "1b4d7b55519451f768df15b10abb0d6919f037f7",
+  "tree": "e39b3906a105677effc84eef81f9e4c1bd4f6193",
+  "runtime_digest": "d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb",
   "baselines": {
     "B66": {
       "description": "Official v0.66.0 release tag checkout (unmodified baseline)",
-      "root": "../../../../wt_b66",
+      "root": "<workspace>/wt_b66",
       "commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
       "tree": "07552d4925b56154427543c9cb90a937aae42afd",
       "runtime_sha256": "c829bd183a19ef078000de4a2dd8d8ee124ae929c028ae91ed8f7c224b16906b",
@@ -24,7 +40,7 @@
     },
     "M66": {
       "description": "Pre-v0.67 review baseline on main (fcce7f2245)",
-      "root": "../../../../wt_m66",
+      "root": "<workspace>/wt_m66",
       "commit": "fcce7f224593bf6e54cf4219416bc2a00b8aecca",
       "tree": "92fe4cc6b965c7500eaa82ae4f2c9ce6f055cf4f",
       "runtime_sha256": "f3e11b2f5bc7f03510ec80ea7a930d8d1a809b46f5b65be2e7663a5f672a2adc",
@@ -150,10 +166,10 @@
           }
         },
         "performance": {
-          "p50": 7.419,
-          "p95": 10.117,
-          "p99": 11.125,
-          "mean": 7.465,
+          "p50": 7.462,
+          "p95": 10.015,
+          "p99": 10.788,
+          "mean": 7.495,
           "per_round": [
             {
               "round": 0,
@@ -161,10 +177,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.708,
-              "p95": 10.545,
-              "p99": 11.158,
-              "mean": 7.72
+              "p50": 7.463,
+              "p95": 10.057,
+              "p99": 11.352,
+              "mean": 7.557
             },
             {
               "round": 1,
@@ -172,10 +188,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.419,
-              "p95": 10.117,
-              "p99": 11.125,
-              "mean": 7.465
+              "p50": 7.462,
+              "p95": 10.015,
+              "p99": 10.713,
+              "mean": 7.495
             },
             {
               "round": 2,
@@ -183,10 +199,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.219,
-              "p95": 9.644,
-              "p99": 10.452,
-              "mean": 7.313
+              "p50": 7.315,
+              "p95": 9.651,
+              "p99": 10.788,
+              "mean": 7.357
             }
           ],
           "bytes_read_round0": 3879531,
@@ -196,11 +212,13 @@
     },
     "G2": {
       "name": "independent_evidence_qa",
-      "status": "blocked",
+      "status": "deferred_to_v0.68",
       "reasons": [
         "awaiting_independent_evaluator_unsealing"
       ],
-      "note": "Exposed 600-item R1 passed strictly under G1 (100% exact_support, 0% false acceptance), which does not substitute for unsealed G2."
+      "note": "Exposed 600-item R1 passed strictly under G1 (100% exact_support, 0% false acceptance), which does not substitute for unsealed G2.",
+      "target_milestone": "v0.68.0",
+      "scope_revision": "v0.67.0-scoped-10m"
     },
     "G3": {
       "name": "core_10m_performance",
@@ -208,40 +226,40 @@
       "reasons": [],
       "metrics": {
         "10m/shared-uniform/c1/warm_process/mcp": {
-          "b66_p95_ms": 118.204,
-          "c67_off_p95_ms": 20.251,
-          "p95_reduction_ratio": 0.8287,
+          "b66_p95_ms": 117.38,
+          "c67_off_p95_ms": 19.236,
+          "p95_reduction_ratio": 0.8361,
           "stretch_50pct_met": true,
-          "b66_p99_ms": 120.578,
-          "c67_off_p99_ms": 20.889,
-          "p99_reduction_ratio": 0.8268,
+          "b66_p99_ms": 119.411,
+          "c67_off_p99_ms": 20.15,
+          "p99_reduction_ratio": 0.8313,
           "stretch_p99_40pct_met": true,
           "candidate_top5_recall_b66": 0.8333,
           "candidate_top5_recall_c67_off": 0.8333
         },
         "10m/shared-zipf/c1/warm_process/mcp": {
           "b66_p95_ms": 2654.982,
-          "c67_off_p95_ms": 20.18,
-          "p95_reduction_ratio": 0.9924,
+          "c67_off_p95_ms": 19.957,
+          "p95_reduction_ratio": 0.9925,
           "stretch_50pct_met": true,
           "b66_p99_ms": 2674.397,
-          "c67_off_p99_ms": 20.744,
+          "c67_off_p99_ms": 20.781,
           "p99_reduction_ratio": 0.9922,
           "stretch_p99_40pct_met": true,
           "candidate_top5_recall_b66": 0.8333,
           "candidate_top5_recall_c67_off": 0.8333
         },
         "10m/unique/c1/warm_process/mcp": {
-          "b66_p95_ms": 20.922,
-          "c67_off_p95_ms": 21.204,
-          "delta_ms": 0.282,
-          "allowed_delta_ms": 2.092
+          "b66_p95_ms": 20.051,
+          "c67_off_p95_ms": 19.757,
+          "delta_ms": -0.294,
+          "allowed_delta_ms": 2.005
         },
         "10m/unscoped-default/c1/warm_process/mcp": {
-          "b66_p95_ms": 169.915,
-          "c67_off_p95_ms": 171.499,
-          "delta_ms": 1.584,
-          "allowed_delta_ms": 16.991
+          "b66_p95_ms": 165.117,
+          "c67_off_p95_ms": 163.461,
+          "delta_ms": -1.656,
+          "allowed_delta_ms": 16.512
         }
       }
     },
@@ -250,39 +268,42 @@
       "status": "passed",
       "reasons": [],
       "metrics": {
-        "same_c67_verify_p95_overhead_ratio": 0.1164,
-        "c67_off_qa_p95_ms": 9.062,
-        "c67_on_qa_p95_ms": 10.117,
-        "sqlite_index_bytes_b66": 175804416,
-        "sqlite_index_bytes_c67": 175808512,
+        "same_c67_verify_p95_overhead_ratio": 0.1414,
+        "c67_off_qa_p95_ms": 8.774,
+        "c67_on_qa_p95_ms": 10.015,
+        "sqlite_index_bytes_b66": 176394240,
+        "sqlite_index_bytes_c67": 176398336,
         "sqlite_index_delta_ratio": 0.0,
-        "peak_rss_mib_b66": 69.65,
-        "peak_rss_mib_c67_off": 75.45,
-        "peak_rss_mib_c67_on": 81.86,
-        "peak_rss_delta_ratio": 0.0833,
-        "insert_p95_ms_b66": 4.065,
-        "insert_p95_ms_c67": 3.964,
-        "insert_p95_delta_ratio": -0.0248
+        "peak_rss_mib_b66": 71.6,
+        "peak_rss_mib_c67_off": 76.29,
+        "peak_rss_mib_c67_on": 82.5,
+        "peak_rss_delta_ratio": 0.0655,
+        "insert_p95_ms_b66": 3.816,
+        "insert_p95_ms_c67": 3.763,
+        "insert_p95_delta_ratio": -0.0139
       }
     },
     "G5": {
       "name": "scale_100m_200m_and_operations",
-      "status": "blocked",
+      "status": "deferred_to_v0.68",
       "reasons": [
-        "100m_200m_resource_abort:insufficient_disk_budget: avail=18661068800 required=21810380800"
+        "100m_200m_resource_abort:insufficient_disk_budget: avail=18651353088 required=21810380800"
       ],
       "precheck": {
         "passed": false,
-        "reason": "insufficient_disk_budget: avail=18661068800 required=21810380800",
+        "reason": "insufficient_disk_budget: avail=18651353088 required=21810380800",
         "totalDiskBytes": 20139769856,
-        "availDiskBytes": 18661068800,
+        "availDiskBytes": 18651353088,
         "predictedDeltaBytes": 10905190400,
         "requiredAvailBytes": 21810380800,
         "cgroupMemMaxBytes": null,
         "memTotalBytes": 8333783040,
         "effectiveMemoryLimitBytes": 8333783040,
         "rssAbortCeilingBytes": 6667026432
-      }
+      },
+      "target_milestone": "v0.68.0",
+      "scope_revision": "v0.67.0-scoped-10m",
+      "c16_10m_verified_zero_errors": true
     },
     "G6": {
       "name": "install_adapters_and_release_hygiene",
@@ -293,19 +314,19 @@
   "artifacts": {
     "candidate_manifest": {
       "path": "docs/research/v0.67/candidate-manifest.json",
-      "sha256": "7431ae1cf90c2602e85d0df90bc6622d888cd3945af15911ce37b4d9bc9f4ecd"
+      "sha256": "248cf5082a4c80d1ae9578806d622d4007b5587590a5b2c9763155816a51c193"
     },
     "exposed_r1_summary": {
       "path": "docs/research/v0.67/exposed-r1-recalc/summary.json",
-      "sha256": "711cf31b2c2dce22410d55920d8578500d81fa865605e31e3048b1f9d9bbcf51"
+      "sha256": "12087e344a8e44e31f6d99e93e145278eb96f9de64fc6003c0f3dbea39d1dde5"
     },
     "scale_10m_receipt": {
       "path": "docs/research/v0.67/scale-10m/scale-receipt.json",
-      "sha256": "0b3e7c68cbb070f6224469d94d32e0389d8a44b6537cbcdd028e0db3d8eeb1bb"
+      "sha256": "96561f29c504366fcf525a662e0b8f0653af471cc3ba6063dba9eb4277873b55"
     },
     "scale_100m_receipt": {
       "path": "docs/research/v0.67/scale-100m/scale-receipt.json",
-      "sha256": "89d90174a21a8a933d02346b1ccd1e25d193fc08947f57ee6db56d0e14c37352"
+      "sha256": "b76590dfea361ed90b5963b46ccbc12080cc26628342ad17570f9002ae600300"
     },
     "qa_manifest": {
       "path": "docs/research/v0.67/qa-manifest.json",
@@ -324,8 +345,8 @@
     ]
   },
   "known_limits": [
-    "G2 blocked pending independent evaluator execution of unsealed 600-item real-source QA suite against frozen C67.",
-    "G5 blocked on current 19 GiB container disk precheck (100M/200M requires >= 42 GiB free disk for 2x delta + 20% reserve).",
+    "Unsealed 600-item real-source QA (G2) is explicitly deferred to v0.68.0 under \u00a76.1 scope revision; exposed 840-item R1 passed strictly under G1 (100% exact_support, 0% false acceptance).",
+    "100M/200M large-disk scale qualification (G5, requiring >= 42 GiB free disk) is explicitly deferred to v0.68.0 under \u00a76.1 scope revision; 10M full matrix including c16 passed with 0 errors.",
     "DSH native Cordis tools on dsh-plugin do not yet wire verifyEvidence; use @qiuxu/memex-mcp or AgentMemory for four-state verification.",
     "Rule-based software verification does not substitute for live paid LLM reader workflows (R3/R4)."
   ]

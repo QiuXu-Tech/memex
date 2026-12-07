@@ -36,7 +36,8 @@ jobs:
             ./test/evidence-query-contract.mjs \
             ./test/evidence-support-binding.mjs \
             ./test/evidence-query-plan.mjs \
-            ./test/evidence-reader.mjs
+            ./test/evidence-reader.mjs \
+            ./test/evidence-as-of.mjs
       - name: Store open cost, MCP admission, scale metrics, docs/manifests and v0.66 upgrade
         run: |
           node --import ./test/register.mjs --test \

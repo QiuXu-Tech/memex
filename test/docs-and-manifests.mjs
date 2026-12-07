@@ -101,7 +101,7 @@ test('T12a: documented core exports, 4 default / 10 extended MCP tools, storage 
     assert.ok(readme.includes(state), `README.md R0 section must match research-register lifecycle state ${state}`)
   }
 
-  assert.match(installDoc, /--branch v0\.66\.0/)
+  assert.match(installDoc, /--branch v0\.6[67]\.0/)
   assert.match(installDoc, /--\[no-\]evidence-search/)
   assert.match(installDoc, /--\[no-\]evidence-verify/)
   assert.match(securityDoc, /\$MEMEX_HOME/)

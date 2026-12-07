@@ -22,6 +22,6 @@
    - `packages/memex-*`、`test/`、`docs/releases/`、`docs/research/` 一律以 `main` 上游实现为准。
 
 4. **最近一次上游同步锚点记录**：
-   - 上游分支：`main`（`0.67.0-rc`，`release_status = "rc_blocked"`）
-   - 同步上游 Commit：`a6feaf92537c593a686f4b9ed6d903da370a5e13`
-   - 冻结运行时核心提交（`C67`）：`1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489`（源码包摘要 `memex-runtime-sha256-v1`：`d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867`）
+   - 上游分支：`main`（`v0.67.0` 正式版，`release_status = "passed_scoped_v0.67.0"`）
+   - 同步上游 Commit：`11e6a7a20cafdbc3d88006a4809750c9b007f1d3`（Tag：`v0.67.0`）
+   - 冻结运行时核心提交（`C67`）：`1b4d7b55519451f768df15b10abb0d6919f037f7`（源码包摘要 `memex-runtime-sha256-v1`：`d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb`）

@@ -8,7 +8,7 @@
   "runtimes": {
     "B66": {
       "description": "Official v0.66.0 release tag checkout (unmodified baseline)",
-      "root": "../../../../wt_b66",
+      "root": "<workspace>/wt_b66",
       "commit": "3bbd1c3ad983fe1f5cbbcb4656e0c0e18687c195",
       "tree": "07552d4925b56154427543c9cb90a937aae42afd",
       "runtime_sha256": "c829bd183a19ef078000de4a2dd8d8ee124ae929c028ae91ed8f7c224b16906b",
@@ -22,7 +22,7 @@
     },
     "M66": {
       "description": "Pre-v0.67 review baseline on main (fcce7f2245)",
-      "root": "../../../../wt_m66",
+      "root": "<workspace>/wt_m66",
       "commit": "fcce7f224593bf6e54cf4219416bc2a00b8aecca",
       "tree": "92fe4cc6b965c7500eaa82ae4f2c9ce6f055cf4f",
       "runtime_sha256": "f3e11b2f5bc7f03510ec80ea7a930d8d1a809b46f5b65be2e7663a5f672a2adc",
@@ -37,10 +37,10 @@
     },
     "C67": {
       "description": "Frozen v0.67.0 release candidate checkout",
-      "root": "../../../../wt_c67",
-      "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
-      "tree": "528ac1496961632ad06e1f41bf274c1881718522",
-      "runtime_sha256": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+      "root": "<workspace>/wt_c67",
+      "commit": "1b4d7b55519451f768df15b10abb0d6919f037f7",
+      "tree": "e39b3906a105677effc84eef81f9e4c1bd4f6193",
+      "runtime_sha256": "d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb",
       "entry_relpath": "packages/memex-mcp/bin/server.mjs",
       "capabilities": {
         "evidence_search": true,

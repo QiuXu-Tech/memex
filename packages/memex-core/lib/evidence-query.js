@@ -19,9 +19,9 @@ export function parseCanonicalAsOf(asOf, fallbackIso) {
     return { asOfIso: base, asOfMs: Date.parse(base), explicitAsOf: false }
   }
   if (typeof asOf !== 'string') throw new TypeError('memory: asOf must be a valid UTC ISO timestamp string')
-  const normalized = normalizeEvidenceTimestamp(asOf.trim())
+  const normalized = normalizeEvidenceTimestamp(asOf.trim(), true)
   if (normalized === undefined) {
-    throw new TypeError(`memory: asOf "${asOf}" must be a valid UTC ISO timestamp (YYYY-MM-DDTHH:MM:SS[.sss]Z)`)
+    throw new TypeError(`memory: asOf "${asOf}" must be a valid ISO 8601 timestamp with an explicit timezone`)
   }
   return { asOfIso: normalized, asOfMs: Date.parse(normalized), explicitAsOf: true }
 }
@@ -68,6 +68,9 @@ export function normalizeEvidenceQuery(input = {}, { visibility = {}, nowIso, al
   }
 
   const { asOfIso, asOfMs, explicitAsOf } = parseCanonicalAsOf(input.asOf, nowIso)
+  if (explicitAsOf && (!verifyEvidence || isAblation)) {
+    throw new TypeError('memory: asOf requires full evidence verification')
+  }
 
   const workspaceKey = visibility.workspaceKey ?? input.workspaceKey
   const rawScopes = visibility.scopes ?? input.scopes
@@ -96,6 +99,7 @@ export function normalizeEvidenceQuery(input = {}, { visibility = {}, nowIso, al
       excludeSuperseded: overrides.excludeSuperseded ?? (nextStatus === undefined),
       excludeExpired: overrides.excludeExpired ?? !(overrides.includeExpired ?? includeExpired),
       asOfIso: overrides.asOfIso ?? asOfIso,
+      ...(explicitAsOf && overrides.evidenceCutoff !== null ? { evidenceCutoff: overrides.evidenceCutoff ?? asOfIso } : {}),
     }
   }
 

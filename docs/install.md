@@ -11,11 +11,11 @@ Memex is installed from a local checkout; it is not published to npm. Use Node.j
 
 ## 1. Clone a pinned release or development checkout
 
-For reproducible production use, clone the latest published release tag (currently `v0.66.0`). Use `main` only when testing active development commits prior to the next tagged release:
+For reproducible production use, clone the latest published release tag (currently `v0.67.0`). Use `main` only when testing active development commits prior to the next tagged release:
 
 ```bash
 # Latest published stable tag:
-git clone --branch v0.66.0 https://github.com/QiuXu-Tech/memex.git
+git clone --branch v0.67.0 https://github.com/QiuXu-Tech/memex.git
 cd memex
 npm run bootstrap              # creates node_modules/@qiuxu/* links to this checkout's packages
 
@@ -48,6 +48,7 @@ Choose one or more integrations backed by the same local store (`$MEMEX_HOME`, d
   node packages/memex-mcp/bin/server.mjs --root ~/.memex --model deepseek-flash --levels l3
   ```
   Pass `--evidence-search` to enable adaptive source/anchor-aware evidence retrieval, and `--evidence-verify` to attach opt-in four-state rule-based evidence verification (`supported` / `ambiguous` / `insufficient` / `stale`) to `memory_search` responses.
+  For a point-in-time check, enable full verification and set `asOf` to an ISO 8601 timestamp with an explicit timezone (`Z` or `±HH:MM`). Search limits candidates to visible records with a recorded observation at or before that cutoff. Verification reads the original, uses the same cutoff for expiry, and reports the normalized UTC time. `includeExpired` can show expired candidates for inspection; those candidates cannot support the cutoff verdict. The archive's current workspace, session, and supersession rules still apply.
 
 ## 3. Verify local installation
 

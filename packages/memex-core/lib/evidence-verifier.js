@@ -7,7 +7,7 @@
  *
  * @module @qiuxu/memex-core/evidence-verifier
  */
-import { estimateTokens, memoryQueryTerms } from '../index.js'
+import { estimateTokens, memoryQueryTerms, normalizeEvidenceTimestamp } from '../index.js'
 import { EVIDENCE_VERIFY_MODES, normalizeEvidenceQuery } from './evidence-query.js'
 import { createEvidenceReader } from './evidence-reader.js'
 
@@ -452,6 +452,18 @@ function parseStructuredReceipt(body) {
   }
 }
 
+function cutoffEvidenceProblem(card, body, cutoff) {
+  if (cutoff === undefined) return null
+  const observed = normalizeEvidenceTimestamp(card?.provenance?.evidence?.observedAt)
+  if (observed === undefined || observed > cutoff) return 'observation_outside_cutoff'
+  if (!String(body ?? '').trim()) return 'original_body_missing'
+  const originalObservedAt = parseStructuredReceipt(body)?.observedAt
+  if (originalObservedAt !== undefined && normalizeEvidenceTimestamp(originalObservedAt, true) !== observed) {
+    return 'observation_time_conflict'
+  }
+  return null
+}
+
 function isRecordIncomplete(card, body) {
   if (card?.provenance?.incomplete === true || card?.provenance?.truncated === true) return true
   const text = `${card?.title ?? ''}\n${card?.summary ?? ''}\n${body ?? ''}`
@@ -666,10 +678,12 @@ export function detectActiveConflict(supportedRecords, parsed = null) {
     const src = item.card?.provenance?.evidence?.source
     const ver = item.card?.provenance?.evidence?.version
     if (src && ver) {
-      const versions = bySource.get(src) ?? new Set()
-      versions.add(ver)
-      bySource.set(src, versions)
-      if (versions.size > 1) {
+      const entries = bySource.get(src) ?? []
+      entries.push({ ver, bodyNorm: String(item.body ?? '').trim() })
+      bySource.set(src, entries)
+      const distinctVers = new Set(entries.map((e) => e.ver))
+      const distinctBodies = new Set(entries.map((e) => e.bodyNorm))
+      if (distinctVers.size > 1 && distinctBodies.size > 1) {
         return { conflict: true, reason: 'conflicting_active_records', conflictIds: active.map((a) => a.card.id) }
       }
     }
@@ -709,6 +723,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       mode,
       verificationLevel: q.verificationLevel,
       evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
       status: top ? 'supported' : 'insufficient',
       accepted: Boolean(top),
       acceptedIds: top ? [top.id] : [],
@@ -753,6 +768,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     const headerPromising = parsed.anchors.some((a) => headerLower.includes(a))
       || parsed.entities.some((e) => e.tokens.some((t) => headerLower.includes(t)))
       || parsed.subjectTerms.some((t) => headerLower.includes(t))
+      || parsed.quotes.some((qt) => headerLower.includes(qt))
 
     const sameSourceAsSupported = supported.length > 0
       && card?.provenance?.evidence?.source !== undefined
@@ -780,6 +796,11 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     const freshCard = readRes.card
     const body = readRes.body
     inspectedCount += 1
+    const cutoffProblem = cutoffEvidenceProblem(freshCard, body, q.explicitAsOf ? q.asOfIso : undefined)
+    if (cutoffProblem !== null) {
+      failureReasons.push(cutoffProblem)
+      return
+    }
 
     const entityScope = checkEntityAndScope(freshCard, body, parsed, q)
     if (!entityScope.ok) {
@@ -925,6 +946,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         mode,
         verificationLevel: q.verificationLevel,
         evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
         status: 'ambiguous',
         accepted: false,
         acceptedIds: [],
@@ -956,6 +978,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         mode,
         verificationLevel: q.verificationLevel,
         evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
         status: 'ambiguous',
         accepted: false,
         acceptedIds: [],
@@ -983,6 +1006,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
           mode,
           verificationLevel: q.verificationLevel,
           evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
           status: 'ambiguous',
           accepted: false,
           acceptedIds: [],
@@ -1005,8 +1029,28 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       budgetExhausted: false,
       conflictProbeComplete: mode === 'c2_full_verification',
     }
-    const acceptedIds = supported.map((s) => s.card.id)
-    const totalEvidenceTokens = supported.reduce(
+    const canonicalSupported = []
+    const identicalSourceKeyWinner = new Map()
+    const sortedForDedup = [...supported].sort((a, b) => {
+      const obsA = Date.parse(a.card?.provenance?.evidence?.observedAt ?? '') || 0
+      const obsB = Date.parse(b.card?.provenance?.evidence?.observedAt ?? '') || 0
+      return (obsB - obsA) || ((b.card?.updatedAt ?? 0) - (a.card?.updatedAt ?? 0))
+    })
+    for (const item of sortedForDedup) {
+      const src = item.card?.provenance?.evidence?.source
+      const ver = item.card?.provenance?.evidence?.version
+      if (src && ver) {
+        const key = `${src}\0${String(item.body ?? '').trim()}`
+        const existingVer = identicalSourceKeyWinner.get(key)
+        if (existingVer !== undefined && existingVer !== ver) continue
+        identicalSourceKeyWinner.set(key, ver)
+      }
+      canonicalSupported.push(item)
+    }
+    const canonicalIds = new Set(canonicalSupported.map((s) => s.card.id))
+    const finalSupported = supported.filter((s) => canonicalIds.has(s.card.id))
+    const acceptedIds = finalSupported.map((s) => s.card.id)
+    const totalEvidenceTokens = finalSupported.reduce(
       (sum, item) => sum + estimateTokens(`${item.card.title}\n${item.body}`),
       0,
     )
@@ -1014,6 +1058,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       mode,
       verificationLevel: q.verificationLevel,
       evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
       status: 'supported',
       accepted: mode === 'c2_full_verification' ? (coverage.complete && coverage.conflictProbeComplete) : true,
       acceptedIds,
@@ -1035,6 +1080,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
       mode,
       verificationLevel: q.verificationLevel,
       evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
       status: 'stale',
       accepted: false,
       acceptedIds: [],
@@ -1096,6 +1142,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         if (readRes.status !== 'ok') continue
         const body = readRes.body
         inspectedCount += 1
+        if (cutoffEvidenceProblem(readRes.card, body, q.explicitAsOf ? q.asOfIso : undefined) !== null) continue
         const entityScope = checkEntityAndScope(readRes.card, body, parsed, q)
         if (!entityScope.ok) continue
         const predCheck = checkPredicatesAndCompleteness(card, body, parsed, entityScope.fullText, entityScope.lower)
@@ -1106,6 +1153,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
           mode,
           verificationLevel: q.verificationLevel,
           evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
           status: 'stale',
           accepted: false,
           acceptedIds: [],
@@ -1133,6 +1181,9 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     'not_yet_observed_at_as_of',
     'insufficient_historical_timestamp',
     'scope_or_version_mismatch',
+    'original_body_missing',
+    'observation_time_conflict',
+    'observation_outside_cutoff',
     'missing_quoted_literal',
     'near_name_mismatch',
     'missing_entity',
@@ -1145,6 +1196,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     mode,
     verificationLevel: q.verificationLevel,
     evaluatedAt: q.asOfIso,
+      ...(q.explicitAsOf ? { asOf: q.asOfIso } : {}),
     status: 'insufficient',
     accepted: false,
     acceptedIds: [],
