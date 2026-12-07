@@ -871,25 +871,27 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
     if (q.source === undefined && probeRowsById.size <= MAX_CONFLICT_PROBE_ROWS && ftsEntityTerms.length > 0) {
       const { clauses, params } = store.workspaceClause(q.toStoreFilter(), { alias: 'r.' })
       const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
-      const ftsParts = ftsEntityTerms.map((t) => `"${t.replaceAll('"', '""')}"`)
+      const baseParts = ftsEntityTerms.map((t) => `"${t.replaceAll('"', '""')}"`)
       for (const qt of parsed.quotes.filter((s) => Array.from(s).length >= 3).slice(0, 2)) {
-        ftsParts.push(`"${qt.replaceAll('"', '""')}"`)
+        baseParts.push(`"${qt.replaceAll('"', '""')}"`)
       }
       for (const anc of parsed.anchors.filter((s) => Array.from(s).length >= 3).slice(0, 2)) {
-        ftsParts.push(`"${anc.replaceAll('"', '""')}"`)
+        baseParts.push(`"${anc.replaceAll('"', '""')}"`)
       }
-      if (parsed.headGroupIds.length > 0) {
+      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${probeLimit}`
+      let ftsRows = prepareCached(db, sql).all(baseParts.join(' AND '), ...params)
+      // Only pay the multi-synonym trigram OR cost when the entity alone exceeds 32 routine logs!
+      if (ftsRows.length > MAX_CONFLICT_PROBE_ROWS && parsed.headGroupIds.length > 0) {
         const headGrp = parsed.predicateGroups.find((g) => g.groupId === parsed.headGroupIds[0])
         const syns = headGrp
           ? (TERM_TO_GROUP.get(headGrp.terms[0].toLowerCase()) ?? headGrp.terms).filter((w) => Array.from(w).length >= 3).slice(0, 8)
           : []
         if (syns.length > 0) {
-          ftsParts.push(`(${syns.map((w) => `"${w.replaceAll('"', '""')}"`).join(' OR ')})`)
+          const narrowedExpr = [...baseParts, `(${syns.map((w) => `"${w.replaceAll('"', '""')}"`).join(' OR ')})`].join(' AND ')
+          ftsRows = prepareCached(db, sql).all(narrowedExpr, ...params)
         }
       }
-      const ftsExpr = ftsParts.join(' AND ')
-      const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${probeLimit}`
-      for (const row of prepareCached(db, sql).all(ftsExpr, ...params)) {
+      for (const row of ftsRows) {
         if (!probeRowsById.has(row.id)) probeRowsById.set(row.id, row)
       }
     }
