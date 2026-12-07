@@ -119,7 +119,7 @@ export class AgentMemory {
     const sharedReader = (evidenceSearch || normalized.verifyEvidence)
       ? createEvidenceReader({
           store: this.store,
-          request: normalized.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false }),
+          request: normalized.toStoreFilter({ includeExpired: true, excludeSuperseded: false, excludeExpired: false, evidenceCutoff: null }),
         })
       : undefined
     let result
