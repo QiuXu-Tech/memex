@@ -43,9 +43,9 @@
       "name": "C67",
       "root": "<workspace>/wt_c67",
       "package_version": "0.67.0",
-      "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
-      "tree": "528ac1496961632ad06e1f41bf274c1881718522",
-      "runtime_sha256": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+      "commit": "1b4d7b55519451f768df15b10abb0d6919f037f7",
+      "tree": "e39b3906a105677effc84eef81f9e4c1bd4f6193",
+      "runtime_sha256": "d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb",
       "hash_algo": "memex-runtime-sha256-v1",
       "clean": true,
       "dirty_entries": [],
@@ -60,7 +60,7 @@
   "store_receipts": {
     "B66": {
       "runtime_name": "B66",
-      "store_root": "/tmp/memex-v067-eval-q04bz3mt/store-B66",
+      "store_root": "/tmp/memex-v067-eval-lcdb0lcw/store-B66",
       "runtime_before": {
         "name": "B66",
         "root": "<workspace>/wt_b66",
@@ -102,7 +102,7 @@
     },
     "M66": {
       "runtime_name": "M66",
-      "store_root": "/tmp/memex-v067-eval-q04bz3mt/store-M66",
+      "store_root": "/tmp/memex-v067-eval-lcdb0lcw/store-M66",
       "runtime_before": {
         "name": "M66",
         "root": "<workspace>/wt_m66",
@@ -146,14 +146,14 @@
     },
     "C67": {
       "runtime_name": "C67",
-      "store_root": "/tmp/memex-v067-eval-q04bz3mt/store-C67",
+      "store_root": "/tmp/memex-v067-eval-lcdb0lcw/store-C67",
       "runtime_before": {
         "name": "C67",
         "root": "<workspace>/wt_c67",
         "package_version": "0.67.0",
-        "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
-        "tree": "528ac1496961632ad06e1f41bf274c1881718522",
-        "runtime_sha256": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+        "commit": "1b4d7b55519451f768df15b10abb0d6919f037f7",
+        "tree": "e39b3906a105677effc84eef81f9e4c1bd4f6193",
+        "runtime_sha256": "d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb",
         "hash_algo": "memex-runtime-sha256-v1",
         "clean": true,
         "dirty_entries": [],
@@ -168,9 +168,9 @@
         "name": "C67",
         "root": "<workspace>/wt_c67",
         "package_version": "0.67.0",
-        "commit": "1c46a78b66d5a1545c71d4bfda4c1e0d3c5bf489",
-        "tree": "528ac1496961632ad06e1f41bf274c1881718522",
-        "runtime_sha256": "d8be62637d51c006a65f3b236f317bef903b48cebe2717c2e8a8dc5fa90ad867",
+        "commit": "1b4d7b55519451f768df15b10abb0d6919f037f7",
+        "tree": "e39b3906a105677effc84eef81f9e4c1bd4f6193",
+        "runtime_sha256": "d10514647a8c19d31fb8fa21f80b056db0383afb18a2262a11793ed23d48e7cb",
         "hash_algo": "memex-runtime-sha256-v1",
         "clean": true,
         "dirty_entries": [],
@@ -205,8 +205,8 @@
       "arm": "B66",
       "round": 0,
       "runtime": "B66",
-      "cpu_ms": 5500.0,
-      "os_peak_rss_mib": 113.99,
+      "cpu_ms": 5390.0,
+      "os_peak_rss_mib": 114.34,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -214,8 +214,8 @@
       "arm": "M66_on",
       "round": 0,
       "runtime": "M66",
-      "cpu_ms": 6220.0,
-      "os_peak_rss_mib": 103.8,
+      "cpu_ms": 6100.0,
+      "os_peak_rss_mib": 99.93,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -223,26 +223,26 @@
       "arm": "C67_off",
       "round": 0,
       "runtime": "C67",
-      "cpu_ms": 5430.0,
-      "os_peak_rss_mib": 113.4,
+      "cpu_ms": 5450.0,
+      "os_peak_rss_mib": 114.84,
       "exit_code": 0,
       "fatal_abort_error": null
     },
     {
       "arm": "C67_on",
       "round": 0,
-      "runtime": "C67",
-      "cpu_ms": 6740.0,
-      "os_peak_rss_mib": 99.33,
-      "exit_code": 0,
-      "fatal_abort_error": null
-    },
-    {
-      "arm": "C67_on",
-      "round": 1,
       "runtime": "C67",
       "cpu_ms": 6580.0,
-      "os_peak_rss_mib": 108.18,
+      "os_peak_rss_mib": 105.79,
+      "exit_code": 0,
+      "fatal_abort_error": null
+    },
+    {
+      "arm": "C67_on",
+      "round": 1,
+      "runtime": "C67",
+      "cpu_ms": 6570.0,
+      "os_peak_rss_mib": 103.39,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -250,8 +250,8 @@
       "arm": "C67_off",
       "round": 1,
       "runtime": "C67",
-      "cpu_ms": 5480.0,
-      "os_peak_rss_mib": 108.77,
+      "cpu_ms": 5380.0,
+      "os_peak_rss_mib": 115.75,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -259,8 +259,8 @@
       "arm": "M66_on",
       "round": 1,
       "runtime": "M66",
-      "cpu_ms": 6240.0,
-      "os_peak_rss_mib": 103.97,
+      "cpu_ms": 6040.0,
+      "os_peak_rss_mib": 101.04,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -268,35 +268,35 @@
       "arm": "B66",
       "round": 1,
       "runtime": "B66",
+      "cpu_ms": 5310.0,
+      "os_peak_rss_mib": 114.54,
+      "exit_code": 0,
+      "fatal_abort_error": null
+    },
+    {
+      "arm": "B66",
+      "round": 2,
+      "runtime": "B66",
+      "cpu_ms": 5240.0,
+      "os_peak_rss_mib": 109.64,
+      "exit_code": 0,
+      "fatal_abort_error": null
+    },
+    {
+      "arm": "M66_on",
+      "round": 2,
+      "runtime": "M66",
+      "cpu_ms": 5910.0,
+      "os_peak_rss_mib": 104.45,
+      "exit_code": 0,
+      "fatal_abort_error": null
+    },
+    {
+      "arm": "C67_off",
+      "round": 2,
+      "runtime": "C67",
       "cpu_ms": 5280.0,
-      "os_peak_rss_mib": 109.32,
-      "exit_code": 0,
-      "fatal_abort_error": null
-    },
-    {
-      "arm": "B66",
-      "round": 2,
-      "runtime": "B66",
-      "cpu_ms": 5170.0,
-      "os_peak_rss_mib": 112.75,
-      "exit_code": 0,
-      "fatal_abort_error": null
-    },
-    {
-      "arm": "M66_on",
-      "round": 2,
-      "runtime": "M66",
-      "cpu_ms": 5970.0,
-      "os_peak_rss_mib": 103.83,
-      "exit_code": 0,
-      "fatal_abort_error": null
-    },
-    {
-      "arm": "C67_off",
-      "round": 2,
-      "runtime": "C67",
-      "cpu_ms": 5200.0,
-      "os_peak_rss_mib": 114.8,
+      "os_peak_rss_mib": 114.05,
       "exit_code": 0,
       "fatal_abort_error": null
     },
@@ -304,8 +304,8 @@
       "arm": "C67_on",
       "round": 2,
       "runtime": "C67",
-      "cpu_ms": 6390.0,
-      "os_peak_rss_mib": 103.64,
+      "cpu_ms": 6440.0,
+      "os_peak_rss_mib": 104.57,
       "exit_code": 0,
       "fatal_abort_error": null
     }
@@ -409,10 +409,10 @@
           }
         },
         "performance": {
-          "p50": 6.09,
-          "p95": 8.543,
-          "p99": 10.159,
-          "mean": 6.078,
+          "p50": 6.258,
+          "p95": 8.588,
+          "p99": 11.159,
+          "mean": 6.232,
           "per_round": [
             {
               "round": 0,
@@ -420,10 +420,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.436,
-              "p95": 9.021,
-              "p99": 10.159,
-              "mean": 6.326
+              "p50": 6.278,
+              "p95": 9.044,
+              "p99": 11.159,
+              "mean": 6.319
             },
             {
               "round": 1,
@@ -431,10 +431,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.081,
-              "p95": 8.405,
-              "p99": 10.359,
-              "mean": 6.049
+              "p50": 6.258,
+              "p95": 8.588,
+              "p99": 10.82,
+              "mean": 6.232
             },
             {
               "round": 2,
@@ -442,10 +442,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.09,
-              "p95": 8.543,
-              "p99": 10.143,
-              "mean": 6.078
+              "p50": 6.099,
+              "p95": 8.405,
+              "p99": 11.594,
+              "mean": 6.104
             }
           ],
           "bytes_read_round0": 0,
@@ -558,10 +558,10 @@
           }
         },
         "performance": {
-          "p50": 7.256,
-          "p95": 10.287,
-          "p99": 11.093,
-          "mean": 7.323,
+          "p50": 6.929,
+          "p95": 9.909,
+          "p99": 11.068,
+          "mean": 7.047,
           "per_round": [
             {
               "round": 0,
@@ -569,10 +569,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.256,
-              "p95": 10.492,
-              "p99": 11.528,
-              "mean": 7.356
+              "p50": 6.974,
+              "p95": 9.933,
+              "p99": 10.932,
+              "mean": 7.052
             },
             {
               "round": 1,
@@ -580,10 +580,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.321,
-              "p95": 10.287,
-              "p99": 11.093,
-              "mean": 7.323
+              "p50": 6.929,
+              "p95": 9.909,
+              "p99": 11.429,
+              "mean": 7.047
             },
             {
               "round": 2,
@@ -591,10 +591,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.93,
-              "p95": 9.872,
-              "p99": 10.752,
-              "mean": 7.047
+              "p50": 6.864,
+              "p95": 9.661,
+              "p99": 11.068,
+              "mean": 6.968
             }
           ],
           "bytes_read_round0": 1078264,
@@ -698,10 +698,10 @@
           }
         },
         "performance": {
-          "p50": 6.218,
-          "p95": 8.899,
-          "p99": 9.938,
-          "mean": 6.209,
+          "p50": 6.221,
+          "p95": 8.775,
+          "p99": 10.325,
+          "mean": 6.289,
           "per_round": [
             {
               "round": 0,
@@ -709,10 +709,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.218,
-              "p95": 8.899,
-              "p99": 9.938,
-              "mean": 6.209
+              "p50": 6.252,
+              "p95": 8.948,
+              "p99": 10.325,
+              "mean": 6.289
             },
             {
               "round": 1,
@@ -720,10 +720,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.519,
-              "p95": 8.918,
-              "p99": 10.118,
-              "mean": 6.457
+              "p50": 6.221,
+              "p95": 8.718,
+              "p99": 10.466,
+              "mean": 6.296
             },
             {
               "round": 2,
@@ -731,10 +731,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.08,
-              "p95": 8.561,
-              "p99": 9.275,
-              "mean": 6.079
+              "p50": 6.13,
+              "p95": 8.775,
+              "p99": 9.756,
+              "mean": 6.174
             }
           ],
           "bytes_read_round0": 0,
@@ -843,10 +843,10 @@
           }
         },
         "performance": {
-          "p50": 7.854,
-          "p95": 10.869,
-          "p99": 12.178,
-          "mean": 7.957,
+          "p50": 7.573,
+          "p95": 10.386,
+          "p99": 11.35,
+          "mean": 7.646,
           "per_round": [
             {
               "round": 0,
@@ -854,10 +854,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.953,
-              "p95": 10.878,
-              "p99": 12.178,
-              "mean": 7.992
+              "p50": 7.573,
+              "p95": 10.386,
+              "p99": 11.35,
+              "mean": 7.646
             },
             {
               "round": 1,
@@ -865,10 +865,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.854,
-              "p95": 10.869,
-              "p99": 12.237,
-              "mean": 7.957
+              "p50": 7.596,
+              "p95": 10.811,
+              "p99": 12.325,
+              "mean": 7.754
             },
             {
               "round": 2,
@@ -876,10 +876,10 @@
               "n_ok": 240,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.567,
-              "p95": 10.176,
-              "p99": 11.019,
-              "mean": 7.574
+              "p50": 7.455,
+              "p95": 10.149,
+              "p99": 11.187,
+              "mean": 7.595
             }
           ],
           "bytes_read_round0": 1516131,
@@ -985,10 +985,10 @@
           }
         },
         "performance": {
-          "p50": 6.183,
-          "p95": 8.83,
-          "p99": 9.762,
-          "mean": 6.161,
+          "p50": 6.154,
+          "p95": 8.671,
+          "p99": 9.873,
+          "mean": 6.162,
           "per_round": [
             {
               "round": 0,
@@ -996,10 +996,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.527,
-              "p95": 9.218,
-              "p99": 9.762,
-              "mean": 6.425
+              "p50": 6.288,
+              "p95": 8.719,
+              "p99": 9.873,
+              "mean": 6.225
             },
             {
               "round": 1,
@@ -1007,10 +1007,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.183,
-              "p95": 8.83,
-              "p99": 9.897,
-              "mean": 6.161
+              "p50": 6.154,
+              "p95": 8.671,
+              "p99": 9.463,
+              "mean": 6.126
             },
             {
               "round": 2,
@@ -1018,10 +1018,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.069,
-              "p95": 8.36,
-              "p99": 9.082,
-              "mean": 5.98
+              "p50": 6.154,
+              "p95": 8.653,
+              "p99": 11.359,
+              "mean": 6.162
             }
           ],
           "bytes_read_round0": 0,
@@ -1134,10 +1134,10 @@
           }
         },
         "performance": {
-          "p50": 7.085,
-          "p95": 9.903,
-          "p99": 10.613,
-          "mean": 7.135,
+          "p50": 6.959,
+          "p95": 9.511,
+          "p99": 10.081,
+          "mean": 6.955,
           "per_round": [
             {
               "round": 0,
@@ -1145,10 +1145,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.085,
-              "p95": 9.903,
-              "p99": 10.613,
-              "mean": 7.135
+              "p50": 6.968,
+              "p95": 9.723,
+              "p99": 10.181,
+              "mean": 7.03
             },
             {
               "round": 1,
@@ -1156,10 +1156,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.088,
-              "p95": 10.032,
-              "p99": 10.843,
-              "mean": 7.187
+              "p50": 6.959,
+              "p95": 9.511,
+              "p99": 10.081,
+              "mean": 6.955
             },
             {
               "round": 2,
@@ -1167,10 +1167,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.739,
-              "p95": 9.499,
-              "p99": 10.14,
-              "mean": 6.834
+              "p50": 6.782,
+              "p95": 9.271,
+              "p99": 9.944,
+              "mean": 6.768
             }
           ],
           "bytes_read_round0": 2785949,
@@ -1274,10 +1274,10 @@
           }
         },
         "performance": {
-          "p50": 6.417,
-          "p95": 9.062,
-          "p99": 9.479,
-          "mean": 6.348,
+          "p50": 6.246,
+          "p95": 8.774,
+          "p99": 9.382,
+          "mean": 6.194,
           "per_round": [
             {
               "round": 0,
@@ -1285,10 +1285,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.417,
-              "p95": 9.062,
-              "p99": 9.479,
-              "mean": 6.348
+              "p50": 6.359,
+              "p95": 8.954,
+              "p99": 9.922,
+              "mean": 6.308
             },
             {
               "round": 1,
@@ -1296,10 +1296,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.45,
-              "p95": 9.079,
-              "p99": 9.831,
-              "mean": 6.348
+              "p50": 6.246,
+              "p95": 8.774,
+              "p99": 9.31,
+              "mean": 6.194
             },
             {
               "round": 2,
@@ -1307,10 +1307,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 6.052,
-              "p95": 8.349,
-              "p99": 9.41,
-              "mean": 6.026
+              "p50": 6.214,
+              "p95": 8.556,
+              "p99": 9.382,
+              "mean": 6.107
             }
           ],
           "bytes_read_round0": 0,
@@ -1419,10 +1419,10 @@
           }
         },
         "performance": {
-          "p50": 7.419,
-          "p95": 10.117,
-          "p99": 11.125,
-          "mean": 7.465,
+          "p50": 7.462,
+          "p95": 10.015,
+          "p99": 10.788,
+          "mean": 7.495,
           "per_round": [
             {
               "round": 0,
@@ -1430,10 +1430,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.708,
-              "p95": 10.545,
-              "p99": 11.158,
-              "mean": 7.72
+              "p50": 7.463,
+              "p95": 10.057,
+              "p99": 11.352,
+              "mean": 7.557
             },
             {
               "round": 1,
@@ -1441,10 +1441,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.419,
-              "p95": 10.117,
-              "p99": 11.125,
-              "mean": 7.465
+              "p50": 7.462,
+              "p95": 10.015,
+              "p99": 10.713,
+              "mean": 7.495
             },
             {
               "round": 2,
@@ -1452,10 +1452,10 @@
               "n_ok": 600,
               "error_count": 0,
               "timeout_count": 0,
-              "p50": 7.219,
-              "p95": 9.644,
-              "p99": 10.452,
-              "mean": 7.313
+              "p50": 7.315,
+              "p95": 9.651,
+              "p99": 10.788,
+              "mean": 7.357
             }
           ],
           "bytes_read_round0": 3879531,

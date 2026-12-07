@@ -230,5 +230,51 @@ class TestReleaseGateValidator(unittest.TestCase):
             self.assertEqual(res["gate_results"]["G3"]["status"], "failed")
 
 
+
+    def test_explicit_scope_revision_marks_deferred_honestly_and_requires_plan_section(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp_path = Path(td)
+            p = write_green_fixtures(tmp_path)
+            p["s100"].write_text(json.dumps({"status": "resource_abort", "precheck": {"reason": "insufficient_disk_budget"}}), encoding="utf-8")
+            # Passes under explicit scope revision when repo_root has §6.1 in v0.67.0-plan.zh-CN.md
+            res = MOD.evaluate_release_gates(
+                candidate_manifest_path=p["cand"],
+                exposed_r1_summary_path=p["r1"],
+                scale_10m_receipt_path=p["s10"],
+                scale_100m_receipt_path=p["s100"],
+                qa_manifest_path=REPO_ROOT / "docs/research/v0.67/qa-manifest.json",
+                new_qa_summary_path=None,
+                ci_receipt_path=p["ci"],
+                scope_revision="v0.67.0-scoped-10m",
+                repo_root=REPO_ROOT,
+            )
+            self.assertEqual(res["release_status"], "passed_scoped_v0.67.0")
+            self.assertTrue(res["stable_tag_eligible"])
+            self.assertEqual(res["gate_results"]["G2"]["status"], "deferred_to_v0.68")
+            self.assertEqual(res["gate_results"]["G5"]["status"], "deferred_to_v0.68")
+
+            # Fails if repo_root lacks explicit §6.1 plan revision (never silent default)
+            fake_repo = tmp_path / "fake_repo"
+            (fake_repo / "packages").mkdir(parents=True)
+            for idx in range(14):
+                pk = fake_repo / "packages" / f"p{idx}"
+                pk.mkdir()
+                (pk / "package.json").write_text('{"version":"0.67.0"}', encoding="utf-8")
+            (fake_repo / "package.json").write_text('{"version":"0.67.0"}', encoding="utf-8")
+            res_missing_plan = MOD.evaluate_release_gates(
+                candidate_manifest_path=p["cand"],
+                exposed_r1_summary_path=p["r1"],
+                scale_10m_receipt_path=p["s10"],
+                scale_100m_receipt_path=p["s100"],
+                qa_manifest_path=REPO_ROOT / "docs/research/v0.67/qa-manifest.json",
+                new_qa_summary_path=None,
+                ci_receipt_path=p["ci"],
+                scope_revision="v0.67.0-scoped-10m",
+                repo_root=fake_repo,
+            )
+            self.assertEqual(res_missing_plan["release_status"], "failed")
+            self.assertFalse(res_missing_plan["stable_tag_eligible"])
+
+
 if __name__ == "__main__":
     unittest.main()
