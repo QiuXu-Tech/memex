@@ -86,7 +86,7 @@ export const MEMORY_STATUSES = Object.freeze(['active', 'open', 'resolved', 'sup
 export const MEMORY_TRUST = Object.freeze(['trusted', 'untrusted', 'derived'])
 
 /** Return a canonical UTC timestamp only when the supplied date is valid. */
-function normalizeEvidenceTimestamp(value) {
+export function normalizeEvidenceTimestamp(value) {
   const match = typeof value === 'string' && value.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/)
   const normalized = match && `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}Z`
   const time = normalized && Date.parse(normalized)
@@ -97,7 +97,7 @@ function normalizeEvidenceTimestamp(value) {
 export function normalizeMemoryEvidence(value) {
   if (value === undefined) return undefined
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('memory: evidence must be an object')
-  const allowed = ['source', 'version', 'observedAt', 'validUntil']
+  const allowed = ['source', 'version', 'observedAt', 'validUntil', 'revoked', 'revokedAt']
   if (Object.keys(value).some((key) => !allowed.includes(key))) throw new TypeError('memory: evidence contains an unsupported field')
   if (typeof value.source !== 'string' || !value.source.trim() || value.source.length > 1024) throw new TypeError('memory: evidence requires a source of at most 1024 characters')
   const result = { source: value.source.trim() }
@@ -105,11 +105,15 @@ export function normalizeMemoryEvidence(value) {
     if (typeof value.version !== 'string' || !value.version.trim() || value.version.length > 256) throw new TypeError('memory: evidence version must be a non-empty string of at most 256 characters')
     result.version = value.version.trim()
   }
-  for (const key of ['observedAt', 'validUntil']) {
+  for (const key of ['observedAt', 'validUntil', 'revokedAt']) {
     if (value[key] === undefined) continue
     const normalized = normalizeEvidenceTimestamp(value[key])
     if (normalized === undefined) throw new TypeError(`memory: ${key} must be a valid UTC ISO timestamp`)
     result[key] = normalized
+  }
+  if (value.revoked !== undefined) {
+    if (typeof value.revoked !== 'boolean') throw new TypeError('memory: evidence revoked must be a boolean')
+    result.revoked = value.revoked
   }
   if (result.observedAt && result.validUntil && result.validUntil < result.observedAt) throw new TypeError('memory: validUntil must not precede observedAt')
   return result
