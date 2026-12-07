@@ -179,12 +179,25 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function hasExactTokenBoundary(lowerText, lowerTerm) {
-  if (!lowerTerm) return false
-  if (/^[a-z0-9][a-z0-9_.:/-]*$/.test(lowerTerm)) {
-    return new RegExp(`(?<![a-z0-9_.-])${escapeRegex(lowerTerm)}(?![a-z0-9_.-])`, 'i').test(lowerText)
+const BOUNDARY_REGEX_CACHE = new Map()
+const PREFIX_REGEX_CACHE = new Map()
+
+function getBoundaryRegex(lowerTerm) {
+  let re = BOUNDARY_REGEX_CACHE.get(lowerTerm)
+  if (re === undefined) {
+    if (BOUNDARY_REGEX_CACHE.size >= 512) BOUNDARY_REGEX_CACHE.clear()
+    re = new RegExp(`(?<![a-z0-9_.-])${escapeRegex(lowerTerm)}(?![a-z0-9_.-])`, 'i')
+    BOUNDARY_REGEX_CACHE.set(lowerTerm, re)
   }
-  return lowerText.includes(lowerTerm)
+  return re
+}
+
+function hasExactTokenBoundary(lowerText, lowerTerm) {
+  if (!lowerTerm || !lowerText.includes(lowerTerm)) return false
+  if (/^[a-z0-9][a-z0-9_.:/-]*$/.test(lowerTerm)) {
+    return getBoundaryRegex(lowerTerm).test(lowerText)
+  }
+  return true
 }
 
 function matchesMorphological(lowerText, lowerTerm) {
@@ -201,7 +214,14 @@ function matchesMorphological(lowerText, lowerTerm) {
           : lowerTerm.slice(0, Math.max(5, lowerTerm.length - 2))
     if (hasExactTokenBoundary(lowerText, stem)) return true
     const prefix = lowerTerm.slice(0, Math.max(5, Math.ceil(lowerTerm.length * 0.75)))
-    return new RegExp(`(?<![a-z0-9])${escapeRegex(prefix)}[a-z]{0,4}(?![a-z0-9])`, 'i').test(lowerText)
+    if (!lowerText.includes(prefix)) return false
+    let prefRe = PREFIX_REGEX_CACHE.get(prefix)
+    if (prefRe === undefined) {
+      if (PREFIX_REGEX_CACHE.size >= 256) PREFIX_REGEX_CACHE.clear()
+      prefRe = new RegExp(`(?<![a-z0-9])${escapeRegex(prefix)}[a-z]{0,4}(?![a-z0-9])`, 'i')
+      PREFIX_REGEX_CACHE.set(prefix, prefRe)
+    }
+    return prefRe.test(lowerText)
   }
   return false
 }
@@ -806,25 +826,26 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
   ].filter((t) => Array.from(t).length >= 2).slice(0, 4)
 
   let precollectedStaleRows = null
+  let precollectedActiveFtsRows = null
   if (mode === 'c2_full_verification' && supported.length === 0 && entityTerms.length > 0) {
     const db = store.database()
-    // Fetch active + historical rows in a single FTS/title pass so unanswerable/stale queries never scan FTS twice!
     const broadFilter = q.includeExpired
       ? q.toStoreFilter()
       : q.toStoreFilter({ excludeSuperseded: false, excludeExpired: false, includeExpired: true })
     const { clauses, params } = store.workspaceClause(broadFilter, { alias: 'r.' })
     const ftsEligible = entityTerms.filter((t) => Array.from(t).length >= 3)
-    const combinedLimit = MAX_ENTITY_RESCUE_ROWS + MAX_STALE_PROBE_ROWS
+    const combinedLimit = MAX_CONFLICT_PROBE_ROWS + MAX_STALE_PROBE_ROWS + 1
     let combinedRows = []
     if (ftsEligible.length > 0) {
       const ftsExpr = ftsEligible.map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ')
       const whereSql = clauses.map((c) => `AND ${c}`).join(' ')
       const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${combinedLimit}`
       combinedRows = prepareCached(db, sql).all(ftsExpr, ...params)
+      precollectedActiveFtsRows = []
     } else {
       const likeClause = entityTerms.map(() => 'r.title LIKE ?').join(' AND ')
       const whereSql = [...clauses, likeClause].join(' AND ')
-      const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${combinedLimit}`
+      const sql = `SELECT r.* FROM records r WHERE ${whereSql} ORDER BY r.updated_at DESC LIMIT ${MAX_ENTITY_RESCUE_ROWS + MAX_STALE_PROBE_ROWS}`
       combinedRows = prepareCached(db, sql).all(...params, ...entityTerms.map((t) => `%${t}%`))
     }
     precollectedStaleRows = []
@@ -838,6 +859,7 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         precollectedStaleRows.push(row)
         continue
       }
+      if (precollectedActiveFtsRows !== null) precollectedActiveFtsRows.push(row)
       if (activeChecked >= MAX_ENTITY_RESCUE_ROWS || inspectedIds.has(row.id)) continue
       activeChecked += 1
       const prevLen = supported.length
@@ -879,7 +901,9 @@ export function verifySearchEvidence({ store, visibility, request, normalizedQue
         baseParts.push(`"${anc.replaceAll('"', '""')}"`)
       }
       const sql = `SELECT r.* FROM records_fts JOIN records r ON r.rowid = records_fts.rowid WHERE records_fts MATCH ? ${whereSql} LIMIT ${probeLimit}`
-      let ftsRows = prepareCached(db, sql).all(baseParts.join(' AND '), ...params)
+      let ftsRows = (precollectedActiveFtsRows !== null && parsed.quotes.length === 0 && parsed.anchors.length === 0)
+        ? precollectedActiveFtsRows.slice(0, probeLimit)
+        : prepareCached(db, sql).all(baseParts.join(' AND '), ...params)
       // Only pay the multi-synonym trigram OR cost when the entity alone exceeds 32 routine logs!
       if (ftsRows.length > MAX_CONFLICT_PROBE_ROWS && parsed.headGroupIds.length > 0) {
         const headGrp = parsed.predicateGroups.find((g) => g.groupId === parsed.headGroupIds[0])
