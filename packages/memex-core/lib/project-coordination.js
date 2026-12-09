@@ -280,11 +280,105 @@ export function writeProjectSharedRecord(engine, {
     },
   })
 
+  // R7: Detect cross-topic overlapping modulePaths on active interface_contracts
+  const overlappingModuleContracts = []
+  if (validated.projectRole === 'interface_contract' && validated.modulePaths.length > 0) {
+    const myPathSet = new Set(validated.modulePaths)
+    const db = engine.store.database()
+    const otherContracts = cachedStmt(db, `
+      SELECT * FROM records
+      WHERE workspace_key = ?
+        AND scope = 'workspace'
+        AND status != 'superseded'
+        AND id != ?
+        AND json_valid(provenance_json)
+        AND json_extract(provenance_json, '$.coordination.projectRole') = 'interface_contract'
+      ORDER BY revision DESC
+      LIMIT 128
+    `).all(engine.workspaceKey, card.id)
+    for (const row of otherContracts) {
+      const otherCard = engine.store.cardFromRow(row)
+      const otherTopic = otherCard.provenance?.coordination?.topicKey
+      if (otherTopic && otherTopic === validated.topicKey) continue
+      const otherPaths = otherCard.provenance?.coordination?.modulePaths
+      if (!Array.isArray(otherPaths)) continue
+      const sharedPaths = otherPaths.filter((mp) => myPathSet.has(mp))
+      if (sharedPaths.length > 0) {
+        overlappingModuleContracts.push({
+          id: otherCard.id,
+          topicKey: otherTopic ?? null,
+          title: otherCard.title,
+          sharedPaths,
+        })
+      }
+    }
+  }
+
   return {
     record: card,
     supersededIds: actuallySuperseded,
     conflictDetected: conflictPeerIds.length > 0,
     conflictPeerIds,
+    overlappingModuleContracts,
+  }
+}
+
+/**
+ * Explicitly resolve a multi-branch L3 topic conflict (`v2a + v2b -> v3`).
+ * Verifies that `resolvesRecordIds` covers ALL currently active records on
+ * `topicKey` so no concurrent branch is silently left behind, marks all parent
+ * branches `superseded`, and publishes the reconciled specification cleanly.
+ */
+export function resolveProjectConflict(engine, {
+  topicKey,
+  resolvesRecordIds,
+  projectRole = 'interface_contract',
+  contractVersion,
+  modulePaths,
+  title,
+  summary,
+  useWhen,
+  body,
+  epistemicStatus,
+  receipt,
+} = {}) {
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
+  }
+  if (typeof topicKey !== 'string' || !topicKey.trim()) {
+    throw new TypeError('memory: resolveProjectConflict requires a non-empty topicKey')
+  }
+  const resolvedSet = new Set(Array.isArray(resolvesRecordIds) ? resolvesRecordIds.map(String).filter(Boolean) : [])
+  const activePeers = findActiveTopicRecords(engine.store, { workspaceKey: engine.workspaceKey, topicKey: topicKey.trim() })
+  if (activePeers.length === 0) {
+    throw new Error(`memory: no active L3 records found on topic "${topicKey}" to resolve`)
+  }
+  const missingPeers = activePeers.filter((p) => !resolvedSet.has(p.id)).map((p) => p.id)
+  if (missingPeers.length > 0) {
+    const err = new Error(`memory: incomplete conflict resolution on topic "${topicKey}"; missing active competing record(s): ${missingPeers.join(', ')}`)
+    err.code = 'MEMEX_INCOMPLETE_CONFLICT_RESOLUTION'
+    err.missingRecordIds = missingPeers
+    throw err
+  }
+  const maxPeerRevision = activePeers.reduce((m, r) => Math.max(m, Number(r.revision ?? 0)), 0)
+  const published = writeProjectSharedRecord(engine, {
+    projectRole,
+    topicKey: topicKey.trim(),
+    contractVersion,
+    modulePaths,
+    title,
+    summary,
+    useWhen,
+    body,
+    epistemicStatus,
+    receipt,
+    supersedes: activePeers.map((p) => p.id),
+    expectedTopicRevision: maxPeerRevision,
+    onConflict: 'reject',
+  })
+  return {
+    ...published,
+    resolvedRecordIds: activePeers.map((p) => p.id),
   }
 }
 

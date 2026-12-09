@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { LocalStoreCore } from './store.js'
 import { materializeStoreContext } from './context-pager.js'
 import { captureCompactionBoundary } from './compaction-capture.js'
-import { promoteSessionRecordToProject, syncProjectDelta, writeProjectSharedRecord } from './project-coordination.js'
+import { promoteSessionRecordToProject, resolveProjectConflict, syncProjectDelta, writeProjectSharedRecord } from './project-coordination.js'
 import { normalizeEvidenceQuery } from './evidence-query.js'
 import { createEvidenceReader } from './evidence-reader.js'
 import { verifySearchEvidence } from './evidence-verifier.js'
@@ -312,6 +312,10 @@ export class AgentMemory {
 
   promoteToProject(options = {}) {
     return promoteSessionRecordToProject(this, options)
+  }
+
+  resolveProjectConflict(options = {}) {
+    return resolveProjectConflict(this, options)
   }
 
   syncProjectDelta(options = {}) {

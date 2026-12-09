@@ -266,7 +266,7 @@ const CONTEXT_TOOLS_LIST = [
     type: 'object',
     additionalProperties: false,
     properties: {
-      mode: { type: 'string', enum: ['delta', 'publish', 'promote'], description: 'Operation mode (default "delta").' },
+      mode: { type: 'string', enum: ['delta', 'publish', 'promote', 'resolve'], description: 'Operation mode (default "delta").' },
       sinceRevision: { type: 'integer', minimum: 0, description: 'Monotonic L3 workspace revision cursor for mode="delta" (default 0).' },
       excludeSelf: { type: 'boolean', description: 'Exclude non-conflicting updates authored by this session in mode="delta".' },
       limit: { type: 'integer', minimum: 1, maximum: 500 },
@@ -284,6 +284,7 @@ const CONTEXT_TOOLS_LIST = [
       expectedTopicRevision: { type: 'integer', minimum: 0, description: 'Optional optimistic concurrency revision read before editing.' },
       onConflict: { type: 'string', enum: ['flag', 'reject'], description: 'Concurrent divergence policy: flag both sides (default) or reject write.' },
       sourceRecordId: { type: 'string', description: 'Existing L2 record ID to promote when mode="promote".' },
+      resolvesRecordIds: { type: 'array', items: { type: 'string' }, description: 'All active competing L3 record IDs reconciled by mode="resolve".' },
     },
   }),
 ]
@@ -525,7 +526,10 @@ function callTool(name, input = {}) {
         const conflictMsg = published.conflictDetected
           ? ` [CONFLICT DETECTED against ${published.conflictPeerIds.join(', ')} — both sides preserved]`
           : ''
-        const response = textResult(`Published L3 ${input.projectRole} ${published.record.id} (rev=${published.record.revision}${input.topicKey ? `, topic=${input.topicKey}` : ''})${conflictMsg}`)
+        const overlapMsg = published.overlappingModuleContracts?.length > 0
+          ? ` [OVERLAPPING MODULE CONTRACT: ${published.overlappingModuleContracts.map((o) => `${o.id}(${o.topicKey}:${o.sharedPaths.join(',')})`).join('; ')}]`
+          : ''
+        const response = textResult(`Published L3 ${input.projectRole} ${published.record.id} (rev=${published.record.revision}${input.topicKey ? `, topic=${input.topicKey}` : ''})${conflictMsg}${overlapMsg}`)
         response.structuredContent = published
         return response
       }
@@ -548,6 +552,27 @@ function callTool(name, input = {}) {
           : ''
         const response = textResult(`Promoted L2 ${promoted.promotedFromRecordId} -> L3 ${promoted.record.id} (${input.projectRole}, rev=${promoted.record.revision})${conflictMsg}`)
         response.structuredContent = promoted
+        return response
+      }
+      if (mode === 'resolve') {
+        if (typeof input.topicKey !== 'string' || !Array.isArray(input.resolvesRecordIds) || typeof input.title !== 'string' || typeof input.body !== 'string') {
+          throw new Error('memory_sync mode="resolve" requires topicKey, resolvesRecordIds, title, and body')
+        }
+        const resolved = engine.resolveProjectConflict({
+          topicKey: input.topicKey,
+          resolvesRecordIds: input.resolvesRecordIds,
+          projectRole: input.projectRole ?? 'interface_contract',
+          contractVersion: input.contractVersion,
+          modulePaths: input.modulePaths,
+          title: input.title,
+          summary: input.summary,
+          useWhen: input.useWhen,
+          body: input.body,
+          epistemicStatus: input.epistemicStatus,
+          receipt: input.receipt,
+        })
+        const response = textResult(`Resolved L3 conflict on ${input.topicKey} (${resolved.resolvedRecordIds.join(' + ')} -> ${resolved.record.id}, rev=${resolved.record.revision})`)
+        response.structuredContent = resolved
         return response
       }
       throw new Error(`memory_sync: unsupported mode "${mode}"`)
