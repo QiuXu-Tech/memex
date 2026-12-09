@@ -1,16 +1,25 @@
 /**
- * Context pager (context-materialization step 2).
+ * Context pager (context-materialization step 2, upgraded in W1/W2 for
+ * epistemic badges, worktree receipt freshness, compaction omission visibility,
+ * and dual-side conflict preservation).
  *
  * Selects a resident set from the store (pinned/open/recent hot pages), uses
  * canonical events when they exist, and hands the set to the deterministic
  * materializer. The pager never invents content; it either replays canonical
- * events or falls back to the rendered record body.
+ * events, falls back to the rendered record body, or emits an explicit conflict
+ * guard summarizing all competing sides when budget cannot fit every full body.
  */
 import { materializeContext, resolveContextVariant } from './context-materializer.js'
 import { eventsToMaterializerPages } from './context-events.js'
+import {
+  classifyRecordEpistemic,
+  evaluateWorktreeFreshness,
+  findMaterializationConflicts,
+  formatEpistemicBadge,
+} from './epistemic-contract.js'
 import { memoryQueryTerms } from '../index.js'
 
-export const CONTEXT_PAGER_VERSION = '0.14.0'
+export const CONTEXT_PAGER_VERSION = '0.15.0'
 
 const byId = (rows) => {
   const map = new Map()
@@ -18,26 +27,6 @@ const byId = (rows) => {
   return [...map.values()]
 }
 
-/**
- * @param {object} input
- * @param {import('./store.js').LocalStoreCore} input.store
- * @param {string} input.workspaceKey
- * @param {string[]} [input.scopes]
- * @param {string} [input.sessionId]
- * @param {number} [input.budgetTokens]
- * @param {string} [input.variant]
- * @param {string[]} [input.pinnedIds]
- * @param {string} [input.query] - Current query used for bounded search and optional learned reranking.
- * @param {object} [input.learnedRerank] - Optional learned reranker weights.
- * @param {string[]} [input.alwaysIncludeIds] - Core-fact records always included.
- * @param {number} [input.learnedPageMaxTokens] - Skip learned candidates above this token size.
- * @param {number} [input.pageTokenCap] - Excerpt oversized page bodies before selection.
- * @param {Function} [input.tokenCounter] - Count tokens in rendered text.
- * @param {string} [input.tokenizerName] - Name of the supplied token counter.
- * @param {boolean} [input.enforceTotalBudget] - Enforce total returned tokens <= budget.
- * @param {boolean} [input.diversify] - Skip near-duplicate learned candidates.
- * @param {boolean} [input.includeCanonicalEvents=true]
- */
 const ARCHIVE_CARD_TOKENS = 2000
 const CARD_HEADINGS = ['Primary Request and Intent', 'Key Technical Concepts', 'Files and Code', 'Errors and fixes', 'Pending Tasks', 'Current Work', 'Optional Next Step']
 
@@ -93,13 +82,13 @@ export function materializeStoreContext(input = {}) {
     fused.set(row.id, entry)
   }
   const queryHits = [...fused.values()].sort((a, b) => b.score - a.score).map((entry) => entry.row).filter((row) => {
-      if (row.status === 'superseded') return false
-      if (input.workspaceKey !== undefined && row.workspaceKey !== input.workspaceKey) return false
-      if (input.kind !== undefined && row.kind !== input.kind) return false
-      if (Array.isArray(input.scopes) && !input.scopes.includes(row.scope)) return false
-      if (row.scope === 'session' && row.sessionId !== input.sessionId) return false
-      return true
-    }).slice(0, 8)
+    if (row.status === 'superseded') return false
+    if (input.workspaceKey !== undefined && row.workspaceKey !== input.workspaceKey) return false
+    if (input.kind !== undefined && row.kind !== input.kind) return false
+    if (Array.isArray(input.scopes) && !input.scopes.includes(row.scope)) return false
+    if (row.scope === 'session' && row.sessionId !== input.sessionId) return false
+    return true
+  }).slice(0, 8)
   const rows = noVisibleScopes ? [] : byId([
     ...requiredRows,
     ...store.list({ ...filter, status: 'pinned', limit: 24, includeStatus: true }),
@@ -110,24 +99,67 @@ export function materializeStoreContext(input = {}) {
   const pinnedIds = new Set(Array.isArray(input.pinnedIds) ? input.pinnedIds : rows.filter((row) => row.status === 'pinned').map((row) => row.id))
   const pages = []
   const sources = []
+  const loadedRecordsById = new Map()
+  const staleReceiptIds = []
+  const compactionOmissions = []
+  const epistemicCounts = {
+    verified_receipt: 0,
+    user_constraint: 0,
+    design_decision: 0,
+    hypothesis_or_plan: 0,
+    observation: 0,
+  }
+
   for (const row of rows) {
+    if (row.provenance?.compactionBoundary?.unarchivedCount > 0) {
+      compactionOmissions.push({
+        recordId: row.id,
+        compactionId: row.provenance.compactionBoundary.compactionId,
+        epoch: row.provenance.compactionBoundary.epoch,
+        unarchivedCount: row.provenance.compactionBoundary.unarchivedCount,
+        unarchivedItems: row.provenance.compactionBoundary.unarchivedItems ?? [],
+      })
+    }
+
     const canonical = input.includeCanonicalEvents === false || typeof store.listContextEvents !== 'function' ? [] : store.listContextEvents(row.id)
     if (canonical.length > 0) {
       sources.push({ recordId: row.id, source: 'canonical', events: canonical.length })
-      for (const page of eventsToMaterializerPages(canonical)) pages.push({ ...page, createdAt: page.createdAt || row.createdAt, id: `${row.id}:${page.id}`, recordId: row.id, pinned: pinnedIds.has(row.id) })
+      for (const page of eventsToMaterializerPages(canonical)) {
+        pages.push({
+          ...page,
+          createdAt: page.createdAt || row.createdAt,
+          id: `${row.id}:${page.id}`,
+          recordId: row.id,
+          pinned: pinnedIds.has(row.id),
+        })
+      }
     } else {
       const record = typeof store.get === 'function' ? store.get(row.id) : row
       if (record === undefined) continue
       if (row.workspaceKey !== undefined && record.workspaceKey !== row.workspaceKey) continue
       if (row.scope !== undefined && record.scope !== row.scope) continue
       if (row.sessionId !== undefined && record.sessionId !== row.sessionId) continue
+      loadedRecordsById.set(row.id, record)
+
+      const epistemic = classifyRecordEpistemic(record)
+      epistemicCounts[epistemic.status] = (epistemicCounts[epistemic.status] ?? 0) + 1
+      const freshness = input.worktree ? evaluateWorktreeFreshness(record, input.worktree) : { state: 'not_applicable' }
+      if (freshness.state === 'stale_against_worktree' || freshness.state === 'needs_reverification_at_head') {
+        staleReceiptIds.push({ id: row.id, state: freshness.state, reason: freshness.reason, changedFiles: freshness.changedFiles ?? [] })
+      }
+      // Attach explicit badge only when explicit v0.68 epistemic metadata or worktree staleness is active
+      // so plain legacy records remain 100% byte-identical for backwards-compatible callers.
+      const shouldAnnotateTitle = epistemic.explicit || freshness.state === 'stale_against_worktree' || freshness.state === 'needs_reverification_at_head'
+      const badge = shouldAnnotateTitle ? formatEpistemicBadge(epistemic, freshness) : ''
+
       const rawBody = String(record.body ?? record.summary ?? '')
       const estimated = Number.isFinite(row.tokens) ? Number(row.tokens) : Math.ceil(rawBody.length / 4)
       const isArchive = estimated > ARCHIVE_CARD_TOKENS && (row.kind === 'episode' || rawBody.includes('<compacted-summary>') || /^L1 归档/.test(String(row.title ?? '')))
       sources.push({ recordId: row.id, source: isArchive ? 'record-card' : record.body === undefined ? 'record-summary' : 'record', events: 0 })
+      const baseTitle = isArchive ? `[card] ${row.title ?? row.id}` : row.title
       pages.push({
         id: row.id,
-        title: isArchive ? `[card] ${row.title ?? row.id}` : row.title,
+        title: badge ? `${badge} ${baseTitle ?? row.id}` : baseTitle,
         summary: row.summary,
         useWhen: row.useWhen,
         body: isArchive ? archiveCard({ ...row, body: rawBody }, queries.join(' ')) : rawBody,
@@ -139,18 +171,27 @@ export function materializeStoreContext(input = {}) {
       })
     }
   }
+
+  const detectedConflicts = findMaterializationConflicts(
+    rows,
+    (row) => loadedRecordsById.get(row.id)?.body ?? row.summary ?? '',
+  )
+
   const variant = resolveContextVariant(input.variant)
-  const materialized = materializeContext({
-    pages,
+  const runMaterializer = (candPages, extraCoreIds = []) => materializeContext({
+    pages: candPages,
     budgetTokens: input.budgetTokens,
     variant: variant.id,
-    pinnedIds: pages.filter((page) => page.pinned === true).map((page) => page.id),
+    pinnedIds: candPages.filter((page) => page.pinned === true).map((page) => page.id),
     reserveTokens: input.reserveTokens,
     query: input.query,
     queryAlternatives: queries.slice(1),
     learnedRerank: input.learnedRerank,
     learnedTopK: input.learnedTopK,
-    alwaysIncludeIds: pages.filter(page => (input.alwaysIncludeIds ?? []).includes(page.recordId ?? page.id)).map(page => page.id),
+    alwaysIncludeIds: [
+      ...extraCoreIds,
+      ...candPages.filter(page => (input.alwaysIncludeIds ?? []).includes(page.recordId ?? page.id)).map(page => page.id),
+    ],
     learnedPageMaxTokens: input.learnedPageMaxTokens,
     retrievedIds: queryHits.map((row) => row.id),
     pageTokenCap: input.pageTokenCap,
@@ -159,5 +200,83 @@ export function materializeStoreContext(input = {}) {
     enforceTotalBudget: input.enforceTotalBudget,
     diversify: input.diversify,
   })
-  return { ...materialized, unavailableIds: requiredIds.filter(id => !rows.some(row => row.id === id)), sources, pages: pages.length, pager: CONTEXT_PAGER_VERSION }
+
+  let materialized = runMaterializer(pages)
+  const activeConflicts = []
+
+  // W2-2: Never leave a one-sided fragment of an active unresolved conflict!
+  if (detectedConflicts.length > 0) {
+    let workingPages = [...pages]
+    const guardCoreIds = []
+    let needsRematerialize = false
+
+    for (const conflict of detectedConflicts) {
+      const recIds = conflict.records.map((r) => r.row.id)
+      const includedSet = new Set(materialized.includedIds)
+      const presentCount = recIds.filter((id) => includedSet.has(id)).length
+      const allSidesIncluded = recIds.length >= 2 && presentCount === recIds.length
+
+      if (!allSidesIncluded) {
+        needsRematerialize = true
+        const guardId = `conflict-guard:${conflict.groupKey}`
+        const lines = conflict.records.map(({ row, body }) => {
+          const ver = row.provenance?.evidence?.version ?? row.provenance?.coordination?.contractVersion ?? 'unversioned'
+          const snippet = String(row.summary || body || '').replace(/\s+/g, ' ').trim().slice(0, 140)
+          return `- ${row.id} (${ver}): ${snippet}`
+        })
+        const minSeq = Math.min(...conflict.records.map(({ row }) => Number(row.createdAt ?? 0)))
+        workingPages.push({
+          id: guardId,
+          title: `[ACTIVE CONFLICT — DO NOT ASSUME SINGLE SIDE] ${conflict.groupKey}`,
+          summary: `Unresolved conflict across ${recIds.join(', ')} (${conflict.reason})`,
+          useWhen: 'reconcile conflicting records against live code/user before acting',
+          body: `Unresolved conflict (${conflict.reason}) on ${conflict.groupKey}. Verify current source/tests before choosing:\n${lines.join('\n')}`,
+          sequence: minSeq,
+          createdAt: minSeq,
+          pinned: true,
+        })
+        guardCoreIds.push(guardId)
+      }
+      activeConflicts.push({
+        groupKey: conflict.groupKey,
+        reason: conflict.reason,
+        recordIds: recIds,
+        bothFullBodiesIncluded: allSidesIncluded,
+        dualGuardId: allSidesIncluded ? null : `conflict-guard:${conflict.groupKey}`,
+      })
+    }
+
+    if (needsRematerialize) {
+      let remat = runMaterializer(workingPages, guardCoreIds)
+      // Safety net under strict enforceTotalBudget: if a guard could not fit AND only 1 side of its
+      // conflict was packed, evict that solitary side so single-sided silent clipping is impossible!
+      const incAfter = new Set(remat.includedIds)
+      const solitaryDropIds = new Set()
+      for (const cInfo of activeConflicts) {
+        if (cInfo.dualGuardId && !incAfter.has(cInfo.dualGuardId)) {
+          const present = cInfo.recordIds.filter((id) => incAfter.has(id))
+          if (present.length > 0 && present.length < cInfo.recordIds.length) {
+            for (const pid of present) solitaryDropIds.add(pid)
+          }
+        }
+      }
+      if (solitaryDropIds.size > 0) {
+        workingPages = workingPages.filter((p) => !solitaryDropIds.has(p.id) && !solitaryDropIds.has(p.recordId))
+        remat = runMaterializer(workingPages, guardCoreIds)
+      }
+      materialized = remat
+    }
+  }
+
+  return {
+    ...materialized,
+    unavailableIds: requiredIds.filter(id => !rows.some(row => row.id === id)),
+    sources,
+    pages: pages.length,
+    pager: CONTEXT_PAGER_VERSION,
+    activeConflicts,
+    staleReceipts: staleReceiptIds,
+    compactionOmissions,
+    epistemicCounts,
+  }
 }

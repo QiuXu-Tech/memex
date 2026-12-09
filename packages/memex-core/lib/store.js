@@ -19,6 +19,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
 import { chooseEvidencePlan, DEFAULT_PLAN_CALIBRATION } from './evidence-query-plan.js'
+import { normalizeEpistemicProvenance } from './epistemic-contract.js'
 import { recoverOnOpen, withFileTransaction } from './file-transactions.js'
 import { acquireStoreLease, storeCoordinationRoot } from './store-lease.js'
 import {
@@ -659,6 +660,7 @@ export class LocalStoreCore {
     const workspaceKey = String(input.workspaceKey ?? 'global')
     const provenance = input.provenance !== null && typeof input.provenance === 'object' && !Array.isArray(input.provenance) ? { ...input.provenance } : {}
     if (provenance.evidence !== undefined && !deferEvidenceValidation) provenance.evidence = normalizeMemoryEvidence(provenance.evidence)
+    if (provenance.epistemicStatus !== undefined) Object.assign(provenance, normalizeEpistemicProvenance(provenance))
     const now = Date.now()
     return {
       id: typeof input.id === 'string' && input.id.length > 0 ? input.id : `mem_${randomUUID().replace(/-/g, '').slice(0, 10)}`,
