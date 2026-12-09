@@ -103,16 +103,31 @@ export function validateProjectCoordinationInput({
 /**
  * Find active (non-superseded) L3 records sharing the same `coordination.topicKey`.
  */
+const COORD_STMT_CACHE = new WeakMap()
+
+function cachedStmt(db, sql) {
+  let map = COORD_STMT_CACHE.get(db)
+  if (!map) {
+    map = new Map()
+    COORD_STMT_CACHE.set(db, map)
+  }
+  let stmt = map.get(sql)
+  if (!stmt) {
+    stmt = db.prepare(sql)
+    map.set(sql, stmt)
+  }
+  return stmt
+}
+
 export function findActiveTopicRecords(store, { workspaceKey, topicKey }) {
   if (!topicKey) return []
   const db = store.database()
-  const rows = db.prepare(`
+  const rows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
       AND status != 'superseded'
-      AND json_valid(provenance_json)
-      AND json_extract(provenance_json, '$.coordination.topicKey') = ?
+      AND (CASE WHEN json_valid(provenance_json) THEN json_extract(provenance_json, '$.coordination.topicKey') ELSE NULL END) = ?
     ORDER BY revision ASC
   `).all(workspaceKey, topicKey)
   return rows.map((row) => store.cardFromRow(row))
@@ -330,7 +345,7 @@ export function syncProjectDelta(store, {
     throw new TypeError('memory: sinceRevision must be a non-negative integer')
   }
   const db = store.database()
-  const maxRow = db.prepare(`
+  const maxRow = cachedStmt(db, `
     SELECT COALESCE(MAX(revision), 0) AS maxRev
     FROM records
     WHERE workspace_key = ? AND scope = 'workspace'
@@ -338,7 +353,7 @@ export function syncProjectDelta(store, {
   const cursorRevision = Number(maxRow?.maxRev ?? 0)
 
   const clampedLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)))
-  const rawRows = db.prepare(`
+  const rawRows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
@@ -386,7 +401,7 @@ export function syncProjectDelta(store, {
   }
 
   // Also scan any currently unresolved active conflicts across L3 even if one side preceded sinceRevision
-  const conflictRows = db.prepare(`
+  const conflictRows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
