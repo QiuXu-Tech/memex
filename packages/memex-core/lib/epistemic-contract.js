@@ -8,9 +8,9 @@
  *
  * @module @qiuxu/memex-core/epistemic-contract
  */
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
+import { sha256FileSync } from './runtime-primitives.js'
 
 export const EPISTEMIC_STATUSES = Object.freeze([
   'verified_receipt',
@@ -25,10 +25,6 @@ export const CONSTRAINT_KINDS = Object.freeze([
   'rejected_option',
   'boundary',
 ])
-
-function sha256Buffer(buf) {
-  return createHash('sha256').update(buf).digest('hex')
-}
 
 /**
  * Resolve the current Git HEAD commit SHA for `cwd` using pure filesystem reads
@@ -183,7 +179,7 @@ export function evaluateWorktreeFreshness(record, worktree = {}) {
         if (!existsSync(target) || !statSync(target).isFile()) {
           entry = { missing: true, actualSha: null }
         } else {
-          entry = { missing: false, actualSha: sha256Buffer(readFileSync(target)) }
+          entry = { missing: false, actualSha: sha256FileSync(target) }
         }
         if (cache) cache.set(target, entry)
       }

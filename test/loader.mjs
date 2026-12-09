@@ -12,11 +12,12 @@
  * `shortCircuit: true` tells Node not to continue resolution after a redirect.
  */
 
-/** Map bare specifier -> stub module URL. */
 /** Map `@qiuxu/memex-*` package names to their source entries. */
 const LOCAL_PACKAGES = {
   '@qiuxu/memex': new URL('../packages/memex/index.js', import.meta.url).href,
   '@qiuxu/memex-core': new URL('../packages/memex-core/index.js', import.meta.url).href,
+  '@qiuxu/memex-core/runtime-primitives': new URL('../packages/memex-core/lib/runtime-primitives.js', import.meta.url).href,
+  '@qiuxu/memex-core/adapter-config': new URL('../packages/memex-core/lib/adapter-config.js', import.meta.url).href,
   '@qiuxu/memex-core/store': new URL('../packages/memex-core/lib/store.js', import.meta.url).href,
   '@qiuxu/memex-core/model-profiles': new URL('../packages/memex-core/lib/model-profiles.js', import.meta.url).href,
   '@qiuxu/memex-core/manual': new URL('../packages/memex-core/lib/manual.js', import.meta.url).href,
@@ -67,6 +68,13 @@ const BUNDLE_RUNTIME = {
   '@qiuxu/memex-compress': 'memory-compress',
 }
 
+const BUNDLE_SUBPATHS = {
+  '@qiuxu/memex-core/context-pager': 'memory-core/lib/context-pager.js',
+  '@qiuxu/memex-core/context-materializer': 'memory-core/lib/context-materializer.js',
+  '@qiuxu/memex-core/runtime-primitives': 'memory-core/lib/runtime-primitives.js',
+  '@qiuxu/memex-core/adapter-config': 'memory-core/lib/adapter-config.js',
+}
+
 const STUBS = {
   '@deepseek-ai/cordis': new URL('./stubs/cordis.mjs', import.meta.url).href,
   '@deepseek-ai/schemastery': new URL('./stubs/schemastery.mjs', import.meta.url).href,
@@ -88,7 +96,7 @@ export async function resolve(specifier, context, nextResolve) {
   // emitted from inside the generated bundle must resolve to those copies
   // (not to the workspace source packages), mirroring the published bundle.
   const parent = String(context.parentURL ?? '')
-  const subpathRuntime = specifier === '@qiuxu/memex-core/context-pager' ? 'memory-core/lib/context-pager.js' : specifier === '@qiuxu/memex-core/context-materializer' ? 'memory-core/lib/context-materializer.js' : undefined
+  const subpathRuntime = BUNDLE_SUBPATHS[specifier]
   if (subpathRuntime !== undefined && parent.includes('/packages/memex/modules/')) {
     return { url: new URL(`../packages/memex/modules/${subpathRuntime}`, import.meta.url).href, format: 'module', shortCircuit: true }
   }

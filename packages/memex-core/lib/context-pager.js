@@ -9,7 +9,7 @@
  * events, falls back to the rendered record body, or emits an explicit conflict
  * guard summarizing all competing sides when budget cannot fit every full body.
  */
-import { createHash } from 'node:crypto'
+import { prepareCachedStatement, sha256Hex } from './runtime-primitives.js'
 import { materializeContext, resolveContextVariant } from './context-materializer.js'
 import { eventsToMaterializerPages } from './context-events.js'
 import {
@@ -95,7 +95,7 @@ export function materializeStoreContext(input = {}) {
   if (!noVisibleScopes && typeof store.database === 'function' && typeof store.cardFromRow === 'function' && input.workspaceKey !== undefined) {
     const allowWorkspace = !Array.isArray(input.scopes) || input.scopes.includes('workspace')
     const allowSession = (!Array.isArray(input.scopes) || input.scopes.includes('session')) && typeof input.sessionId === 'string' && input.sessionId.length > 0
-    const rawLedgerRows = store.database().prepare(`
+    const rawLedgerRows = prepareCachedStatement(store.database(), `
       SELECT * FROM records
       WHERE workspace_key = ?
         AND status != 'superseded'
@@ -111,7 +111,7 @@ export function materializeStoreContext(input = {}) {
         )
       ORDER BY created_at ASC
       LIMIT 256
-    `).all(input.workspaceKey, allowWorkspace ? 1 : 0, allowSession ? 1 : 0, input.sessionId ?? '')
+    `, 64).all(input.workspaceKey, allowWorkspace ? 1 : 0, allowSession ? 1 : 0, input.sessionId ?? '')
     ledgerAndReceiptRows = rawLedgerRows
       .map((r) => store.cardFromRow(r))
       .filter((card) => (input.kind === undefined || card.kind === input.kind))
@@ -138,7 +138,7 @@ export function materializeStoreContext(input = {}) {
     for (let i = 0; i < rows.length; i += chunkSize) {
       const slice = rows.slice(i, i + chunkSize)
       const placeholders = slice.map(() => '?').join(',')
-      const cntRows = db.prepare(`SELECT record_id, COUNT(*) AS cnt FROM context_events WHERE record_id IN (${placeholders}) GROUP BY record_id`).all(...slice.map((r) => r.id))
+      const cntRows = prepareCachedStatement(db, `SELECT record_id, COUNT(*) AS cnt FROM context_events WHERE record_id IN (${placeholders}) GROUP BY record_id`, 64).all(...slice.map((r) => r.id))
       for (const cr of cntRows) {
         if (Number(cr.cnt) > 0) eventCountByRecord.set(cr.record_id, Number(cr.cnt))
       }
@@ -397,7 +397,7 @@ export function materializeStoreContext(input = {}) {
       if (kept.length > 0) {
         const anchorBlock = kept.join('\n\n')
         leadingAnchorChars = Buffer.byteLength(anchorBlock, 'utf8')
-        leadingAnchorHash = createHash('sha256').update(anchorBlock, 'utf8').digest('hex').slice(0, 16)
+        leadingAnchorHash = sha256Hex(anchorBlock).slice(0, 16)
       }
     }
   }

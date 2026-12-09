@@ -8,7 +8,7 @@
  *
  * @module @qiuxu/memex-command/commands
  */
-import { memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
+import { buildColdCompressionEntry, isMemoryRecordVisible, memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
 
 /** Command description lines shown by the command palette. */
 const DESCRIPTIONS = {
@@ -71,11 +71,7 @@ function levelLabel(levels) {
  */
 async function visibleRecord(memory, scope, levels, id) {
   const record = await memory.get(id)
-  if (record === undefined) return undefined
-  if (record.workspaceKey !== scope.workspaceKey) return undefined
-  if (record.scope === 'workspace') return levels.l3 === true ? record : undefined
-  if (record.scope === 'session') return levels.l2 === true && record.sessionId === scope.sessionId ? record : undefined
-  return undefined
+  return isMemoryRecordVisible(record, { workspaceKey: scope.workspaceKey, sessionId: scope.sessionId, levels }) ? record : undefined
 }
 
 /**
@@ -172,17 +168,13 @@ export function registerMemoryCommands(ctx, memory) {
             const filter = { workspaceKey: scope.workspaceKey, scope: levelScope, ...levelScope === 'session' ? { sessionId: scope.sessionId } : {} }
             const result = await memory.compressCold({ ...filter, targetRatio, minAgeMs: 60 * 60 * 1000 })
             const after = await memory.facets(filter)
-            await memory.recordCompression({
+            await memory.recordCompression(buildColdCompressionEntry({
               sessionId: scope.sessionId,
               level: candidate,
-              strategy: 'cold',
               beforeHot: result.before.hot,
-              afterHot: Number(after.hotTokens ?? after.tokens) || 0,
-              coldMoved: result.coldMoved.length,
-              digests: 0,
-              llmCalls: 0,
-              errors: [],
-            })
+              afterHot: after.hotTokens ?? after.tokens,
+              coldMovedCount: result.coldMoved.length,
+            }))
             lines.push(`${candidate.toUpperCase()}: moved ${result.coldMoved.length} records cold, freed ${result.freedTokens} tokens (target ${result.targetTokens})`)
           }
           return { kind: 'success', text: `Compressed (lossless cold, target ${targetRatio}):\n${lines.join('\n')}` }

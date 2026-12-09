@@ -9,7 +9,7 @@
  *
  * @module @qiuxu/memex-core
  */
-import { createHash } from 'node:crypto'
+import { sha256Hex } from './lib/runtime-primitives.js'
 
 /** Source kind carried by every model-visible memory message this subsystem injects. */
 export const MEMORY_SOURCE_KIND = 'memory-recall'
@@ -153,30 +153,17 @@ export function containsSensitive(text) {
 /**
  * Derive the stable workspace key used to partition records.
  *
- * The key is derived from the session working directory, so every session in
- * one workspace shares a memory namespace, and two different checkouts never
- * do. A caller without a working directory falls back to its session id so it
- * still gets a private bucket instead of an error.
- *
  * @param {string | undefined} cwd - Working directory of the calling session.
  * @param {string | undefined} sessionId - Fallback identity for a session without a cwd.
- * @returns {string} A filesystem-safe 16-hex key, or `'global'` for the shared namespace.
+ * @returns {string} A filesystem-safe 16-hex key.
  */
 export function memoryWorkspaceKey(cwd, sessionId) {
   const source = typeof cwd === 'string' && cwd.length > 0 ? `cwd:${cwd}` : `session:${sessionId ?? ''}`
-  return createHash('sha256').update(source).digest('hex').slice(0, 16)
+  return sha256Hex(source).slice(0, 16)
 }
 
 /**
  * Create and freeze a model-visible memory message.
- *
- * Memory messages are ordinary user-role messages carrying the
- * {@link MEMORY_SOURCE_KIND} source, so the session log, replay and forks keep
- * working without a new event type. The source payload records which records
- * were shown and why, which makes replay auditable.
- *
- * This helper is the seam-level message shape; the checkpoint policy builds its
- * messages through it so every injected memory message stays identical.
  *
  * @param {object} input - Message input.
  * @param {'checkpoint' | 'catalog' | 'recall' | 'l1-eviction' | 'capacity-notice'} input.form - Which surface this message is.
@@ -189,7 +176,7 @@ export function memoryMessage(input) {
     throw new TypeError('memory message requires non-empty text')
   }
   return Object.freeze({
-    id: `msg_${createHash('sha256').update(`${input.form}\u0000${input.text}\u0000${Date.now()}\u0000${Math.random()}`).digest('hex').slice(0, 20)}`,
+    id: `msg_${sha256Hex(`${input.form}\u0000${input.text}\u0000${Date.now()}\u0000${Math.random()}`).slice(0, 20)}`,
     role: 'user',
     content: Object.freeze([Object.freeze({ type: 'text', text: input.text })]),
     source: Object.freeze({
@@ -213,11 +200,6 @@ const QUERY_STOPWORDS = new Set([
 
 /**
  * Extract bounded, retrieval-oriented terms from a natural-language query.
- *
- * Long natural-language messages are poor full-text queries (especially CJK,
- * where a whole sentence is one huge token), so the store searches over
- * extracted terms instead: latin identifiers, quoted spans, and CJK n-grams.
- * The same helper drives auto-recall so all retrieval paths agree.
  *
  * @param {string} text - Raw query or user message.
  * @param {number} [maxTerms] - Term budget (default 20).
@@ -256,11 +238,6 @@ export function memoryQueryTerms(text, maxTerms = 20) {
 
 /**
  * Default retrieval rerank weights (see store.search).
- *
- * Profiles may override individual weights to tune ranking for a model family:
- * e.g. CJK-heavy models boost the cold `abstract` field, tool-oriented models
- * boost `useWhen`, long-context models damp `recency`. The store merges these
- * with `query.rerank`.
  */
 export const DEFAULT_RERANK_WEIGHTS = Object.freeze({
   title: 3,
@@ -292,7 +269,91 @@ export function clipText(text, max, marker = '…') {
 
 /** A stable id for an archived compaction; retrying the same compaction never creates a duplicate. */
 export function archiveRecordId(sessionId, compactionId) {
-  return `mem_${createHash('sha256').update(`${sessionId}\u0000${compactionId}`).digest('hex').slice(0, 10)}`
+  return `mem_${sha256Hex(`${sessionId}\u0000${compactionId}`).slice(0, 10)}`
+}
+
+/**
+ * Whether one record belongs to the caller's enabled extra-context levels.
+ * @param {object | null | undefined} record - Candidate memory record.
+ * @param {{workspaceKey?: string, sessionId?: string, levels?: {l2?: boolean, l3?: boolean}}} [context] - Caller visibility context.
+ * @returns {boolean} True when the record is visible to this caller.
+ */
+export function isMemoryRecordVisible(record, context = {}) {
+  if (record === undefined || record === null || typeof record !== 'object') return false
+  const { workspaceKey, sessionId, levels } = context ?? {}
+  if (typeof workspaceKey !== 'string' || workspaceKey.length === 0 || record.workspaceKey !== workspaceKey) return false
+  if (record.scope === 'workspace') return levels?.l3 === true
+  if (record.scope === 'session') {
+    return levels?.l2 === true && typeof sessionId === 'string' && sessionId.length > 0 && record.sessionId === sessionId
+  }
+  return false
+}
+
+/**
+ * Resolve a 1-based source event index into `record.provenance.shadowedSeqs`.
+ * @param {object | null | undefined} record - Archived compaction record.
+ * @param {number} eventIndex - 1-based source event index.
+ * @returns {number} Stored canonical event sequence.
+ */
+export function resolveArchivedEventSequence(record, eventIndex) {
+  const seqs = record?.provenance?.shadowedSeqs
+  if (!Number.isSafeInteger(eventIndex) || eventIndex < 1 || !Array.isArray(seqs) || eventIndex > seqs.length) {
+    throw new Error('memory_open: source event index is unavailable')
+  }
+  const sequence = seqs[eventIndex - 1]
+  if (!Number.isSafeInteger(sequence)) {
+    throw new Error('memory_open: source event index is unavailable')
+  }
+  return sequence
+}
+
+/**
+ * Select the canonical context event carrying an original `rawEvent` attachment.
+ * @param {object[] | null | undefined} events - Candidate context events for a sequence.
+ * @returns {object} Matching canonical context event.
+ */
+export function requireRawSourceContextEvent(events) {
+  const event = Array.isArray(events)
+    ? events.find((item) => Array.isArray(item?.attachments) && item.attachments.some((part) => part?.rawEvent !== undefined))
+    : undefined
+  if (event === undefined) throw new Error('memory_open: raw source event is unavailable')
+  return event
+}
+
+/**
+ * Build a normalized `recordCompression` entry for a lossless cold-tier spill.
+ * @param {{sessionId?: string, level?: 'l2'|'l3'|'', scope?: 'session'|'workspace', beforeHot?: number, afterHot?: number, coldMovedCount?: number}} [input] - Cold compression metrics.
+ * @returns {{sessionId: string, level: 'l2'|'l3', strategy: 'cold', beforeHot: number, afterHot: number, coldMoved: number, digests: 0, llmCalls: 0, errors: string[]}} Telemetry payload.
+ */
+export function buildColdCompressionEntry(input = {}) {
+  const { sessionId, level, scope, beforeHot, afterHot, coldMovedCount } = input ?? {}
+  let resolvedLevel
+  if (level !== undefined && level !== '') {
+    if (level !== 'l2' && level !== 'l3') {
+      throw new TypeError(`memory: invalid cold compression level "${String(level)}"`)
+    }
+    if (scope !== undefined && MEMORY_LEVEL_SCOPE[level] !== scope) {
+      throw new TypeError(`memory: cold compression level "${level}" conflicts with scope "${String(scope)}"`)
+    }
+    resolvedLevel = level
+  } else if (scope === 'session') {
+    resolvedLevel = 'l2'
+  } else if (scope === 'workspace') {
+    resolvedLevel = 'l3'
+  } else {
+    throw new TypeError('memory: cold compression entry requires level ("l2"|"l3") or scope ("session"|"workspace")')
+  }
+  return {
+    sessionId: typeof sessionId === 'string' ? sessionId : '',
+    level: resolvedLevel,
+    strategy: 'cold',
+    beforeHot: Number(beforeHot) || 0,
+    afterHot: Number(afterHot) || 0,
+    coldMoved: Number(coldMovedCount) || 0,
+    digests: 0,
+    llmCalls: 0,
+    errors: [],
+  }
 }
 
 export * from './lib/context-events.js'

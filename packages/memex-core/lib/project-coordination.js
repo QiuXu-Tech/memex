@@ -11,10 +11,10 @@
  *
  * @module @qiuxu/memex-core/project-coordination
  */
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { containsSensitive } from '../index.js'
 import { EPISTEMIC_STATUSES, normalizeEpistemicProvenance } from './epistemic-contract.js'
+import { prepareCachedStatement, withExclusiveFileLockSync } from './runtime-primitives.js'
 
 export const PROJECT_COORDINATION_ROLES = Object.freeze([
   'project_goal',
@@ -105,21 +105,7 @@ export function validateProjectCoordinationInput({
 /**
  * Find active (non-superseded) L3 records sharing the same `coordination.topicKey`.
  */
-const COORD_STMT_CACHE = new WeakMap()
-
-function cachedStmt(db, sql) {
-  let map = COORD_STMT_CACHE.get(db)
-  if (!map) {
-    map = new Map()
-    COORD_STMT_CACHE.set(db, map)
-  }
-  let stmt = map.get(sql)
-  if (!stmt) {
-    stmt = db.prepare(sql)
-    map.set(sql, stmt)
-  }
-  return stmt
-}
+const cachedStmt = (db, sql) => prepareCachedStatement(db, sql, 64)
 
 export function findActiveTopicRecords(store, { workspaceKey, topicKey }) {
   if (!topicKey) return []
@@ -537,39 +523,9 @@ export function syncProjectDelta(store, {
   }
 }
 
-const CLAIM_SLEEP = new Int32Array(new SharedArrayBuffer(4))
-
 function withWorkspaceClaimLock(root, workspaceKey, fn) {
-  const dir = join(root, 'sessions', String(workspaceKey))
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const lockPath = join(dir, 'l3-handoff-claim.lock')
-  const deadline = Date.now() + 3000
-  let fd = null
-  while (fd === null) {
-    try {
-      fd = openSync(lockPath, 'wx', 0o600)
-      writeFileSync(fd, `${process.pid}\n`)
-    } catch (err) {
-      if (err?.code !== 'EEXIST') throw err
-      try {
-        if (Date.now() - statSync(lockPath).mtimeMs > 5000) {
-          rmSync(lockPath, { force: true })
-          continue
-        }
-      } catch {}
-      if (Date.now() >= deadline) {
-        rmSync(lockPath, { force: true })
-        continue
-      }
-      Atomics.wait(CLAIM_SLEEP, 0, 0, 4)
-    }
-  }
-  try {
-    return fn()
-  } finally {
-    try { closeSync(fd) } catch {}
-    rmSync(lockPath, { force: true })
-  }
+  const lockPath = join(root, 'sessions', String(workspaceKey), 'l3-handoff-claim.lock')
+  return withExclusiveFileLockSync(lockPath, fn, { timeoutMs: 3000, staleMs: 5000, pollMs: 4 })
 }
 
 /**

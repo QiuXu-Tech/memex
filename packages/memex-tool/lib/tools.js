@@ -10,7 +10,7 @@
  * @module @qiuxu/memex-tool/tools
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { contextEventPage, sliceContextText, memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey, memoryEvidenceLabel, MEMORY_KINDS, MEMORY_STATUSES } from '@qiuxu/memex-seam'
+import { contextEventPage, sliceContextText, isMemoryRecordVisible, memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey, memoryEvidenceLabel, requireRawSourceContextEvent, resolveArchivedEventSequence, MEMORY_KINDS, MEMORY_STATUSES } from '@qiuxu/memex-seam'
 
 /** Stable, bounded guidance shown in every request. */
 export const MEMORY_MANUAL = `## Memory
@@ -162,20 +162,15 @@ export function registerMemoryTools(ctx, memory, config = {}) {
       const state = await levelsOf(memory, exec)
       if (state.off) return OFF_TEXT
       const record = await memory.get(args.id)
-      const visible = record !== undefined
-        && record.workspaceKey === state.filter.workspaceKey
-        && ((record.scope === 'workspace' && state.levels.l3 === true)
-          || (record.scope === 'session' && state.levels.l2 === true && record.sessionId === state.filter.sessionId))
-      if (!visible) return `No memory record with id "${args.id}" in ${levelLabel(state.levels)}. Use memory_search to find valid ids.`
+      if (!isMemoryRecordVisible(record, { workspaceKey: state.filter.workspaceKey, sessionId: state.filter.sessionId, levels: state.levels })) {
+        return `No memory record with id "${args.id}" in ${levelLabel(state.levels)}. Use memory_search to find valid ids.`
+      }
       await memory.markRead([record.id])
       const charCap = Math.min(Math.max(Number.isInteger(args.maxChars) ? args.maxChars : 30000, 2000), 60000)
       const charOffset = args.charOffset ?? 0
       if (args.eventIndex !== undefined) {
-        const seqs = record.provenance?.shadowedSeqs
-        if (!Number.isSafeInteger(args.eventIndex) || args.eventIndex < 1 || !Array.isArray(seqs) || args.eventIndex > seqs.length) throw new Error('memory_open: source event index is unavailable')
-        const events = await memory.listContextEvents(record.id, { sequence: seqs[args.eventIndex - 1] })
-        const event = events.find((item) => item.attachments.some((part) => part?.rawEvent !== undefined))
-        if (event === undefined) throw new Error('memory_open: raw source event is unavailable')
+        const sequence = resolveArchivedEventSequence(record, args.eventIndex)
+        const event = requireRawSourceContextEvent(await memory.listContextEvents(record.id, { sequence }))
         return JSON.stringify(contextEventPage(record, event, args.eventIndex, { charOffset, maxChars: charCap, maxOutputChars: maxInline() }))
       }
       const lines = String(record.body ?? '').split('\n')
@@ -338,11 +333,9 @@ export function registerMemoryTools(ctx, memory, config = {}) {
       const state = await levelsOf(memory, exec)
       if (state.off) return OFF_TEXT
       const record = await memory.get(args.id)
-      const visible = record !== undefined
-        && record.workspaceKey === state.filter.workspaceKey
-        && ((record.scope === 'workspace' && state.levels.l3 === true)
-          || (record.scope === 'session' && state.levels.l2 === true && record.sessionId === state.filter.sessionId))
-      if (!visible) return `No memory record with id "${args.id}" in ${levelLabel(state.levels)}.`
+      if (!isMemoryRecordVisible(record, { workspaceKey: state.filter.workspaceKey, sessionId: state.filter.sessionId, levels: state.levels })) {
+        return `No memory record with id "${args.id}" in ${levelLabel(state.levels)}.`
+      }
       if (record.cold !== true) return `Record ${args.id} is already hot; nothing to restore.`
       const restored = await memory.restoreCold(args.id)
       return `Restored ${args.id} "${restored.title}" back into the hot pool (~${restored.tokens} tokens).`
