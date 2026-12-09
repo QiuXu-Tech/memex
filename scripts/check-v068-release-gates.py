@@ -18,6 +18,21 @@ TARGET_RELEASE = "v0.68.0"
 VALID_MODES = ("offline_ci", "full_release")
 VALID_SCALE_100M_PRESETS = ("100m", "200m")
 VALID_STATISTICAL_UNITS = ("task", "project", "project_family")
+PROJECT_COLLABORATION_UNITS = ("project", "project_family")
+VALID_GOAL_IDS = (
+    "goal_1_compaction_continuity",
+    "goal_2_build_grounding",
+    "goal_3_project_collaboration",
+)
+FORBIDDEN_COST_SCOPES = (
+    "fastest_conversation_only",
+    "single_conversation_only",
+    "winner_only",
+)
+ALLOWED_COLLABORATION_COST_SCOPES = (
+    "all_project_conversations",
+    "all_conversations",
+)
 REQUIRED_THREE_ARMS = (
     "A_host_native_compaction",
     "B_session_l2_extra_context",
@@ -97,10 +112,20 @@ def _collect_checkpoint_values(checkpoint: dict[str, Any], key: str) -> list[Any
 def _collect_goal2_values(offline_receipt: dict[str, Any], key: str) -> list[Any]:
     values: list[Any] = []
     ctx = offline_receipt.get("contextMechanisms")
-    excluded_subkeys = {"baseline", "hostNativeBaseline", "compactionContinuity", "projectCoordination", "componentPerformance"}
+    excluded_subkeys = {
+        "baseline",
+        "hostNativeBaseline",
+        "compactionContinuity",
+        "projectCoordination",
+        "componentPerformance",
+        "metricAudit",
+    }
     if isinstance(ctx, dict):
         if key in ctx:
             values.append(ctx[key])
+        metric_audit = ctx.get("metricAudit")
+        if isinstance(metric_audit, dict) and isinstance(metric_audit.get(key), dict) and "rate" in metric_audit[key]:
+            values.append(metric_audit[key]["rate"])
         for subkey, subval in ctx.items():
             if subkey not in excluded_subkeys and isinstance(subval, dict) and key in subval:
                 values.append(subval[key])
@@ -388,8 +413,10 @@ def _extract_present_arms(receipt: dict[str, Any], tg: dict[str, Any]) -> list[s
                     found.add(arm)
         elif isinstance(box, list):
             for item in box:
-                if isinstance(item, str) and item in REQUIRED_THREE_ARMS and isinstance(tg.get("byArm"), dict) and item in tg["byArm"]:
-                    found.add(item)
+                if isinstance(item, str) and item in REQUIRED_THREE_ARMS:
+                    by_arm = tg.get("byArm")
+                    if not isinstance(by_arm, dict) or item in by_arm:
+                        found.add(item)
                 elif isinstance(item, dict) and (item.get("arm") or item.get("id") or item.get("name")) in REQUIRED_THREE_ARMS:
                     found.add(str(item.get("arm") or item.get("id") or item.get("name")))
     return [arm for arm in REQUIRED_THREE_ARMS if arm in found]
@@ -417,6 +444,7 @@ def _evaluate_cg5(receipt: dict[str, Any] | None) -> dict[str, Any]:
     counts_ok = (
         _is_strict_int(reg_n) and _is_strict_int(comp_n) and _is_strict_int(fail_n)
         and reg_n > 0 and comp_n >= 0 and fail_n >= 0 and (comp_n + fail_n == reg_n)
+        and tg.get("excludedFailedUnits") is not True
     )
     present = _extract_present_arms(receipt, tg)
     missing = [a for a in REQUIRED_THREE_ARMS if a not in present]
@@ -425,8 +453,74 @@ def _evaluate_cg5(receipt: dict[str, Any] | None) -> dict[str, Any]:
     _record_check(checks, failures, "threeArmReceipt.taskLevelImprovementClaimed", _is_strict_bool(claim) and claim is True, claim, "is True")
     _record_check(checks, failures, "threeArmReceipt.taskGoals", isinstance(raw_tg, dict), "dict" if isinstance(raw_tg, dict) else raw_tg, "dict")
     _record_check(checks, failures, "threeArmReceipt.taskGoals.statisticalUnit", isinstance(unit, str) and unit in VALID_STATISTICAL_UNITS, unit, f"in {VALID_STATISTICAL_UNITS!r}")
-    _record_check(checks, failures, "threeArmReceipt.sampleAccounting", counts_ok, {"registeredN": reg_n, "completedN": comp_n, "failedOrTimedOutN": fail_n}, "completedN + failedOrTimedOutN == registeredN > 0")
+    _record_check(checks, failures, "threeArmReceipt.sampleAccounting", counts_ok, {"registeredN": reg_n, "completedN": comp_n, "failedOrTimedOutN": fail_n, "excludedFailedUnits": tg.get("excludedFailedUnits")}, "completedN + failedOrTimedOutN == registeredN > 0 and not excludedFailedUnits")
     _record_check(checks, failures, "threeArmReceipt.requiredArms", not missing, present, f"all of {list(REQUIRED_THREE_ARMS)!r}", f"missing: {missing}" if missing else None)
+
+    # MR-08: Validate evaluatedGoals (defaulting to all 3 goals for frozen_three_arm_acceptance)
+    raw_goals = tg.get("evaluatedGoals")
+    if raw_goals is None:
+        evaluated_goals = list(VALID_GOAL_IDS)
+        goals_valid = True
+    else:
+        goals_valid = (
+            isinstance(raw_goals, list)
+            and len(raw_goals) > 0
+            and len(set(raw_goals)) == len(raw_goals)
+            and all(isinstance(g, str) and g in VALID_GOAL_IDS for g in raw_goals)
+        )
+        evaluated_goals = list(raw_goals) if goals_valid else []
+        _record_check(checks, failures, "threeArmReceipt.taskGoals.evaluatedGoals", goals_valid, raw_goals, f"non-empty unique subset of {VALID_GOAL_IDS!r}")
+
+    if "goal_3_project_collaboration" in evaluated_goals:
+        _record_check(
+            checks,
+            failures,
+            "threeArmReceipt.goal3ProjectStatisticalUnit",
+            isinstance(unit, str) and unit in PROJECT_COLLABORATION_UNITS,
+            unit,
+            f"in {PROJECT_COLLABORATION_UNITS!r} for goal_3_project_collaboration",
+        )
+
+    # MR-08: Reject disabled unified quality floor or single-conversation cherry-picked cost accounting
+    if "unifiedQualityGateRequired" in tg:
+        uqg = tg.get("unifiedQualityGateRequired")
+        _record_check(checks, failures, "threeArmReceipt.unifiedQualityGateRequired", _is_strict_bool(uqg) and uqg is True, uqg, "is True")
+    if "unifiedQualityFloorMet" in tg:
+        uqf = tg.get("unifiedQualityFloorMet")
+        _record_check(checks, failures, "threeArmReceipt.unifiedQualityFloorMet", _is_strict_bool(uqf) and uqf is True, uqf, "is True")
+    if "qualityGate" in tg:
+        qg = tg.get("qualityGate")
+        qg_ok = (
+            isinstance(qg, dict)
+            and qg.get("enforced") is not False
+            and qg.get("unifiedQualityGateRequired") is not False
+            and qg.get("passed") is not False
+            and qg.get("unifiedQualityFloorMet") is not False
+        )
+        _record_check(checks, failures, "threeArmReceipt.qualityGate", qg_ok, qg, "enforced and passed")
+
+    if "allConversationsCostAggregated" in tg:
+        aca = tg.get("allConversationsCostAggregated")
+        _record_check(checks, failures, "threeArmReceipt.allConversationsCostAggregated", _is_strict_bool(aca) and aca is True, aca, "is True")
+    if "costAccounting" in tg:
+        ca = tg.get("costAccounting")
+        scope = ca.get("aggregationScope") if isinstance(ca, dict) else None
+        scope_ok = (
+            scope is None
+            or (
+                scope not in FORBIDDEN_COST_SCOPES
+                and ("goal_3_project_collaboration" not in evaluated_goals or scope in ALLOWED_COLLABORATION_COST_SCOPES)
+            )
+        )
+        ca_ok = (
+            isinstance(ca, dict)
+            and scope_ok
+            and ca.get("allConversationsCostAggregated") is not False
+            and ca.get("includeAllConversations") is not False
+            and ca.get("excludedFailedUnits") is not True
+            and ca.get("includeFailedUnits") is not False
+        )
+        _record_check(checks, failures, "threeArmReceipt.costAccounting", ca_ok, ca, "all conversations aggregated & failed units retained")
 
     st = receipt.get("status") or tg.get("status")
     if st is not None:
