@@ -2,19 +2,20 @@
  * Project-shared (`L3`) multi-conversation coordination contract:
  *   1. Structured L2 -> L3 promotion guard (blocks sensitive spans & prevents
  *      unverified hypotheses from masquerading as confirmed L3 contracts/milestones)
- *   2. Optimistic `topicKey` supersession & concurrent divergence detection
- *      (prevents silent stale overwrites across parallel conversations)
- *   3. Millisecond `sinceRevision` incremental delta feed (`syncProjectDelta`)
+ *   2. Operation-atomic optimistic `topicKey` supersession & concurrent
+ *      divergence detection / conflict resolution (`store.transactRecords`)
+ *   3. Snapshot-consistent `(revision, id)` composite-cursor incremental delta
+ *      feed (`syncProjectDelta`, `current_state_convergence`)
+ *   4. Transaction-level CAS handoff claiming (`claimProjectHandoff`)
  *
  * Grounded in `docs/context-goals.zh-CN.md` §4 (Goal 3: multi-conversation
  * project collaboration efficiency).
  *
  * @module @qiuxu/memex-core/project-coordination
  */
-import { join } from 'node:path'
 import { containsSensitive } from '../index.js'
 import { EPISTEMIC_STATUSES, normalizeEpistemicProvenance } from './epistemic-contract.js'
-import { prepareCachedStatement, withExclusiveFileLockSync } from './runtime-primitives.js'
+import { prepareCachedStatement, sha256Hex } from './runtime-primitives.js'
 
 export const PROJECT_COORDINATION_ROLES = Object.freeze([
   'project_goal',
@@ -102,11 +103,11 @@ export function validateProjectCoordinationInput({
   }
 }
 
+const cachedStmt = (db, sql) => prepareCachedStatement(db, sql, 64)
+
 /**
  * Find active (non-superseded) L3 records sharing the same `coordination.topicKey`.
  */
-const cachedStmt = (db, sql) => prepareCachedStatement(db, sql, 64)
-
 export function findActiveTopicRecords(store, { workspaceKey, topicKey }) {
   if (!topicKey) return []
   const db = store.database()
@@ -116,47 +117,24 @@ export function findActiveTopicRecords(store, { workspaceKey, topicKey }) {
       AND scope = 'workspace'
       AND status != 'superseded'
       AND (CASE WHEN json_valid(provenance_json) THEN json_extract(provenance_json, '$.coordination.topicKey') ELSE NULL END) = ?
-    ORDER BY revision ASC
+    ORDER BY revision ASC, id ASC
   `).all(workspaceKey, topicKey)
   return rows.map((row) => store.cardFromRow(row))
 }
 
-/**
- * Write a structured L3 project-shared record with optimistic `topicKey`
- * supersession and concurrent divergence detection across conversations.
- */
-export function writeProjectSharedRecord(engine, {
+function executeProjectPublishInTx(engine, tx, validated, {
   id,
-  projectRole,
-  topicKey,
   contractVersion,
-  modulePaths,
   title,
   summary,
   useWhen,
   body,
-  epistemicStatus,
-  receipt,
   evidence,
   supersedes = [],
   expectedTopicRevision,
-  onConflict = 'flag', // 'flag' | 'reject'
+  onConflict = 'flag',
   tags = {},
-} = {}) {
-  if (!engine?.scopes?.includes('workspace')) {
-    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
-  }
-  const validated = validateProjectCoordinationInput({
-    projectRole,
-    topicKey,
-    modulePaths,
-    authorSession: engine.sessionId,
-    epistemicStatus,
-    receipt,
-    body,
-    title,
-  })
-
+}) {
   const explicitSupersedes = Array.isArray(supersedes)
     ? supersedes.map(String).filter(Boolean)
     : (typeof supersedes === 'string' && supersedes ? [supersedes] : [])
@@ -167,14 +145,14 @@ export function writeProjectSharedRecord(engine, {
     : []
   const maxPeerRevision = activePeers.reduce((m, r) => Math.max(m, Number(r.revision ?? 0)), 0)
 
-  // Detect concurrent unsuperseded peers with differing content!
+  // Detect concurrent unsuperseded peers with differing content inside BEGIN IMMEDIATE!
   const unsupersededPeers = activePeers.filter((peer) => peer.id !== id && !supersedeSet.has(peer.id))
   const staleRevisionMismatch = expectedTopicRevision !== undefined && maxPeerRevision > Number(expectedTopicRevision)
 
   const normBody = String(body ?? '').trim()
   const divergingPeers = []
   for (const peer of unsupersededPeers) {
-    const fullPeer = engine.store.get(peer.id, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+    const fullPeer = tx.get(peer.id, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
     if (String(fullPeer?.body ?? '').trim() !== normBody) {
       divergingPeers.push(fullPeer ?? peer)
     }
@@ -191,28 +169,36 @@ export function writeProjectSharedRecord(engine, {
     throw err
   }
 
+  tx.faultPoint('after_check')
+
   // Mark explicitly superseded predecessors as 'superseded' when no stale revision mismatch blocked it
   const actuallySuperseded = []
+  const actuallySupersededSet = new Set()
   if (!staleRevisionMismatch) {
     for (const supId of supersedeSet) {
-      const target = engine.store.get(supId, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+      if (id && supId === id) continue
+      const target = tx.get(supId, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
       if (target && target.status !== 'superseded') {
-        engine.store.setStatus(supId, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+        tx.setStatus(supId, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
         actuallySuperseded.push(supId)
+        actuallySupersededSet.add(supId)
       }
     }
   }
 
+  tx.faultPoint('after_parent_supersede')
+
   const conflictPeerIds = hasConflict
     ? [...new Set([...divergingPeers.map((p) => p.id), ...(staleRevisionMismatch ? activePeers.map((p) => p.id) : [])])]
+        .filter((pid) => pid !== id && !actuallySupersededSet.has(pid))
     : []
 
   // Flag existing diverging peers so their authors & future materializations see both sides!
   if (conflictPeerIds.length > 0) {
     for (const pid of conflictPeerIds) {
-      const peerRec = engine.store.get(pid, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+      const peerRec = tx.get(pid, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
       if (peerRec && peerRec.status !== 'superseded') {
-        engine.store.write({
+        tx.write({
           ...peerRec,
           workspaceKey: engine.workspaceKey,
           workspace: engine.cwd,
@@ -222,13 +208,18 @@ export function writeProjectSharedRecord(engine, {
             conflictFlagged: true,
             conflictUnresolved: true,
           },
+        }, {
+          expectedPath: peerRec.path,
+          expectedRevision: peerRec.revision,
         })
       }
     }
   }
 
+  tx.faultPoint('after_conflict_flag')
+
   const kind = ROLE_DEFAULT_KIND[validated.projectRole] ?? 'decision'
-  const card = engine.store.write({
+  const card = tx.write({
     ...(id ? { id } : {}),
     workspaceKey: engine.workspaceKey,
     workspace: engine.cwd,
@@ -268,12 +259,13 @@ export function writeProjectSharedRecord(engine, {
     },
   })
 
+  tx.faultPoint('after_new_record_write')
+
   // R7: Detect cross-topic overlapping modulePaths on active interface_contracts
   const overlappingModuleContracts = []
   if (validated.projectRole === 'interface_contract' && validated.modulePaths.length > 0) {
     const myPathSet = new Set(validated.modulePaths)
-    const db = engine.store.database()
-    const otherContracts = cachedStmt(db, `
+    const otherContracts = cachedStmt(tx.db, `
       SELECT * FROM records
       WHERE workspace_key = ?
         AND scope = 'workspace'
@@ -312,10 +304,69 @@ export function writeProjectSharedRecord(engine, {
 }
 
 /**
- * Explicitly resolve a multi-branch L3 topic conflict (`v2a + v2b -> v3`).
- * Verifies that `resolvesRecordIds` covers ALL currently active records on
- * `topicKey` so no concurrent branch is silently left behind, marks all parent
- * branches `superseded`, and publishes the reconciled specification cleanly.
+ * Write a structured L3 project-shared record atomically with optimistic
+ * `topicKey` supersession and concurrent divergence detection across processes.
+ */
+export function writeProjectSharedRecord(engine, {
+  id,
+  projectRole,
+  topicKey,
+  contractVersion,
+  modulePaths,
+  title,
+  summary,
+  useWhen,
+  body,
+  epistemicStatus,
+  receipt,
+  evidence,
+  supersedes = [],
+  expectedTopicRevision,
+  onConflict = 'flag', // 'flag' | 'reject'
+  tags = {},
+  _faultHook,
+  _faultBeforeCommit,
+} = {}) {
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
+  }
+  if (onConflict !== 'flag' && onConflict !== 'reject') {
+    throw new TypeError(`memory: onConflict must be "flag" or "reject" (got "${onConflict}")`)
+  }
+  const validated = validateProjectCoordinationInput({
+    projectRole,
+    topicKey,
+    modulePaths,
+    authorSession: engine.sessionId,
+    epistemicStatus,
+    receipt,
+    body,
+    title,
+  })
+
+  return engine.store.transactRecords(
+    (tx) => executeProjectPublishInTx(engine, tx, validated, {
+      id,
+      contractVersion,
+      title,
+      summary,
+      useWhen,
+      body,
+      evidence,
+      supersedes,
+      expectedTopicRevision,
+      onConflict,
+      tags,
+    }),
+    { _faultHook, _faultBeforeCommit },
+  )
+}
+
+/**
+ * Atomically resolve a multi-branch L3 topic conflict (`v2a + v2b -> v3`).
+ * Re-reads active branches AFTER acquiring the SQLite `BEGIN IMMEDIATE` write
+ * transaction lock so a concurrently inserted 3rd branch can never be silently
+ * dropped or partially superseded.
  */
 export function resolveProjectConflict(engine, {
   topicKey,
@@ -329,6 +380,8 @@ export function resolveProjectConflict(engine, {
   body,
   epistemicStatus,
   receipt,
+  _faultHook,
+  _faultBeforeCommit,
 } = {}) {
   if (!engine?.scopes?.includes('workspace')) {
     throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
@@ -336,43 +389,58 @@ export function resolveProjectConflict(engine, {
   if (typeof topicKey !== 'string' || !topicKey.trim()) {
     throw new TypeError('memory: resolveProjectConflict requires a non-empty topicKey')
   }
-  const resolvedSet = new Set(Array.isArray(resolvesRecordIds) ? resolvesRecordIds.map(String).filter(Boolean) : [])
-  const activePeers = findActiveTopicRecords(engine.store, { workspaceKey: engine.workspaceKey, topicKey: topicKey.trim() })
-  if (activePeers.length === 0) {
-    throw new Error(`memory: no active L3 records found on topic "${topicKey}" to resolve`)
-  }
-  const missingPeers = activePeers.filter((p) => !resolvedSet.has(p.id)).map((p) => p.id)
-  if (missingPeers.length > 0) {
-    const err = new Error(`memory: incomplete conflict resolution on topic "${topicKey}"; missing active competing record(s): ${missingPeers.join(', ')}`)
-    err.code = 'MEMEX_INCOMPLETE_CONFLICT_RESOLUTION'
-    err.missingRecordIds = missingPeers
-    throw err
-  }
-  const maxPeerRevision = activePeers.reduce((m, r) => Math.max(m, Number(r.revision ?? 0)), 0)
-  const published = writeProjectSharedRecord(engine, {
+  const normTopic = topicKey.trim()
+  const validated = validateProjectCoordinationInput({
     projectRole,
-    topicKey: topicKey.trim(),
-    contractVersion,
+    topicKey: normTopic,
     modulePaths,
-    title,
-    summary,
-    useWhen,
-    body,
+    authorSession: engine.sessionId,
     epistemicStatus,
     receipt,
-    supersedes: activePeers.map((p) => p.id),
-    expectedTopicRevision: maxPeerRevision,
-    onConflict: 'reject',
+    body,
+    title,
   })
-  return {
-    ...published,
-    resolvedRecordIds: activePeers.map((p) => p.id),
-  }
+  const resolvedSet = new Set(Array.isArray(resolvesRecordIds) ? resolvesRecordIds.map(String).filter(Boolean) : [])
+
+  return engine.store.transactRecords((tx) => {
+    const activePeers = findActiveTopicRecords(engine.store, {
+      workspaceKey: engine.workspaceKey,
+      topicKey: normTopic,
+    })
+    if (activePeers.length === 0) {
+      throw new Error(`memory: no active L3 records found on topic "${topicKey}" to resolve`)
+    }
+    const missingPeers = activePeers.filter((p) => !resolvedSet.has(p.id)).map((p) => p.id)
+    if (missingPeers.length > 0) {
+      const err = new Error(`memory: incomplete conflict resolution on topic "${topicKey}"; missing active competing record(s): ${missingPeers.join(', ')}`)
+      err.code = 'MEMEX_INCOMPLETE_CONFLICT_RESOLUTION'
+      err.missingRecordIds = missingPeers
+      throw err
+    }
+    const maxPeerRevision = activePeers.reduce((m, r) => Math.max(m, Number(r.revision ?? 0)), 0)
+    const activeIds = activePeers.map((p) => p.id)
+    const published = executeProjectPublishInTx(engine, tx, validated, {
+      contractVersion,
+      title,
+      summary,
+      useWhen,
+      body,
+      supersedes: activeIds,
+      expectedTopicRevision: maxPeerRevision,
+      onConflict: 'reject',
+      tags: {},
+    })
+    return {
+      ...published,
+      resolvedRecordIds: activeIds,
+    }
+  }, { _faultHook, _faultBeforeCommit })
 }
 
 /**
  * Promote an existing `L2` (`scope: 'session'`) record into `L3`
- * (`scope: 'workspace'`) under explicit project role & epistemic validation.
+ * (`scope: 'workspace'`) atomically under explicit project role & epistemic
+ * validation.
  */
 export function promoteSessionRecordToProject(engine, {
   sourceRecordId,
@@ -383,66 +451,263 @@ export function promoteSessionRecordToProject(engine, {
   supersedes = [],
   expectedTopicRevision,
   onConflict = 'flag',
+  _faultHook,
+  _faultBeforeCommit,
 } = {}) {
-  const src = engine.store.get(sourceRecordId, engine.visibilityFilter())
-  if (!src) {
-    throw new Error(`memory: source record "${sourceRecordId}" not found in visible scope`)
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
   }
-  const res = writeProjectSharedRecord(engine, {
-    projectRole,
-    topicKey,
-    contractVersion,
-    modulePaths,
-    title: src.title,
-    summary: src.summary,
-    useWhen: src.useWhen,
-    body: src.body,
-    epistemicStatus: src.provenance?.epistemicStatus,
-    receipt: src.provenance?.receipt,
-    evidence: src.provenance?.evidence,
-    supersedes,
-    expectedTopicRevision,
-    onConflict,
-    tags: src.tags,
-  })
-  return {
-    ...res,
-    promotedFromSessionId: src.sessionId,
-    promotedFromRecordId: src.id,
+  if (onConflict !== 'flag' && onConflict !== 'reject') {
+    throw new TypeError(`memory: onConflict must be "flag" or "reject" (got "${onConflict}")`)
   }
+  return engine.store.transactRecords((tx) => {
+    const src = tx.get(sourceRecordId, engine.visibilityFilter())
+    if (!src) {
+      throw new Error(`memory: source record "${sourceRecordId}" not found in visible scope`)
+    }
+    const validated = validateProjectCoordinationInput({
+      projectRole,
+      topicKey,
+      modulePaths,
+      authorSession: engine.sessionId,
+      epistemicStatus: src.provenance?.epistemicStatus,
+      receipt: src.provenance?.receipt,
+      body: src.body,
+      title: src.title,
+    })
+    const published = executeProjectPublishInTx(engine, tx, validated, {
+      contractVersion,
+      title: src.title,
+      summary: src.summary,
+      useWhen: src.useWhen,
+      body: src.body,
+      evidence: src.provenance?.evidence,
+      supersedes,
+      expectedTopicRevision,
+      onConflict,
+      tags: src.tags,
+    })
+    return {
+      ...published,
+      promotedFromSessionId: src.sessionId,
+      promotedFromRecordId: src.id,
+    }
+  }, { _faultHook, _faultBeforeCommit })
+}
+
+function computeDeltaFilterSignature({ workspaceKey, excludeAuthorSession }) {
+  const normExclude = typeof excludeAuthorSession === 'string' && excludeAuthorSession.trim()
+    ? excludeAuthorSession.trim()
+    : null
+  return sha256Hex(JSON.stringify({
+    workspaceKey: String(workspaceKey ?? ''),
+    excludeAuthorSession: normExclude,
+  })).slice(0, 16)
+}
+
+function parseDeltaCursorInput(cursor) {
+  if (typeof cursor === 'string') {
+    const trimmed = cursor.trim()
+    if (!trimmed) {
+      const err = new TypeError('memory: cursor string must be non-empty')
+      err.code = 'MEMEX_INVALID_CURSOR'
+      throw err
+    }
+    let parsed
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      try {
+        parsed = JSON.parse(Buffer.from(trimmed, 'base64url').toString('utf8'))
+      } catch {
+        const err = new TypeError('memory: malformed delta cursor string')
+        err.code = 'MEMEX_INVALID_CURSOR'
+        throw err
+      }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const err = new TypeError('memory: decoded delta cursor must be an object')
+      err.code = 'MEMEX_INVALID_CURSOR'
+      throw err
+    }
+    return parsed
+  }
+  if (typeof cursor === 'object' && cursor !== null && !Array.isArray(cursor)) {
+    return cursor
+  }
+  const err = new TypeError('memory: cursor must be a cursor object, JSON/encoded string, or null')
+  err.code = 'MEMEX_INVALID_CURSOR'
+  throw err
 }
 
 /**
- * Millisecond incremental delta feed for multi-conversation `L3` coordination.
- * Returns all `scope = 'workspace'` changes with `revision > sinceRevision`,
- * grouped by project role and surfacing any active cross-conversation conflicts.
+ * Snapshot-consistent incremental delta feed for multi-conversation `L3`
+ * coordination (`semantics: "current_state_convergence"`).
+ *
+ * Uses a single SQLite `BEGIN DEFERRED ... COMMIT` read snapshot and composite
+ * `(revision, id)` ordering (`ORDER BY revision ASC, id ASC`) with `LIMIT + 1`
+ * lookahead so pagination never skips unreturned rows or stalls on filtered pages.
  */
 export function syncProjectDelta(store, {
   workspaceKey,
   sinceRevision = 0,
+  afterId,
+  cursor,
+  includeLegacyZeroRevision = false,
   excludeAuthorSession,
   limit = 100,
 } = {}) {
-  if (!Number.isSafeInteger(sinceRevision) || sinceRevision < 0) {
+  if (sinceRevision !== undefined && (!Number.isSafeInteger(sinceRevision) || sinceRevision < 0)) {
     throw new TypeError('memory: sinceRevision must be a non-negative integer')
   }
-  const db = store.database()
-  const maxRow = cachedStmt(db, `
-    SELECT COALESCE(MAX(revision), 0) AS maxRev
-    FROM records
-    WHERE workspace_key = ? AND scope = 'workspace'
-  `).get(workspaceKey)
-  const cursorRevision = Number(maxRow?.maxRev ?? 0)
+  if (afterId !== undefined && afterId !== null && typeof afterId !== 'string') {
+    throw new TypeError('memory: afterId must be a string')
+  }
+  if (includeLegacyZeroRevision !== undefined && typeof includeLegacyZeroRevision !== 'boolean') {
+    throw new TypeError('memory: includeLegacyZeroRevision must be a boolean')
+  }
+
+  const normExcludeAuthor = typeof excludeAuthorSession === 'string' && excludeAuthorSession.trim()
+    ? excludeAuthorSession.trim()
+    : undefined
+  const filterSignature = computeDeltaFilterSignature({
+    workspaceKey,
+    excludeAuthorSession: normExcludeAuthor,
+  })
+
+  let effSinceRev = sinceRevision ?? 0
+  let effAfterId = null
+  let useCompositeCursor = false
+  let scanLegacyZero = false
+
+  if (cursor !== undefined && cursor !== null) {
+    const cursorObj = parseDeltaCursorInput(cursor)
+    if (!Number.isSafeInteger(cursorObj.revision) || cursorObj.revision < 0) {
+      const err = new TypeError('memory: cursor.revision must be a non-negative integer')
+      err.code = 'MEMEX_INVALID_CURSOR'
+      throw err
+    }
+    if (cursorObj.afterId !== undefined && cursorObj.afterId !== null && typeof cursorObj.afterId !== 'string') {
+      const err = new TypeError('memory: cursor.afterId must be a string')
+      err.code = 'MEMEX_INVALID_CURSOR'
+      throw err
+    }
+    if (
+      cursorObj.filterSignature !== undefined
+      && cursorObj.filterSignature !== null
+      && cursorObj.filterSignature !== filterSignature
+    ) {
+      const err = new Error('memory: cursor filterSignature does not match current query filter (workspaceKey / excludeAuthorSession)')
+      err.code = 'MEMEX_CURSOR_FILTER_MISMATCH'
+      throw err
+    }
+    effSinceRev = cursorObj.revision
+    effAfterId = typeof cursorObj.afterId === 'string' ? cursorObj.afterId : ''
+    useCompositeCursor = true
+  } else if (typeof afterId === 'string') {
+    effAfterId = afterId
+    useCompositeCursor = true
+  } else if (includeLegacyZeroRevision === true && effSinceRev === 0) {
+    effAfterId = ''
+    scanLegacyZero = true
+  }
 
   const clampedLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)))
-  const rawRows = cachedStmt(db, `
-    SELECT * FROM records
-    WHERE workspace_key = ?
-      AND scope = 'workspace'
-      AND revision > ?
-    ORDER BY revision ASC
-    LIMIT ?
-  `).all(workspaceKey, sinceRevision, clampedLimit)
+  const db = store.database()
+
+  const startedReadTx = !db.isTransaction
+  if (startedReadTx) db.exec('BEGIN DEFERRED')
+
+  let highWatermarkRevision = 0
+  let rawRows = []
+  let conflictRows = []
+  let boundaryMaxId = ''
+
+  try {
+    const maxRow = cachedStmt(db, `
+      SELECT COALESCE(MAX(revision), 0) AS maxRev
+      FROM records
+      WHERE workspace_key = ? AND scope = 'workspace'
+    `).get(workspaceKey)
+    highWatermarkRevision = Number(maxRow?.maxRev ?? 0)
+
+    if (useCompositeCursor) {
+      rawRows = cachedStmt(db, `
+        SELECT * FROM records
+        WHERE workspace_key = ?
+          AND scope = 'workspace'
+          AND (revision > ? OR (revision = ? AND id > ?))
+        ORDER BY revision ASC, id ASC
+        LIMIT ?
+      `).all(workspaceKey, effSinceRev, effSinceRev, effAfterId, clampedLimit + 1)
+    } else if (scanLegacyZero) {
+      rawRows = cachedStmt(db, `
+        SELECT * FROM records
+        WHERE workspace_key = ?
+          AND scope = 'workspace'
+          AND revision >= 0
+        ORDER BY revision ASC, id ASC
+        LIMIT ?
+      `).all(workspaceKey, clampedLimit + 1)
+    } else {
+      rawRows = cachedStmt(db, `
+        SELECT * FROM records
+        WHERE workspace_key = ?
+          AND scope = 'workspace'
+          AND revision > ?
+        ORDER BY revision ASC, id ASC
+        LIMIT ?
+      `).all(workspaceKey, effSinceRev, clampedLimit + 1)
+    }
+
+    if (rawRows.length === 0 && effAfterId === null) {
+      const targetRev = Math.max(effSinceRev, highWatermarkRevision)
+      const boundaryRow = cachedStmt(db, `
+        SELECT COALESCE(MAX(id), '') AS maxId
+        FROM records
+        WHERE workspace_key = ? AND scope = 'workspace' AND revision = ?
+      `).get(workspaceKey, targetRev)
+      boundaryMaxId = String(boundaryRow?.maxId ?? '')
+    }
+
+    conflictRows = cachedStmt(db, `
+      SELECT * FROM records
+      WHERE workspace_key = ?
+        AND scope = 'workspace'
+        AND status != 'superseded'
+        AND json_valid(provenance_json)
+        AND json_extract(provenance_json, '$.conflictUnresolved') = 1
+      ORDER BY revision ASC, id ASC
+      LIMIT 64
+    `).all(workspaceKey)
+
+    if (startedReadTx) db.exec('COMMIT')
+  } catch (err) {
+    if (startedReadTx && db.isTransaction) {
+      try { db.exec('ROLLBACK') } catch {}
+    }
+    throw err
+  }
+
+  const hasMore = rawRows.length > clampedLimit
+  const pageRows = hasMore ? rawRows.slice(0, clampedLimit) : rawRows
+
+  let cursorRevision
+  let nextAfterId
+  if (pageRows.length > 0) {
+    const lastRow = pageRows.at(-1)
+    cursorRevision = Number(lastRow.revision ?? 0)
+    nextAfterId = String(lastRow.id)
+  } else {
+    cursorRevision = Math.max(effSinceRev, highWatermarkRevision)
+    nextAfterId = effAfterId !== null ? effAfterId : boundaryMaxId
+  }
+
+  const nextCursor = {
+    revision: cursorRevision,
+    afterId: nextAfterId,
+    filterSignature,
+  }
 
   const changes = []
   const byRole = {
@@ -456,10 +721,10 @@ export function syncProjectDelta(store, {
   const supersededIds = []
   const activeConflictsMap = new Map()
 
-  for (const row of rawRows) {
+  for (const row of pageRows) {
     const card = store.cardFromRow(row)
     const author = card.provenance?.coordination?.authorSession
-    if (excludeAuthorSession && author === excludeAuthorSession && !card.provenance?.conflictFlagged) {
+    if (normExcludeAuthor && author === normExcludeAuthor && !card.provenance?.conflictFlagged) {
       continue
     }
     changes.push(card)
@@ -482,17 +747,6 @@ export function syncProjectDelta(store, {
     }
   }
 
-  // Also scan any currently unresolved active conflicts across L3 even if one side preceded sinceRevision
-  const conflictRows = cachedStmt(db, `
-    SELECT * FROM records
-    WHERE workspace_key = ?
-      AND scope = 'workspace'
-      AND status != 'superseded'
-      AND json_valid(provenance_json)
-      AND json_extract(provenance_json, '$.conflictUnresolved') = 1
-    ORDER BY revision ASC
-    LIMIT 64
-  `).all(workspaceKey)
   for (const row of conflictRows) {
     const card = store.cardFromRow(row)
     const tKey = card.provenance?.coordination?.topicKey ?? card.id
@@ -510,10 +764,14 @@ export function syncProjectDelta(store, {
 
   return {
     workspaceKey,
-    sinceRevision,
+    sinceRevision: effSinceRev,
     cursorRevision,
+    highWatermarkRevision,
+    nextCursor,
     hasChanges: changes.length > 0,
-    truncated: rawRows.length >= clampedLimit && Number(rawRows.at(-1)?.revision ?? cursorRevision) < cursorRevision,
+    hasMore,
+    truncated: hasMore,
+    semantics: 'current_state_convergence',
     changesCount: changes.length,
     changes,
     byRole,
@@ -523,18 +781,16 @@ export function syncProjectDelta(store, {
   }
 }
 
-function withWorkspaceClaimLock(root, workspaceKey, fn) {
-  const lockPath = join(root, 'sessions', String(workspaceKey), 'l3-handoff-claim.lock')
-  return withExclusiveFileLockSync(lockPath, fn, { timeoutMs: 3000, staleMs: 5000, pollMs: 4 })
-}
-
 /**
- * Atomically claim an open `L3` `handoff_blocker` for `engine.sessionId` so
- * parallel conversations never duplicate work on the same handoff task (R9).
+ * Atomically claim an open `L3` `handoff_blocker` for `engine.sessionId` inside
+ * a SQLite `BEGIN IMMEDIATE` write transaction + `expectedRevision` CAS so
+ * parallel processes strictly elect at most one winner without external file locks.
  */
 export function claimProjectHandoff(engine, {
   handoffRecordId,
   claimNote,
+  _faultHook,
+  _faultBeforeCommit,
 } = {}) {
   if (!engine?.scopes?.includes('workspace')) {
     throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
@@ -542,12 +798,16 @@ export function claimProjectHandoff(engine, {
   if (typeof handoffRecordId !== 'string' || !handoffRecordId.trim()) {
     throw new TypeError('memory: claimProjectHandoff requires a non-empty handoffRecordId')
   }
+  const targetId = handoffRecordId.trim()
   const claimer = typeof engine.sessionId === 'string' && engine.sessionId.trim()
     ? engine.sessionId.trim()
     : 'unknown-session'
+  const trimmedNote = typeof claimNote === 'string' && claimNote.trim()
+    ? claimNote.trim().slice(0, 300)
+    : undefined
 
-  return withWorkspaceClaimLock(engine.root, engine.workspaceKey, () => {
-    const rec = engine.store.get(handoffRecordId.trim(), { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+  return engine.store.transactRecords((tx) => {
+    const rec = tx.get(targetId, { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
     if (!rec) {
       throw new Error(`memory: handoff record "${handoffRecordId}" not found in workspace L3`)
     }
@@ -567,7 +827,21 @@ export function claimProjectHandoff(engine, {
       throw err
     }
 
-    const updated = engine.store.write({
+    tx.faultPoint('after_check')
+
+    if (
+      existingClaimer === claimer
+      && rec.provenance?.coordination?.handoffState === 'claimed'
+      && (trimmedNote === undefined || rec.provenance?.coordination?.claimNote === trimmedNote)
+    ) {
+      return {
+        record: rec,
+        claimedBySession: claimer,
+        alreadyOwnedByCaller: true,
+      }
+    }
+
+    const updated = tx.write({
       ...rec,
       workspaceKey: engine.workspaceKey,
       workspace: engine.cwd,
@@ -578,15 +852,20 @@ export function claimProjectHandoff(engine, {
           ...rec.provenance.coordination,
           handoffState: 'claimed',
           claimedBySession: claimer,
-          ...(typeof claimNote === 'string' && claimNote.trim() ? { claimNote: claimNote.trim().slice(0, 300) } : {}),
+          ...(trimmedNote !== undefined ? { claimNote: trimmedNote } : {}),
         },
       },
+    }, {
+      expectedPath: rec.path,
+      expectedRevision: rec.revision,
     })
+
+    tx.faultPoint('after_claim_write')
+
     return {
       record: updated,
       claimedBySession: claimer,
       alreadyOwnedByCaller: existingClaimer === claimer,
     }
-  })
+  }, { _faultHook, _faultBeforeCommit })
 }
-

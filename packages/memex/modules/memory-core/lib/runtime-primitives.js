@@ -11,6 +11,7 @@ import {
   chmodSync,
   closeSync,
   fstatSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -66,6 +67,111 @@ export function sleepSyncMs(ms) {
   Atomics.wait(SLEEP_ARRAY, 0, 0, duration)
 }
 
+function parseLockContent(raw) {
+  if (typeof raw !== 'string' || raw.length === 0 || !raw.endsWith('\n')) {
+    return { complete: false, pid: null, token: null, createdAt: null }
+  }
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return { complete: false, pid: null, token: null, createdAt: null }
+  }
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { complete: false, pid: null, token: null, createdAt: null }
+      }
+      const pid = Number.isSafeInteger(parsed.pid) && parsed.pid > 0 ? parsed.pid : null
+      const token = typeof parsed.token === 'string' && parsed.token.length > 0 ? parsed.token : null
+      const createdAt = typeof parsed.createdAt === 'number' && Number.isFinite(parsed.createdAt) ? parsed.createdAt : null
+      if (pid === null) return { complete: false, pid: null, token, createdAt }
+      return { complete: true, pid, token, createdAt }
+    } catch {
+      return { complete: false, pid: null, token: null, createdAt: null }
+    }
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const pid = Number(trimmed)
+    if (Number.isSafeInteger(pid) && pid > 0) {
+      return { complete: true, pid, token: null, createdAt: null }
+    }
+  }
+  return { complete: false, pid: null, token: null, createdAt: null }
+}
+
+function tryReclaimDeadLock(lockPath, expectedIno, effStaleMs) {
+  const guardPath = `${lockPath}.reclaim`
+  let guardFd = null
+  let guardIno = null
+  const guardToken = randomUUID()
+  try {
+    guardFd = openSync(guardPath, 'wx', 0o600)
+    writeFileSync(guardFd, `${JSON.stringify({ pid: process.pid, token: guardToken, createdAt: Date.now() })}\n`, 'utf8')
+    try { guardIno = fstatSync(guardFd).ino } catch {}
+  } catch (err) {
+    if (guardFd !== null) {
+      try { closeSync(guardFd) } catch {}
+    }
+    if (err?.code === 'EEXIST') {
+      try {
+        const gStat = statSync(guardPath)
+        const gParsed = parseLockContent(readFileSync(guardPath, 'utf8'))
+        const gAge = Math.max(Date.now() - gStat.mtimeMs, gParsed.createdAt !== null ? Date.now() - gParsed.createdAt : 0)
+        if (gAge > effStaleMs && ((gParsed.complete && gParsed.pid !== null && !isPidAlive(gParsed.pid)) || !gParsed.complete)) {
+          const gTmp = `${guardPath}.dead-${process.pid}-${randomUUID()}.tmp`
+          try {
+            renameSync(guardPath, gTmp)
+            rmSync(gTmp, { force: true })
+          } catch {
+            try { rmSync(gTmp, { force: true }) } catch {}
+          }
+        }
+      } catch {}
+    }
+    return false
+  }
+
+  const reclaimTmp = `${lockPath}.reclaim-${process.pid}-${randomUUID()}.tmp`
+  try {
+    const currentStat = statSync(lockPath)
+    if (currentStat.ino !== expectedIno) return false
+    const currentParsed = parseLockContent(readFileSync(lockPath, 'utf8'))
+    if (currentParsed.complete) {
+      if (currentParsed.pid === null || isPidAlive(currentParsed.pid)) return false
+    } else {
+      const ageMs = Date.now() - currentStat.mtimeMs
+      if (ageMs <= effStaleMs) return false
+    }
+
+    renameSync(lockPath, reclaimTmp)
+    const renamedStat = statSync(reclaimTmp)
+    const renamedParsed = parseLockContent(readFileSync(reclaimTmp, 'utf8'))
+    const confirmedDead = renamedStat.ino === expectedIno && (
+      (renamedParsed.complete && renamedParsed.pid !== null && !isPidAlive(renamedParsed.pid))
+      || (!renamedParsed.complete && !currentParsed.complete)
+    )
+    if (!confirmedDead) {
+      try { linkSync(reclaimTmp, lockPath) } catch {}
+      return false
+    }
+    return true
+  } catch (err) {
+    if (err?.code === 'ENOENT') return false
+    throw err
+  } finally {
+    try { rmSync(reclaimTmp, { force: true }) } catch {}
+    if (guardFd !== null) {
+      try { closeSync(guardFd) } catch {}
+    }
+    try {
+      if (guardIno !== null && statSync(guardPath).ino === guardIno) {
+        const gNow = parseLockContent(readFileSync(guardPath, 'utf8'))
+        if (gNow.token === guardToken) unlinkSync(guardPath)
+      }
+    } catch {}
+  }
+}
+
 export function withExclusiveFileLockSync(
   lockPath,
   fn,
@@ -85,31 +191,78 @@ export function withExclusiveFileLockSync(
   const deadline = Date.now() + effTimeoutMs
   let fd = null
   let ownIno = null
+  let ownToken = null
+  let lastHolderPid = null
 
   while (fd === null) {
     let candidateFd = null
     try {
+      const candidateToken = randomUUID()
+      const payload = `${JSON.stringify({ pid: process.pid, token: candidateToken, createdAt: Date.now() })}\n`
       candidateFd = openSync(lockPath, 'wx', 0o600)
-      writeFileSync(candidateFd, `${process.pid}\n`)
-      try { ownIno = fstatSync(candidateFd).ino } catch {}
+      writeFileSync(candidateFd, payload, 'utf8')
+      const candidateIno = fstatSync(candidateFd).ino
       fd = candidateFd
+      ownIno = candidateIno
+      ownToken = candidateToken
     } catch (err) {
       if (candidateFd !== null) {
+        let failedIno = null
+        try { failedIno = fstatSync(candidateFd).ino } catch {}
         try { closeSync(candidateFd) } catch {}
-        try { rmSync(lockPath, { force: true }) } catch {}
+        try {
+          if (failedIno !== null && statSync(lockPath).ino === failedIno) {
+            unlinkSync(lockPath)
+          }
+        } catch {}
       }
       if (err?.code !== 'EEXIST') throw err
+
+      let lockStat = null
+      let parsed = null
       try {
-        if (Date.now() - statSync(lockPath).mtimeMs > effStaleMs) {
-          rmSync(lockPath, { force: true })
-          continue
-        }
+        lockStat = statSync(lockPath)
+        parsed = parseLockContent(readFileSync(lockPath, 'utf8'))
       } catch (statErr) {
         if (statErr?.code === 'ENOENT') continue
       }
+
+      if (lockStat !== null && parsed !== null) {
+        if (parsed.pid !== null) lastHolderPid = parsed.pid
+        const now = Date.now()
+        const ageMs = Math.max(
+          now - lockStat.mtimeMs,
+          parsed.createdAt !== null ? now - parsed.createdAt : 0,
+        )
+        if (!parsed.complete) {
+          if (ageMs > effStaleMs && tryReclaimDeadLock(lockPath, lockStat.ino, effStaleMs)) {
+            continue
+          }
+        } else if (parsed.pid !== null && !isPidAlive(parsed.pid)) {
+          if (ageMs > effStaleMs && tryReclaimDeadLock(lockPath, lockStat.ino, effStaleMs)) {
+            continue
+          }
+        }
+      }
+
       if (Date.now() >= deadline) {
-        rmSync(lockPath, { force: true })
-        continue
+        if (
+          lockStat !== null
+          && parsed !== null
+          && parsed.complete
+          && parsed.pid !== null
+          && !isPidAlive(parsed.pid)
+          && tryReclaimDeadLock(lockPath, lockStat.ino, effStaleMs)
+        ) {
+          continue
+        }
+        const timeoutErr = new Error(
+          `withExclusiveFileLockSync: timed out after ${effTimeoutMs}ms waiting for lock "${lockPath}"${lastHolderPid !== null ? ` (held by pid ${lastHolderPid})` : ''}`,
+        )
+        timeoutErr.code = 'ELOCKTIMEOUT'
+        timeoutErr.retryable = true
+        timeoutErr.holderPid = lastHolderPid
+        throw timeoutErr
       }
       sleepSyncMs(effPollMs)
     }
@@ -120,8 +273,11 @@ export function withExclusiveFileLockSync(
   } finally {
     try { closeSync(fd) } catch {}
     try {
-      if (ownIno === null || statSync(lockPath).ino === ownIno) {
-        rmSync(lockPath, { force: true })
+      if (ownIno !== null && statSync(lockPath).ino === ownIno) {
+        const current = parseLockContent(readFileSync(lockPath, 'utf8'))
+        if (current.token === ownToken) {
+          unlinkSync(lockPath)
+        }
       }
     } catch {}
   }
