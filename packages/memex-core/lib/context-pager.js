@@ -89,12 +89,39 @@ export function materializeStoreContext(input = {}) {
     if (row.scope === 'session' && row.sessionId !== input.sessionId) return false
     return true
   }).slice(0, 8)
+  let ledgerAndReceiptRows = []
+  if (!noVisibleScopes && typeof store.database === 'function' && typeof store.cardFromRow === 'function' && input.workspaceKey !== undefined) {
+    const allowWorkspace = !Array.isArray(input.scopes) || input.scopes.includes('workspace')
+    const allowSession = (!Array.isArray(input.scopes) || input.scopes.includes('session')) && typeof input.sessionId === 'string' && input.sessionId.length > 0
+    const rawLedgerRows = store.database().prepare(`
+      SELECT * FROM records
+      WHERE workspace_key = ?
+        AND status != 'superseded'
+        AND (
+          (? = 1 AND scope = 'workspace')
+          OR (? = 1 AND scope = 'session' AND session_id = ?)
+        )
+        AND json_valid(provenance_json)
+        AND (
+          COALESCE(json_extract(provenance_json, '$.compactionBoundary.unarchivedCount'), 0) > 0
+          OR json_type(provenance_json, '$.receipt') = 'object'
+          OR json_extract(provenance_json, '$.conflictUnresolved') = 1
+        )
+      ORDER BY created_at ASC
+      LIMIT 256
+    `).all(input.workspaceKey, allowWorkspace ? 1 : 0, allowSession ? 1 : 0, input.sessionId ?? '')
+    ledgerAndReceiptRows = rawLedgerRows
+      .map((r) => store.cardFromRow(r))
+      .filter((card) => (input.kind === undefined || card.kind === input.kind))
+  }
+
   const rows = noVisibleScopes ? [] : byId([
     ...requiredRows,
-    ...store.list({ ...filter, status: 'pinned', limit: 24, includeStatus: true }),
-    ...store.list({ ...filter, status: 'open', limit: 16 }),
-    ...store.list({ ...filter, limit: 40 }),
+    ...store.list({ ...filter, status: 'pinned', limit: 48, includeStatus: true }),
+    ...store.list({ ...filter, status: 'open', limit: 48 }),
+    ...store.list({ ...filter, limit: 64 }),
     ...queryHits,
+    ...ledgerAndReceiptRows,
   ])
   const pinnedIds = new Set(Array.isArray(input.pinnedIds) ? input.pinnedIds : rows.filter((row) => row.status === 'pinned').map((row) => row.id))
   const pages = []
