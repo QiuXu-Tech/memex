@@ -334,3 +334,5 @@ test('W3-3 (MR-01): MCP memory_sync(mode="delta") supports composite cursor, aft
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+import './mr-p0-atomicity-and-barrier.mjs'

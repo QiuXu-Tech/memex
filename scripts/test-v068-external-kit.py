@@ -491,8 +491,12 @@ class TestV068ExternalKit(unittest.TestCase):
 
             # Negative check C: Tampering with sealed arm mapping violates commitment hash
             tampered_key = copy.deepcopy(sealed_doc)
-            tampered_key["packets"][0]["arm"], tampered_key["packets"][1]["arm"] = (
-                tampered_key["packets"][1]["arm"],
+            diff_idx = next(
+                i for i, pkt in enumerate(tampered_key["packets"])
+                if pkt["arm"] != tampered_key["packets"][0]["arm"]
+            )
+            tampered_key["packets"][0]["arm"], tampered_key["packets"][diff_idx]["arm"] = (
+                tampered_key["packets"][diff_idx]["arm"],
                 tampered_key["packets"][0]["arm"],
             )
             tampered_key_path = root / "blind-key-TAMPERED.json"

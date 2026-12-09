@@ -210,5 +210,12 @@ class TestV068ReleaseGates(unittest.TestCase):
         self.assertEqual(r3["gates"]["CG5"]["status"], "FAIL")
 
 
+_EXT_KIT_SPEC = importlib.util.spec_from_file_location("test_v068_external_kit", Path(__file__).with_name("test-v068-external-kit.py"))
+assert _EXT_KIT_SPEC and _EXT_KIT_SPEC.loader
+_EXT_KIT_MOD = importlib.util.module_from_spec(_EXT_KIT_SPEC)
+_EXT_KIT_SPEC.loader.exec_module(_EXT_KIT_MOD)
+TestV068ExternalKit = _EXT_KIT_MOD.TestV068ExternalKit
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
