@@ -16,6 +16,7 @@ import {
   evaluateWorktreeFreshness,
   findMaterializationConflicts,
   formatEpistemicBadge,
+  resolveGitHeadCommitSync,
 } from './epistemic-contract.js'
 import { memoryQueryTerms } from '../index.js'
 

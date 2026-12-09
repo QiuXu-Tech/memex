@@ -14,9 +14,10 @@
  */
 import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '../index.js'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
+import { resolveGitHeadCommitSync } from './epistemic-contract.js'
 
 const SESSION_LEASE_TTL_MS = 12 * 60 * 60 * 1000 // 12 hours
 
@@ -199,7 +200,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
       toolName: fields.toolName,
       toolCallId: fields.toolCallId,
       toolArguments: fields.toolArguments,
-      attachments: rawObj !== undefined ? [{ rawEvent: rawObj }] : [],
+      attachments: [...(rawObj !== undefined ? [{ rawEvent: rawObj }] : []), ...(fields.isError ? [{ isError: true }] : [])],
       createdAt: fields.createdAt ?? seq,
     })
     events.push({ ...base, checksum: checksumContextEvent(base) })
@@ -259,6 +260,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
                 type: 'tool_result',
                 toolCallId: block.tool_use_id ?? block.id ?? block.call_id,
                 content: outContent,
+                isError: Boolean(block.is_error || obj.is_error),
                 blockIndex: bIdx,
                 createdAt,
               }, bIdx === 0 ? obj : undefined)
@@ -294,6 +296,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
           type: 'tool_result',
           toolCallId: obj.call_id ?? obj.id,
           content: typeof obj.output === 'string' ? obj.output : JSON.stringify(obj.output ?? ''),
+          isError: Boolean(obj.is_error),
           createdAt,
         }, obj)
         continue
@@ -371,9 +374,14 @@ export function extractStructuredCompactionState(events) {
 
     if (ev.type === 'tool_result') {
       const pairedCall = ev.toolCallId ? callsById.get(ev.toolCallId) : undefined
+      const flaggedError = Array.isArray(ev.attachments) && ev.attachments.some((a) => a?.isError === true || a?.rawEvent?.is_error === true)
       const exitMatch = text.match(/\bexit(?:\s+code)?\s*[=:]\s*(-?\d+)/i)
-      const explicitExit = exitMatch ? Number(exitMatch[1]) : (/\b(?:0 fail|fail 0\b|all passed|\bOK\b|passed\b)/i.test(text) && !/\b(?:FAIL|Error:|AssertionError)\b/.test(text) ? 0 : undefined)
-      if (explicitExit === 0) {
+      const explicitExit = exitMatch
+        ? Number(exitMatch[1])
+        : (flaggedError
+            ? 1
+            : (/\b(?:0 fail|fail 0\b|all passed|\bOK\b|passed\b)/i.test(text) && !/\b(?:FAIL|Error:|AssertionError)\b/.test(text) ? 0 : undefined))
+      if (explicitExit === 0 && !flaggedError) {
         verifiedReceipts.push({
           sequence: ev.sequence,
           toolCallId: ev.toolCallId ?? `seq-${ev.sequence}`,
@@ -628,6 +636,41 @@ export function captureCompactionBoundary(engine, {
     derivedIds.push(rollingRejectedId)
   }
 
+  // R6: Auto-discover touched/tested worktree files (<= 8 files, <= 512 KiB) & Git HEAD to anchor verified receipts
+  const autoGitHead = engine.cwd ? resolveGitHeadCommitSync(engine.cwd) : null
+  const autoFileDigests = {}
+  if (typeof engine.cwd === 'string' && engine.cwd.trim()) {
+    const wsRoot = resolve(engine.cwd)
+    const candidateRelPaths = new Set()
+    for (const ev of parsed.events) {
+      if (ev.type !== 'tool_call') continue
+      const argsObj = ev.toolArguments && typeof ev.toolArguments === 'object' ? ev.toolArguments : {}
+      for (const key of ['file_path', 'path', 'TargetFile', 'filePath', 'target_file']) {
+        const val = argsObj[key]
+        if (typeof val === 'string' && val.trim()) candidateRelPaths.add(val.trim())
+      }
+      const cmdStr = String(argsObj.command ?? argsObj.cmd ?? ev.content ?? '')
+      for (const m of cmdStr.matchAll(/(?:^|[\s"'=])([A-Za-z0-9_./-]+\.(?:mjs|cjs|js|ts|tsx|jsx|py|rs|go|json|toml|yaml|yml))(?=$|[\s"'])/g)) {
+        candidateRelPaths.add(m[1])
+      }
+    }
+    for (const rawCandidate of candidateRelPaths) {
+      if (Object.keys(autoFileDigests).length >= 8) break
+      const absTarget = isAbsolute(rawCandidate) ? resolve(rawCandidate) : resolve(wsRoot, rawCandidate)
+      const rel = relative(wsRoot, absTarget)
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue
+      try {
+        if (existsSync(absTarget)) {
+          const st = statSync(absTarget)
+          if (st.isFile() && st.size <= 512 * 1024) {
+            autoFileDigests[rel] = createHash('sha256').update(readFileSync(absTarget)).digest('hex')
+          }
+        }
+      } catch {}
+    }
+  }
+  const hasAutoDigests = Object.keys(autoFileDigests).length > 0
+
   for (const [idx, rec] of extracted.verifiedReceipts.slice(-4).entries()) {
     const vid = `mem_${sha256(`${archiveRecordId}:receipt:${idx}:${rec.toolCallId}`).slice(0, 10)}`
     engine.store.write({
@@ -652,6 +695,8 @@ export function captureCompactionBoundary(engine, {
           toolName: rec.toolName,
           toolCallId: rec.toolCallId,
           exitCode: rec.exitCode,
+          ...(autoGitHead ? { gitCommit: autoGitHead } : {}),
+          ...(hasAutoDigests ? { fileDigests: autoFileDigests } : {}),
         },
       },
     })
