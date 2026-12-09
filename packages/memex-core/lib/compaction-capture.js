@@ -13,7 +13,7 @@
  * @module @qiuxu/memex-core/compaction-capture
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '../index.js'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
@@ -28,6 +28,58 @@ function leaseFilePath(root, workspaceKey) {
   return join(root, 'sessions', String(workspaceKey), 'active-client-sessions.json')
 }
 
+const LEASE_LOCK_STALE_MS = 5000
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4))
+
+function sleepSyncMs(ms) {
+  Atomics.wait(SLEEP_BUF, 0, 0, Math.max(1, ms))
+}
+
+function isPidAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return true
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    // EPERM means the process exists under another UID; ESRCH means dead.
+    return err?.code !== 'ESRCH'
+  }
+}
+
+function withLeaseLock(filePath, fn) {
+  const dir = join(filePath, '..')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const lockPath = `${filePath}.lock`
+  const deadline = Date.now() + 2500
+  let fd = null
+  while (fd === null) {
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+      writeFileSync(fd, `${process.pid}\n`)
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err
+      try {
+        const st = statSync(lockPath)
+        if (Date.now() - st.mtimeMs > LEASE_LOCK_STALE_MS) {
+          rmSync(lockPath, { force: true })
+          continue
+        }
+      } catch {}
+      if (Date.now() >= deadline) {
+        rmSync(lockPath, { force: true })
+        continue
+      }
+      sleepSyncMs(4)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    try { closeSync(fd) } catch {}
+    rmSync(lockPath, { force: true })
+  }
+}
+
 function readLeaseMap(filePath, nowMs = Date.now()) {
   if (!existsSync(filePath)) return {}
   try {
@@ -35,7 +87,13 @@ function readLeaseMap(filePath, nowMs = Date.now()) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const active = {}
     for (const [sid, entry] of Object.entries(parsed)) {
-      if (entry && typeof entry === 'object' && typeof entry.updatedAt === 'number' && (nowMs - entry.updatedAt) <= SESSION_LEASE_TTL_MS) {
+      if (
+        entry
+        && typeof entry === 'object'
+        && typeof entry.updatedAt === 'number'
+        && (nowMs - entry.updatedAt) <= SESSION_LEASE_TTL_MS
+        && (entry.ownerPid === undefined || isPidAlive(entry.ownerPid))
+      ) {
         active[sid] = entry
       }
     }
@@ -48,39 +106,44 @@ function readLeaseMap(filePath, nowMs = Date.now()) {
 function writeLeaseMapAtomic(filePath, map) {
   const dir = join(filePath, '..')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 })
   renameSync(tmp, filePath)
 }
 
 /**
  * Register or refresh an active client session for `(root, workspaceKey, agent)`
- * so a sibling MCP child process in the same single-session workspace can read
- * `L2` records captured by `PreCompact` without leaking across concurrent sessions.
+ * under a cross-process exclusive lockfile so concurrent hook invocations never
+ * clobber each other, and optional `ownerPid` auto-prunes crashed client sessions.
  */
-export function registerActiveClientSession({ root, workspaceKey, sessionId, agent = 'claude-code', nowMs = Date.now() }) {
+export function registerActiveClientSession({ root, workspaceKey, sessionId, agent = 'claude-code', ownerPid, nowMs = Date.now() }) {
   if (!root || !workspaceKey || typeof sessionId !== 'string' || !sessionId.trim()) return
   const filePath = leaseFilePath(root, workspaceKey)
-  const map = readLeaseMap(filePath, nowMs)
-  map[sessionId.trim()] = {
-    sessionId: sessionId.trim(),
-    agent,
-    updatedAt: nowMs,
-  }
-  writeLeaseMapAtomic(filePath, map)
+  withLeaseLock(filePath, () => {
+    const map = readLeaseMap(filePath, nowMs)
+    map[sessionId.trim()] = {
+      sessionId: sessionId.trim(),
+      agent,
+      ...(Number.isSafeInteger(ownerPid) && ownerPid > 0 ? { ownerPid } : {}),
+      updatedAt: nowMs,
+    }
+    writeLeaseMapAtomic(filePath, map)
+  })
 }
 
 export function unregisterActiveClientSession({ root, workspaceKey, sessionId, nowMs = Date.now() }) {
   if (!root || !workspaceKey || typeof sessionId !== 'string' || !sessionId.trim()) return
   const filePath = leaseFilePath(root, workspaceKey)
   if (!existsSync(filePath)) return
-  const map = readLeaseMap(filePath, nowMs)
-  delete map[sessionId.trim()]
-  if (Object.keys(map).length === 0) {
-    rmSync(filePath, { force: true })
-  } else {
-    writeLeaseMapAtomic(filePath, map)
-  }
+  withLeaseLock(filePath, () => {
+    const map = readLeaseMap(filePath, nowMs)
+    delete map[sessionId.trim()]
+    if (Object.keys(map).length === 0) {
+      rmSync(filePath, { force: true })
+    } else {
+      writeLeaseMapAtomic(filePath, map)
+    }
+  })
 }
 
 /**
