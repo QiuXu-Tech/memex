@@ -1,45 +1,11 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { REPO_ROOT, inspectMcpTools } from './helpers/mcp-client.mjs'
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-
-async function listMcpTools(extraArgs = []) {
-  const serverEntry = join(REPO_ROOT, 'packages/memex-mcp/bin/server.mjs')
-  const child = spawn(process.execPath, [serverEntry, ...extraArgs], {
-    cwd: REPO_ROOT,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
-  const rl = createInterface({ input: child.stdout })
-  const byId = new Map()
-  const waiters = new Map()
-  rl.on('line', (line) => {
-    const msg = JSON.parse(line)
-    if (msg.id !== undefined) {
-      byId.set(msg.id, msg)
-      waiters.get(msg.id)?.(msg)
-    }
-  })
-  const wait = (id) => byId.has(id) ? Promise.resolve(byId.get(id)) : new Promise((r) => waiters.set(id, r))
-  try {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'doc-check', version: '1' } } })}\n`)
-    const init = await wait(1)
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`)
-    const list = await wait(2)
-    return {
-      serverVersion: init.result.serverInfo.version,
-      toolNames: list.result.tools.map((t) => t.name),
-    }
-  } finally {
-    try { child.stdin.end() } catch {}
-    await new Promise((r) => child.once('exit', r))
-    rl.close()
-  }
-}
+const listMcpTools = (extraArgs = []) =>
+  inspectMcpTools(extraArgs, { useTestLoader: false, clientName: 'doc-check', clientVersion: '1' })
 
 test('T12a: all 15 package manifests share version 0.67.0 and match live MCP serverInfo.version', async () => {
   const pkgPaths = [

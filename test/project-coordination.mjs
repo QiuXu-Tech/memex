@@ -1,57 +1,21 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { AgentMemory } from '@qiuxu/memex-core/engine'
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const REGISTER = join(REPO_ROOT, 'test/register.mjs')
-const MCP_SERVER = join(REPO_ROOT, 'packages/memex-mcp/bin/server.mjs')
+import { createMcpStdioClient } from './helpers/mcp-client.mjs'
 
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), `memex-${prefix}-`))
 }
 
-async function createMcpClient({ root, cwd, session }) {
-  const child = spawn(
-    process.execPath,
-    [MCP_SERVER, '--root', root, '--cwd', cwd, '--session', session, '--levels', 'l2,l3', '--context-tools'],
-    {
-      cwd: REPO_ROOT,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, NODE_OPTIONS: `--import=${REGISTER}` },
-    },
-  )
-  const rl = createInterface({ input: child.stdout })
-  let nextId = 1
-  const replies = new Map()
-  const waiters = new Map()
-  rl.on('line', (line) => {
-    if (!line.trim()) return
-    const msg = JSON.parse(line)
-    if (msg.id !== undefined) {
-      replies.set(msg.id, msg)
-      waiters.get(msg.id)?.(msg)
-    }
+function createMcpClient({ root, cwd, session }) {
+  return createMcpStdioClient({
+    args: ['--root', root, '--cwd', cwd, '--session', session, '--levels', 'l2,l3', '--context-tools'],
+    clientName: session,
+    clientVersion: '1.0',
   })
-  const rpc = async (method, params = {}) => {
-    const id = nextId++
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
-    return replies.has(id) ? replies.get(id) : new Promise((r) => waiters.set(id, r))
-  }
-  await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: session, version: '1.0' } })
-  return {
-    callTool: async (name, args = {}) => (await rpc('tools/call', { name, arguments: args })).result,
-    close: async () => {
-      try { child.stdin.end() } catch {}
-      await new Promise((r) => child.once('exit', r))
-      rl.close()
-    },
-  }
 }
 
 test('W3-1: L2 -> L3 promotion guard blocks sensitive credentials and prevents unverified hypotheses from polluting confirmed L3 contracts/milestones', () => {

@@ -15,24 +15,31 @@
  * Hooks never break a session: failures are reported on stderr and the exit
  * code stays 0. stdout carries the hook JSON only.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
-import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
-import { captureCompactionBoundary, registerActiveClientSession, unregisterActiveClientSession } from '@qiuxu/memex-core/compaction-capture'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '@qiuxu/memex-core'
+import {
+  clipUtf16WithSuffix,
+  mergeManagedMcpArgs,
+  parseAdapterLevels,
+  readJsonObjectOrFallback,
+  readTextFollowSymlinkOrEmpty,
+  splitUtf16SurrogateSafe,
+  upsertMarkedManualSection,
+  writeJsonAtomicSync,
+} from '@qiuxu/memex-core/adapter-config'
+import { captureCompactionBoundary, registerActiveClientSession, unregisterActiveClientSession } from '@qiuxu/memex-core/compaction-capture'
+import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
 import { buildCatalogInjection, buildMemoryManual, buildRecallInjection } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES, resolveModelProfile } from '@qiuxu/memex-core/model-profiles'
+import { sha256Hex, writeAtomicFileSync } from '@qiuxu/memex-core/runtime-primitives'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CLAUDE_PKG = resolve(HERE, '..')
 const REPO_PACKAGES = resolve(CLAUDE_PKG, '..')
 const MCP_SERVER = process.env.MEMEX_MCP_SERVER ?? process.env.DSH_MEMORY_MCP_SERVER ?? resolve(REPO_PACKAGES, 'memex-mcp', 'bin', 'server.mjs')
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
-
-const MANAGED_MCP_VALUE_FLAGS = new Set(['--root', '--agent', '--model', '--levels', '--session', '--cwd'])
-const PRESERVED_MCP_VALUE_FLAGS = new Set(['--capacity', '--session-capacity', '--max-outstanding', '--queue-limit', '--request-deadline-ms'])
 
 function parseArgs(argv) {
   const args = {
@@ -89,92 +96,14 @@ try {
 }
 
 const command = args._[0]
-const levels = args.levels.split(',').map((level) => level.trim()).filter((level) => level === 'l2' || level === 'l3')
-
-function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify, contextTools }) {
-  let prevSearch = false
-  let prevVerify = false
-  let prevContext = false
-  const extraTokens = []
-  const extraKv = new Map()
-  const extraBool = new Set()
-
-  if (Array.isArray(previousArgs)) {
-    for (let i = 0; i < previousArgs.length; i += 1) {
-      const tok = previousArgs[i]
-      if (typeof tok !== 'string') continue
-      if (i === 0 || tok.includes('memex-mcp/bin/server.mjs')) continue
-      if (tok === '--evidence-search') prevSearch = true
-      else if (tok === '--no-evidence-search') prevSearch = false
-      else if (tok === '--evidence-verify') prevVerify = true
-      else if (tok === '--no-evidence-verify') prevVerify = false
-      else if (tok === '--context-tools') prevContext = true
-      else if (tok === '--no-context-tools') prevContext = false
-      else if (MANAGED_MCP_VALUE_FLAGS.has(tok)) {
-        i += 1
-      } else if (PRESERVED_MCP_VALUE_FLAGS.has(tok) && i + 1 < previousArgs.length) {
-        extraKv.set(tok, String(previousArgs[i + 1]))
-        i += 1
-      } else if (!extraBool.has(tok)) {
-        extraBool.add(tok)
-        extraTokens.push(tok)
-      }
-    }
-  }
-
-  const out = [...baseArgs]
-  for (const [k, v] of extraKv.entries()) out.push(k, v)
-  for (const tok of extraTokens) out.push(tok)
-  const useSearch = evidenceSearch ?? prevSearch
-  const useVerify = evidenceVerify ?? prevVerify
-  const useContext = contextTools ?? prevContext
-  if (useSearch) out.push('--evidence-search')
-  if (useVerify) out.push('--evidence-verify')
-  if (useContext) out.push('--context-tools')
-  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify, contextTools: useContext }
-}
+const levels = parseAdapterLevels(args.levels)
 
 function engineFor(cwd, session) {
   return new AgentMemory({ root: args.root, cwd: cwd ?? args.project, sessionId: session ?? args.session, levels, model: args.model, agent: 'claude-code' })
 }
 
-function readJson(path, fallback) {
-  try {
-    const value = JSON.parse(readFileSync(path, 'utf8'))
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('expected a JSON object')
-    return value
-  } catch (error) {
-    if (error?.code === 'ENOENT') return fallback
-    throw new Error(`cannot read configuration ${path}: ${error.message}`)
-  }
-}
-
-function writeAtomic(path, value) {
-  mkdirSync(dirname(path), { recursive: true })
-  let info
-  let mode = 0o600
-  try {
-    info = lstatSync(path)
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error
-  }
-  const target = info?.isSymbolicLink() ? realpathSync(path) : path
-  if (info) mode = statSync(target).mode & 0o777
-  const temporary = join(dirname(target), `.memex-init-${randomUUID()}.tmp`)
-  try {
-    writeFileSync(temporary, value, { flag: 'wx', mode })
-    renameSync(temporary, target)
-  } finally {
-    try { unlinkSync(temporary) } catch (error) { if (error?.code !== 'ENOENT') throw error }
-  }
-}
-
-function writeJson(path, value) {
-  writeAtomic(path, `${JSON.stringify(value, null, 2)}\n`)
-}
-
-function hookEntry(command, matcher) {
-  return matcher === undefined ? { hooks: [{ type: 'command', command }] } : { matcher, hooks: [{ type: 'command', command }] }
+function hookEntry(hookCmd, matcher) {
+  return matcher === undefined ? { hooks: [{ type: 'command', command: hookCmd }] } : { matcher, hooks: [{ type: 'command', command: hookCmd }] }
 }
 
 function shellQuote(value) {
@@ -199,11 +128,6 @@ function mergeHooks(settings, hookCommandFor, events) {
   return settings
 }
 
-function manualSection(profile, root) {
-  const manual = buildMemoryManual(profile, { agent: 'Claude Code', root, levels })
-  return `<!-- memex:start -->\n${manual}\n<!-- memex:end -->`
-}
-
 function init() {
   const base = args.user ? resolve(process.env.HOME ?? process.env.USERPROFILE ?? process.cwd()) : args.project
   const profile = resolveModelProfile(args.model)
@@ -212,15 +136,17 @@ function init() {
   const claudeMdPath = args.user ? join(base, '.claude', 'CLAUDE.md') : join(base, 'CLAUDE.md')
   const nodeBin = process.execPath
 
-  // .mcp.json — register the stdio server for this project.
-  const mcp = readJson(mcpPath, {})
-  const settings = readJson(settingsPath, {})
+  // Validate all 3 configuration files up front before mutating disk
+  const mcp = readJsonObjectOrFallback(mcpPath, {})
+  const settings = readJsonObjectOrFallback(settingsPath, {})
+  const existingClaudeMd = readTextFollowSymlinkOrEmpty(claudeMdPath)
+
   if (mcp.mcpServers !== undefined && (mcp.mcpServers === null || typeof mcp.mcpServers !== 'object' || Array.isArray(mcp.mcpServers))) throw new Error(`${mcpPath}: mcpServers must be an object`)
   if (settings.hooks !== undefined && (settings.hooks === null || typeof settings.hooks !== 'object' || Array.isArray(settings.hooks))) throw new Error(`${settingsPath}: hooks must be an object`)
   mcp.mcpServers = mcp.mcpServers ?? {}
   const previous = mcp.mcpServers.memex
   if (previous !== undefined && !Array.isArray(previous?.args)) throw new Error(`${mcpPath}: existing memex server is not managed by this adapter`)
-  if (previous !== undefined && !previous.args.some((arg) => typeof arg === 'string' && arg.includes('memex-mcp/bin/server.mjs'))) throw new Error(`${mcpPath}: existing memex server is not managed by this adapter`)
+  if (previous !== undefined && !previous.args.some((arg) => typeof arg === 'string' && arg.replaceAll('\\', '/').includes('memex-mcp/bin/server.mjs'))) throw new Error(`${mcpPath}: existing memex server is not managed by this adapter`)
 
   const baseMcpArgs = [
     MCP_SERVER,
@@ -237,7 +163,7 @@ function init() {
     contextTools: args.contextTools,
   })
 
-  mcp.mcpServers['memex'] = {
+  mcp.mcpServers.memex = {
     ...previous,
     command: nodeBin,
     args: mergedMcp.args,
@@ -245,22 +171,14 @@ function init() {
 
   const hookCommandFor = (event) => `${shellQuote(nodeBin)} ${shellQuote(resolve(HERE, 'cli.mjs'))} hook ${event} --root ${shellQuote(args.root)} --project ${shellQuote(base)} --model ${shellQuote(args.model)} --levels ${shellQuote(levels.join(','))}${args.session ? ` --session ${shellQuote(args.session)}` : ''}${args.user ? ' --user' : ''}${mergedMcp.evidenceSearch ? ' --evidence-search' : ''}`
 
-  // .claude/settings.json — hooks.
   mergeHooks(settings, hookCommandFor, [['SessionStart', undefined], ['UserPromptSubmit', undefined], ['PreCompact', 'manual|auto'], ['Stop', undefined], ['SessionEnd', undefined]])
-  // CLAUDE.md — model-tailored manual (idempotent section).
-  const marker = '<!-- memex:start -->'
-  const existing = existsSync(claudeMdPath) ? readFileSync(claudeMdPath, 'utf8') : ''
-  const section = manualSection(profile, args.root)
-  let next = existing
-  if (existing.includes(marker)) {
-    if (!/<!-- memex:start -->[\s\S]*?<!-- memex:end -->/.test(existing)) throw new Error(`${claudeMdPath}: incomplete memex manual markers`)
-    next = existing.replace(/<!-- memex:start -->[\s\S]*?<!-- memex:end -->/, section)
-  } else {
-    next = existing ? `${existing}${existing.endsWith('\n') ? '' : '\n'}\n${section}\n` : `${section}\n`
-  }
-  writeJson(mcpPath, mcp)
-  writeJson(settingsPath, settings)
-  writeAtomic(claudeMdPath, next)
+  const manual = buildMemoryManual(profile, { agent: 'Claude Code', root: args.root, levels })
+  const nextClaudeMd = upsertMarkedManualSection(existingClaudeMd, manual, claudeMdPath)
+
+  writeJsonAtomicSync(mcpPath, mcp)
+  writeJsonAtomicSync(settingsPath, settings)
+  writeAtomicFileSync(claudeMdPath, nextClaudeMd, { tmpPrefix: '.memex-init' })
+
   console.log(`memex + Claude Code (${profile.id} profile) initialised in ${base}`)
   console.log(`  MCP server:    ${mcpPath} -> ${MCP_SERVER}`)
   console.log(`  Hooks:         ${settingsPath}`)
@@ -293,8 +211,6 @@ async function hook() {
   }
   const cwd = args.user ? (process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd()) : args.project
   const session = args.session ?? payload.session_id
-  // A stable --session selects the storage namespace; the real client session
-  // still identifies which automatic checkpoints are already in context.
   const clientSession = payload.session_id || session
   const engine = engineFor(cwd, session)
   try {
@@ -329,8 +245,6 @@ async function hook() {
     if (event === 'session-start') {
       const facets = engine.store.facets({ workspaceKey: engine.workspaceKey, scopes: engine.scopes, sessionId: engine.sessionId })
       if ((facets.hotCount ?? 0) + (facets.coldCount ?? 0) === 0) return
-      // UserPromptSubmit supplies relevant previews; don't inject the same
-      // record titles again at the start of every session.
       emitHook('SessionStart', buildCatalogInjection(engine.profile, 'Earlier context is available. Relevant previews may be recalled automatically; use memory_search when needed.'))
       return
     }
@@ -356,19 +270,12 @@ async function hook() {
         return
       }
       const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(transcriptPath))
-      const digest = createHash('sha256').update(raw).digest('hex')
-      const parts = []
-      for (let start = 0; start < raw.length;) {
-        let end = Math.min(start + MEMORY_TEXT_LIMITS.body, raw.length)
-        if (end < raw.length && /[\uD800-\uDBFF]/.test(raw[end - 1])) end -= 1
-        parts.push(raw.slice(start, end))
-        start = end
-      }
-      if (parts.length === 0) parts.push('')
+      const digest = sha256Hex(raw)
+      const parts = splitUtf16SurrogateSafe(raw, MEMORY_TEXT_LIMITS.body)
       const privateEngine = payload.session_id === session ? engine : engineFor(cwd, payload.session_id)
       try {
         for (const [index, body] of parts.entries()) {
-          const id = `mem_${createHash('sha256').update(`claude-precompact\0${privateEngine.workspaceKey}\0${payload.session_id}\0${digest}\0${index}`).digest('hex').slice(0, 10)}`
+          const id = `mem_${sha256Hex(`claude-precompact\0${privateEngine.workspaceKey}\0${payload.session_id}\0${digest}\0${index}`).slice(0, 10)}`
           const existing = privateEngine.store.get(id)
           if (existing !== undefined) {
             if (existing.workspaceKey !== privateEngine.workspaceKey || existing.scope !== 'session' || existing.sessionId !== payload.session_id || existing.body !== body || existing.provenance?.source !== 'claude-precompact') throw new Error('memory: transcript archive id already belongs to a different record')
@@ -384,7 +291,6 @@ async function hook() {
             provenance: { source: 'claude-precompact', sourceSession: payload.session_id, sha256: digest, part: index + 1, parts: parts.length },
           })
         }
-        // Structured canonical event & continuity extraction for JSONL / role-block transcripts
         const trimmedRaw = raw.trim()
         if (
           parts.length <= 4
@@ -408,16 +314,10 @@ async function hook() {
       const answer = typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.trim() : ''
       if (typeof clientSession !== 'string' || !clientSession || answer.length < 32) return
       if (/^(?:i (?:cannot|can't|am unable to) (?:help|assist)\b|(?:抱歉[，, ]*)?我(?:无法|不能)(?:帮助|协助))/i.test(answer)) return
-      const sensitive = containsSensitive(answer)
-      if (sensitive) return
+      if (containsSensitive(answer)) return
       const marker = '\n… (assistant answer clipped at the memory body limit)'
-      let body = answer
-      if (answer.length > MEMORY_TEXT_LIMITS.body - marker.length) {
-        let prefix = answer.slice(0, MEMORY_TEXT_LIMITS.body - marker.length)
-        if (/[\uD800-\uDBFF]$/.test(prefix)) prefix = prefix.slice(0, -1)
-        body = `${prefix}${marker}`
-      }
-      const digest = createHash('sha256').update(`claude-stop\0${engine.workspaceKey}\0${session}\0${clientSession}\0${body}`).digest('hex')
+      const body = clipUtf16WithSuffix(answer, MEMORY_TEXT_LIMITS.body, marker)
+      const digest = sha256Hex(`claude-stop\0${engine.workspaceKey}\0${session}\0${clientSession}\0${body}`)
       const id = `mem_${digest.slice(0, 10)}`
       const existing = engine.store.get(id)
       if (existing !== undefined) {

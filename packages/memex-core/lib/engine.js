@@ -22,7 +22,7 @@ import { claimProjectHandoff, promoteSessionRecordToProject, resolveProjectConfl
 import { normalizeEvidenceQuery } from './evidence-query.js'
 import { createEvidenceReader } from './evidence-reader.js'
 import { verifySearchEvidence } from './evidence-verifier.js'
-import { contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '../index.js'
+import { buildColdCompressionEntry, contextEventPage, memoryCaptureScope, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey, requireRawSourceContextEvent, resolveArchivedEventSequence } from '../index.js'
 import { profileTokens, resolveModelProfile } from './model-profiles.js'
 
 /** Default storage location for non-DSH agents (with legacy DSH_MEMORY_HOME fallback). */
@@ -257,10 +257,8 @@ export class AgentMemory {
   openEvent({ id, eventIndex, charOffset, maxChars } = {}) {
     const record = this.store.get(id, this.visibilityFilter())
     if (record === undefined) return undefined
-    const seqs = record.provenance?.shadowedSeqs
-    if (!Number.isSafeInteger(eventIndex) || eventIndex < 1 || !Array.isArray(seqs) || eventIndex > seqs.length) throw new Error('memory_open: source event index is unavailable')
-    const event = this.store.listContextEvents(id, { sequence: seqs[eventIndex - 1] }).find((item) => item.attachments.some((part) => part?.rawEvent !== undefined))
-    if (event === undefined) throw new Error('memory_open: raw source event is unavailable')
+    const sequence = resolveArchivedEventSequence(record, eventIndex)
+    const event = requireRawSourceContextEvent(this.store.listContextEvents(id, { sequence }))
     const max = Math.floor(Math.min(Math.max(Number(maxChars) || this.profile.openMaxChars, 400), 240000))
     return contextEventPage(record, event, eventIndex, { charOffset: charOffset ?? 0, maxChars: max })
   }
@@ -379,17 +377,13 @@ export class AgentMemory {
       ...(Number.isSafeInteger(limit) ? { limit } : {}),
       ...(Number.isFinite(minAgeMs) ? { minAgeMs } : {}),
     })
-    this.store.recordCompression({
+    this.store.recordCompression(buildColdCompressionEntry({
       sessionId: this.sessionId,
-      level: scope === 'session' ? 'l2' : 'l3',
-      strategy: 'cold',
+      scope,
       beforeHot: report.before.hot,
       afterHot: this.store.facets({ workspaceKey: this.workspaceKey, scopes: this.scopes, sessionId: this.sessionId }).hotTokens,
-      coldMoved: report.coldMoved.length,
-      digests: 0,
-      llmCalls: 0,
-      errors: [],
-    })
+      coldMovedCount: report.coldMoved.length,
+    }))
     return report
   }
 

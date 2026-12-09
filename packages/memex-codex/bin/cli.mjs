@@ -13,23 +13,27 @@
  *   node bin/cli.mjs checkpoint --transcript FILE [--project DIR] [--root DIR] [--session ID] [--levels l2,l3] [--trigger LABEL]
  *   node bin/cli.mjs status [--project DIR]
  */
-import { constants, existsSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
+import {
+  mergeManagedMcpArgs,
+  parseAdapterLevels,
+  readTextFollowSymlinkOrEmpty,
+  upsertMarkedManualSection,
+} from '@qiuxu/memex-core/adapter-config'
 import { captureCompactionBoundary } from '@qiuxu/memex-core/compaction-capture'
+import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
 import { buildMemoryManual } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES, resolveModelProfile } from '@qiuxu/memex-core/model-profiles'
+import { writeAtomicFileSync } from '@qiuxu/memex-core/runtime-primitives'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_PACKAGES = resolve(HERE, '..', '..')
 const MCP_SERVER = process.env.MEMEX_MCP_SERVER ?? process.env.DSH_MEMORY_MCP_SERVER ?? resolve(REPO_PACKAGES, 'memex-mcp', 'bin', 'server.mjs')
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
-
-const MANAGED_MCP_VALUE_FLAGS = new Set(['--root', '--agent', '--model', '--levels', '--session', '--cwd'])
-const PRESERVED_MCP_VALUE_FLAGS = new Set(['--capacity', '--session-capacity', '--max-outstanding', '--queue-limit', '--request-deadline-ms'])
 
 function parseArgs(argv) {
   const args = {
@@ -90,7 +94,7 @@ try {
 }
 
 const command = args._[0]
-const levels = args.levels.split(',').map((level) => level.trim()).filter((level) => level === 'l2' || level === 'l3')
+const levels = parseAdapterLevels(args.levels)
 
 function baseCodexMcpArgs() {
   return [
@@ -101,49 +105,6 @@ function baseCodexMcpArgs() {
     '--levels', levels.join(','),
     ...(args.session ? ['--session', args.session] : []),
   ]
-}
-
-function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify, contextTools }) {
-  let prevSearch = false
-  let prevVerify = false
-  let prevContext = false
-  const extraTokens = []
-  const extraKv = new Map()
-  const extraBool = new Set()
-
-  if (Array.isArray(previousArgs)) {
-    for (let i = 0; i < previousArgs.length; i += 1) {
-      const tok = previousArgs[i]
-      if (typeof tok !== 'string') continue
-      if (i === 0 || tok.includes('memex-mcp/bin/server.mjs')) continue
-      if (tok === '--evidence-search') prevSearch = true
-      else if (tok === '--no-evidence-search') prevSearch = false
-      else if (tok === '--evidence-verify') prevVerify = true
-      else if (tok === '--no-evidence-verify') prevVerify = false
-      else if (tok === '--context-tools') prevContext = true
-      else if (tok === '--no-context-tools') prevContext = false
-      else if (MANAGED_MCP_VALUE_FLAGS.has(tok)) {
-        i += 1
-      } else if (PRESERVED_MCP_VALUE_FLAGS.has(tok) && i + 1 < previousArgs.length) {
-        extraKv.set(tok, String(previousArgs[i + 1]))
-        i += 1
-      } else if (!extraBool.has(tok)) {
-        extraBool.add(tok)
-        extraTokens.push(tok)
-      }
-    }
-  }
-
-  const out = [...baseArgs]
-  for (const [k, v] of extraKv.entries()) out.push(k, v)
-  for (const tok of extraTokens) out.push(tok)
-  const useSearch = evidenceSearch ?? prevSearch
-  const useVerify = evidenceVerify ?? prevVerify
-  const useContext = contextTools ?? prevContext
-  if (useSearch) out.push('--evidence-search')
-  if (useVerify) out.push('--evidence-verify')
-  if (useContext) out.push('--context-tools')
-  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify, contextTools: useContext }
 }
 
 function tomlSnippetForArgs(mcpArgs) {
@@ -164,37 +125,8 @@ function tomlSnippet() {
 const CONFIG_DIR = process.env.CODEX_HOME !== undefined && process.env.CODEX_HOME.length > 0 ? resolve(process.env.CODEX_HOME) : join(homedir(), '.codex')
 const CONFIG_PATH = join(CONFIG_DIR, 'config.toml')
 
-function manualSection(profile) {
-  const manual = buildMemoryManual(profile, { agent: 'OpenAI Codex', root: args.root, levels })
-  return `<!-- memex:start -->
-${manual}
-<!-- memex:end -->`
-}
-
-function readExisting(path) {
-  let info
-  try { info = lstatSync(path) } catch (error) { if (error?.code === 'ENOENT') return ''; throw error }
-  if (info.isSymbolicLink()) realpathSync(path)
-  return readFileSync(path, 'utf8')
-}
-
-function writeAtomic(path, value) {
-  mkdirSync(dirname(path), { recursive: true })
-  let info
-  try { info = lstatSync(path) } catch (error) { if (error?.code !== 'ENOENT') throw error }
-  const target = info?.isSymbolicLink() ? realpathSync(path) : path
-  const mode = info ? statSync(target).mode & 0o777 : 0o600
-  const temporary = join(dirname(target), `.memex-codex-${basename(path)}-${randomUUID()}.tmp`)
-  try {
-    writeFileSync(temporary, value, { flag: 'wx', mode })
-    renameSync(temporary, target)
-  } finally {
-    try { unlinkSync(temporary) } catch (error) { if (error?.code !== 'ENOENT') throw error }
-  }
-}
-
 // Conservatively detect whether any TOML form already defines a memex server.
-function hasMemexServer(config) {
+function hasMemexServer(configText) {
   const parent = '(?:mcp_servers|"mcp_servers"|\'mcp_servers\')'
   const key = '(?:memex|"memex"|\'memex\')'
   const table = new RegExp(`^\\s*\\[{1,2}\\s*${parent}\\s*\\.\\s*${key}\\s*(?:\\.|\\])`)
@@ -203,7 +135,7 @@ function hasMemexServer(config) {
   const parentInline = new RegExp(`^\\s*${parent}\\s*=\\s*\\{`)
   const member = new RegExp(`^\\s*${key}\\s*=`)
   let inParent = false
-  for (const line of config.split('\n')) {
+  for (const line of configText.split('\n')) {
     if (/^\s*#/.test(line)) continue
     if (table.test(line) || dotted.test(line) || parentInline.test(line)) return true
     if (/^\s*\[/.test(line)) inParent = parentTable.test(line)
@@ -214,9 +146,7 @@ function hasMemexServer(config) {
 
 /**
  * Minimally update an existing `[mcp_servers.memex]` TOML section in place
- * ONLY when it is unambiguously managed by this adapter (standard unquoted
- * table header, node executable command, and JSON-compatible args referencing
- * `memex-mcp/bin/server.mjs`). Preserves comments, extra keys, and subtables.
+ * ONLY when it is unambiguously managed by this adapter.
  */
 function tryUpdateManagedCodexToml(configText) {
   const lines = configText.split('\n')
@@ -289,7 +219,7 @@ function tryUpdateManagedCodexToml(configText) {
   if (cmdLineIdx === -1 || argsLineIdx === -1) return { managed: false }
   if (typeof prevCommand !== 'string' || !/(?:^|[\\/])node(?:\.exe)?$/i.test(prevCommand)) return { managed: false }
   if (!Array.isArray(prevArgs) || !prevArgs.every((item) => typeof item === 'string')) return { managed: false }
-  if (!prevArgs.some((item) => item.includes('memex-mcp/bin/server.mjs'))) return { managed: false }
+  if (!prevArgs.some((item) => item.replaceAll('\\', '/').includes('memex-mcp/bin/server.mjs'))) return { managed: false }
 
   const merged = mergeManagedMcpArgs(baseCodexMcpArgs(), prevArgs, {
     evidenceSearch: args.evidenceSearch,
@@ -310,19 +240,9 @@ function init() {
   const profile = resolveModelProfile(args.model)
   mkdirSync(args.project, { recursive: true })
   const agentsPath = join(args.project, 'AGENTS.md')
-  const existing = readExisting(agentsPath)
-  const section = manualSection(profile)
-  let next
-  const starts = existing.match(/<!-- memex:start -->/g) ?? []
-  const ends = existing.match(/<!-- memex:end -->/g) ?? []
-  if (starts.length !== ends.length || starts.length > 1 || (starts.length === 1 && !/<!-- memex:start -->[\s\S]*?<!-- memex:end -->/.test(existing))) {
-    throw new Error(`${agentsPath}: incomplete or duplicate memex manual markers`)
-  }
-  if (starts.length === 1) {
-    next = existing.replace(/<!-- memex:start -->[\s\S]*?<!-- memex:end -->/, section)
-  } else {
-    next = existing ? `${existing}${existing.endsWith('\n') ? '' : '\n'}\n${section}\n` : `${section}\n`
-  }
+  const existing = readTextFollowSymlinkOrEmpty(agentsPath)
+  const manual = buildMemoryManual(profile, { agent: 'OpenAI Codex', root: args.root, levels })
+  const next = upsertMarkedManualSection(existing, manual, agentsPath)
 
   let effectiveMerged = mergeManagedMcpArgs(baseCodexMcpArgs(), undefined, {
     evidenceSearch: args.evidenceSearch,
@@ -332,12 +252,12 @@ function init() {
   let configMessage
   if (args.writeConfig) {
     mkdirSync(CONFIG_DIR, { recursive: true })
-    const current = readExisting(CONFIG_PATH)
+    const current = readTextFollowSymlinkOrEmpty(CONFIG_PATH)
     if (!hasMemexServer(current)) {
       const backup = current ? `${CONFIG_PATH}.memex-${randomUUID()}.bak` : undefined
       if (backup) copyFileSync(CONFIG_PATH, backup, constants.COPYFILE_EXCL)
       const prefix = current ? `${current}${current.endsWith('\n') ? '' : '\n'}\n` : ''
-      writeAtomic(CONFIG_PATH, `${prefix}${tomlSnippetForArgs(effectiveMerged.args)}\n`)
+      writeAtomicFileSync(CONFIG_PATH, `${prefix}${tomlSnippetForArgs(effectiveMerged.args)}\n`, { tmpPrefix: '.memex-codex' })
       configMessage = `  Config:        ${CONFIG_PATH}${backup ? ` (backup: ${backup})` : ''}`
     } else {
       const updateAttempt = tryUpdateManagedCodexToml(current)
@@ -346,7 +266,7 @@ function init() {
         if (updateAttempt.nextText !== current) {
           const backup = `${CONFIG_PATH}.memex-${randomUUID()}.bak`
           copyFileSync(CONFIG_PATH, backup, constants.COPYFILE_EXCL)
-          writeAtomic(CONFIG_PATH, updateAttempt.nextText)
+          writeAtomicFileSync(CONFIG_PATH, updateAttempt.nextText, { tmpPrefix: '.memex-codex' })
           configMessage = `  Config:        ${CONFIG_PATH} (updated managed section; backup: ${backup})`
         } else {
           configMessage = `  Config:        ${CONFIG_PATH} (managed section already up to date)`
@@ -356,7 +276,7 @@ function init() {
       }
     }
   }
-  if (next !== existing) writeAtomic(agentsPath, next)
+  if (next !== existing) writeAtomicFileSync(agentsPath, next, { tmpPrefix: '.memex-codex' })
   if (configMessage) console.log(configMessage)
   console.log(`memex + Codex (${profile.id} profile) initialised in ${args.project}`)
   console.log(`  AGENTS.md:     ${agentsPath}`)

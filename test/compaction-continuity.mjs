@@ -1,18 +1,14 @@
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { AgentMemory } from '@qiuxu/memex-core/engine'
+import { DEFAULT_REGISTER_PATH as REGISTER, REPO_ROOT, runMcpBatch } from './helpers/mcp-client.mjs'
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const REGISTER = join(REPO_ROOT, 'test/register.mjs')
 const CLAUDE_CLI = join(REPO_ROOT, 'packages/memex-claude/bin/cli.mjs')
 const CODEX_CLI = join(REPO_ROOT, 'packages/memex-codex/bin/cli.mjs')
-const MCP_SERVER = join(REPO_ROOT, 'packages/memex-mcp/bin/server.mjs')
 
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), `memex-${prefix}-`))
@@ -28,39 +24,7 @@ function runCli(cliPath, args, { input = '', env = {} } = {}) {
   })
 }
 
-async function mcpSessionCall(serverArgs, requests) {
-  const child = spawn(process.execPath, [MCP_SERVER, ...serverArgs], {
-    cwd: REPO_ROOT,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, NODE_OPTIONS: `--import=${REGISTER}` },
-  })
-  const rl = createInterface({ input: child.stdout })
-  const replies = new Map()
-  const waiters = new Map()
-  rl.on('line', (line) => {
-    if (!line.trim()) return
-    const msg = JSON.parse(line)
-    if (msg.id !== undefined) {
-      replies.set(msg.id, msg)
-      waiters.get(msg.id)?.(msg)
-    }
-  })
-  const wait = (id) => (replies.has(id) ? Promise.resolve(replies.get(id)) : new Promise((r) => waiters.set(id, r)))
-  try {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'w1-test', version: '1.0' } } })}\n`)
-    await wait(0)
-    const results = []
-    for (const req of requests) {
-      child.stdin.write(`${JSON.stringify(req)}\n`)
-      results.push(await wait(req.id))
-    }
-    return results
-  } finally {
-    try { child.stdin.end() } catch {}
-    await new Promise((r) => child.once('exit', r))
-    rl.close()
-  }
-}
+const mcpSessionCall = (serverArgs, requests) => runMcpBatch(serverArgs, requests, { clientName: 'w1-test', clientVersion: '1.0' })
 
 test('W1-1/2/3: single-session Claude PreCompact bridges unambiguously to separate MCP child process and materializes budgeted continuity window', async () => {
   const dir = makeTempDir('w1-claude-bridge')

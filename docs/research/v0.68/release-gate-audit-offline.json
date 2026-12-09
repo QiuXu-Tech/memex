@@ -1,0 +1,322 @@
+{
+  "auditSchemaVersion": "memex-v0.68-release-gate-audit-v1.0",
+  "targetRelease": "v0.68.0",
+  "evaluatedAt": "2026-12-09T12:16:15Z",
+  "mode": "offline_ci",
+  "modeGatePassed": true,
+  "exitCode": 0,
+  "offlineMechanismReady": true,
+  "overallReleaseReady": false,
+  "honestyNotice": "仅离线机制门禁（CG0-CG3）通过；未完成：CG4, CG5。严禁外推任务级提升或放行 v0.68.0（overallReleaseReady=false）。",
+  "inputsProvided": {
+    "offlineReceipt": true,
+    "scale10mReceipt": true,
+    "scale100mReceipt": false,
+    "unsealedQaReceipt": false,
+    "threeArmReceipt": false
+  },
+  "supplementaryReceipts": {
+    "scale10m": {
+      "provided": true,
+      "valid": true,
+      "status": "ok",
+      "preset": "10m",
+      "requiredContextCoverageRate": 1
+    }
+  },
+  "blockingGates": [],
+  "releaseBlockingGates": [
+    "CG4",
+    "CG5"
+  ],
+  "gates": {
+    "CG0": {
+      "id": "CG0",
+      "title": "三层分离与防外推诚实性门禁",
+      "tier": "cross_tier_honesty",
+      "requiredForOfflineCi": true,
+      "requiredForFullRelease": true,
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "offline.schemaVersion",
+          "passed": true,
+          "actual": "memex-extra-context-goals-v1.0",
+          "expected": "== 'memex-extra-context-goals-v1.0'"
+        },
+        {
+          "name": "offline.evaluationTier",
+          "passed": true,
+          "actual": "offline_mechanism_only",
+          "expected": "== 'offline_mechanism_only'"
+        },
+        {
+          "name": "offline.taskLevelImprovementClaimed",
+          "passed": true,
+          "actual": false,
+          "expected": "is False"
+        },
+        {
+          "name": "offline.taskGoals",
+          "passed": true,
+          "actual": null,
+          "expected": "is None (JSON null)"
+        },
+        {
+          "name": "noOfflineReceiptClaimsTaskLevelImprovement",
+          "passed": true,
+          "actual": [],
+          "expected": "no offline receipt sets taskLevelImprovementClaimed=True"
+        }
+      ],
+      "failures": []
+    },
+    "CG1": {
+      "id": "CG1",
+      "title": "目标一机制门禁：20 次连续压缩连续性与滚动账本收敛",
+      "tier": "tier3_offline_mechanism",
+      "requiredForOfflineCi": true,
+      "requiredForFullRelease": true,
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "compactionContinuity.checkpointsPresent",
+          "passed": true,
+          "actual": 6,
+          "expected": "non-empty checkpoint list"
+        },
+        {
+          "name": "compactionContinuity.coversCompactionCount20",
+          "passed": true,
+          "actual": [
+            1,
+            3,
+            6,
+            10,
+            15,
+            20
+          ],
+          "expected": "includes compactionCount == 20"
+        },
+        {
+          "name": "allCheckpoints.withinBudget",
+          "passed": true,
+          "actual": true,
+          "expected": "all True"
+        },
+        {
+          "name": "allCheckpoints.memexV068.activeConstraintRecall",
+          "passed": true,
+          "actual": true,
+          "expected": "all == 1"
+        },
+        {
+          "name": "allCheckpoints.retractedConstraintLeakCount",
+          "passed": true,
+          "actual": true,
+          "expected": "all == 0"
+        },
+        {
+          "name": "allCheckpoints.rejectedOptionRecall",
+          "passed": true,
+          "actual": true,
+          "expected": "all == 1"
+        },
+        {
+          "name": "allCheckpoints.supersededLeakageCount",
+          "passed": true,
+          "actual": true,
+          "expected": "all == 0"
+        },
+        {
+          "name": "allCheckpoints.silentOmissionCount",
+          "passed": true,
+          "actual": true,
+          "expected": "all == 0"
+        },
+        {
+          "name": "allCheckpoints.pinnedCardsInStore",
+          "passed": true,
+          "actual": true,
+          "expected": "all <= 3"
+        },
+        {
+          "name": "kvLeadingAnchorIdenticalAcross25Queries",
+          "passed": true,
+          "actual": true,
+          "expected": "is True"
+        }
+      ],
+      "failures": []
+    },
+    "CG2": {
+      "id": "CG2",
+      "title": "目标二机制门禁：认知锚定、双边冲突保留与工作树过期检出",
+      "tier": "tier3_offline_mechanism",
+      "requiredForOfflineCi": true,
+      "requiredForFullRelease": true,
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "conflictBothSidesPreservedRate",
+          "passed": true,
+          "actual": 1,
+          "expected": "== 1"
+        },
+        {
+          "name": "epistemicTaggingAccuracyRate",
+          "passed": true,
+          "actual": 1,
+          "expected": "== 1"
+        },
+        {
+          "name": "worktreeStaleDetectionRate",
+          "passed": true,
+          "actual": 1,
+          "expected": "== 1"
+        },
+        {
+          "name": "checkpoint20.present",
+          "passed": true,
+          "actual": 1,
+          "expected": "at least one compactionCount == 20 checkpoint"
+        },
+        {
+          "name": "checkpoint20.singleSidedConflictCount",
+          "passed": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "name": "checkpoint20.staleReceiptDetectionRate",
+          "passed": true,
+          "actual": 1,
+          "expected": "== 1"
+        }
+      ],
+      "failures": []
+    },
+    "CG3": {
+      "id": "CG3",
+      "title": "目标三机制门禁：多进程 MCP L3 增量协同、冲突消解与互斥认领",
+      "tier": "tier3_offline_mechanism",
+      "requiredForOfflineCi": true,
+      "requiredForFullRelease": true,
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "projectCoordination.present",
+          "passed": true,
+          "actual": "dict",
+          "expected": "projectCoordination object present"
+        },
+        {
+          "name": "projectCoordination.conversationsSimulated",
+          "passed": true,
+          "actual": 4,
+          "expected": ">= 4"
+        },
+        {
+          "name": "projectCoordination.crossSessionL2LeakCount",
+          "passed": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "name": "projectCoordination.unverifiedL3PollutionCount",
+          "passed": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "name": "projectCoordination.staleOverwriteLeakCount",
+          "passed": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "name": "projectCoordination.handoffRaceDuplicatePickups",
+          "passed": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "name": "projectCoordination.concurrentConflictDetectionRate",
+          "passed": true,
+          "actual": 1,
+          "expected": "== 1"
+        },
+        {
+          "name": "projectCoordination.conflictsResolvedCleanly",
+          "passed": true,
+          "actual": 1,
+          "expected": ">= 1"
+        },
+        {
+          "name": "componentPerformance.present",
+          "passed": true,
+          "actual": "dict",
+          "expected": "componentPerformance object present"
+        },
+        {
+          "name": "componentPerformance.materializeP95Ms",
+          "passed": true,
+          "actual": 13.131,
+          "expected": "<= 80 ms"
+        },
+        {
+          "name": "componentPerformance.syncDeltaP95Ms",
+          "passed": true,
+          "actual": 1.142,
+          "expected": "<= 15 ms"
+        }
+      ],
+      "failures": []
+    },
+    "CG4": {
+      "id": "CG4",
+      "title": "承接 v0.67 显式递延的外部规模与语料门禁（G2 + G5）",
+      "tier": "deferred_external_scale_and_corpus",
+      "requiredForOfflineCi": false,
+      "requiredForFullRelease": true,
+      "status": "PENDING_EXTERNAL_RESOURCE",
+      "checks": [
+        {
+          "name": "unsealedQaReceipt.provided",
+          "passed": false,
+          "actual": false,
+          "expected": "provided"
+        },
+        {
+          "name": "scale100mReceipt.provided",
+          "passed": false,
+          "actual": false,
+          "expected": "provided"
+        }
+      ],
+      "failures": [
+        "missing --unsealed-qa-receipt",
+        "missing --scale-100m-receipt"
+      ]
+    },
+    "CG5": {
+      "id": "CG5",
+      "title": "第一层真实宿主 A vs B vs C 三臂任务验收门禁",
+      "tier": "tier1_live_three_arm_acceptance",
+      "requiredForOfflineCi": false,
+      "requiredForFullRelease": true,
+      "status": "PENDING_LIVE_THREE_ARM_ACCEPTANCE",
+      "checks": [
+        {
+          "name": "threeArmReceipt.provided",
+          "passed": false,
+          "actual": false,
+          "expected": "provided"
+        }
+      ],
+      "failures": [
+        "missing --three-arm-receipt"
+      ]
+    }
+  }
+}
