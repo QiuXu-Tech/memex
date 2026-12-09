@@ -13,7 +13,7 @@
  *
  * @module @qiuxu/memex-api
  */
-import { memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey, sliceContextText } from '@qiuxu/memex-seam'
+import { buildColdCompressionEntry, isMemoryRecordVisible, memoryCaptureScope, memoryVisibleScopes, memoryWorkspaceKey, sliceContextText } from '@qiuxu/memex-seam'
 
 export const name = 'memory-api'
 
@@ -74,14 +74,6 @@ function visibleFilter(scope, levels) {
   const scopes = memoryVisibleScopes(levels)
   if (scopes.length === 0) return { workspaceKey: scope.workspaceKey }
   return { workspaceKey: scope.workspaceKey, scopes, sessionId: scope.sessionId }
-}
-
-/** Whether one record belongs to the caller's enabled levels. */
-function recordVisible(record, workspaceKey, sessionId, levels) {
-  if (record.workspaceKey !== workspaceKey) return false
-  if (record.scope === 'workspace') return levels.l3 === true
-  if (record.scope === 'session') return levels.l2 === true && record.sessionId === sessionId
-  return false
 }
 
 /** Serialize one record card for the panel (no body, no internal paths). */
@@ -208,7 +200,7 @@ function handlers(ctx) {
       if (record === undefined) return fail(404, 'MEMORY_NOT_FOUND', 'no such memory record')
       const workspaceKey = memoryWorkspaceKey(scope.cwd, scope.sessionId)
       const levels = await memory().getLevels(scope.sessionId)
-      if (!recordVisible(record, workspaceKey, scope.sessionId, levels)) {
+      if (!isMemoryRecordVisible(record, { workspaceKey, sessionId: scope.sessionId, levels })) {
         return fail(404, 'MEMORY_NOT_FOUND', 'no such memory record in the enabled extra-context levels')
       }
       const fullBody = String(record.body ?? '')
@@ -315,17 +307,13 @@ function handlers(ctx) {
           scope: levelScope,
           ...levelScope === 'session' ? { sessionId: scope.sessionId } : {},
         })
-        await memory().recordCompression({
+        await memory().recordCompression(buildColdCompressionEntry({
           sessionId: scope.sessionId,
           level: candidate,
-          strategy: 'cold',
           beforeHot: result.before.hot,
-          afterHot: Number(after.hotTokens ?? after.tokens) || 0,
-          coldMoved: result.coldMoved.length,
-          digests: 0,
-          llmCalls: 0,
-          errors: [],
-        })
+          afterHot: after.hotTokens ?? after.tokens,
+          coldMovedCount: result.coldMoved.length,
+        }))
         reports.push({ level: candidate, targetTokens: result.targetTokens, beforeHot: result.before.hot, coldMoved: result.coldMoved.length, freedTokens: result.freedTokens })
       }
       const compression = await memory().compressionStats(scope.sessionId, 3)
@@ -369,7 +357,7 @@ function handlers(ctx) {
       const record = await memory().get(id)
       const workspaceKey = memoryWorkspaceKey(scope.cwd, scope.sessionId)
       const levels = await memory().getLevels(scope.sessionId)
-      if (record === undefined || !recordVisible(record, workspaceKey, scope.sessionId, levels)) {
+      if (!isMemoryRecordVisible(record, { workspaceKey, sessionId: scope.sessionId, levels })) {
         return fail(404, 'MEMORY_NOT_FOUND', 'no such memory record in the enabled extra-context levels')
       }
       if (record.cold !== true) return fail(400, 'MEMORY_NOT_COLD', 'record is already hot')
@@ -421,7 +409,7 @@ function handlers(ctx) {
       const existing = await memory().get(id)
       const workspaceKey = memoryWorkspaceKey(scope.cwd, scope.sessionId)
       const levels = await memory().getLevels(scope.sessionId)
-      if (existing === undefined || !recordVisible(existing, workspaceKey, scope.sessionId, levels)) {
+      if (!isMemoryRecordVisible(existing, { workspaceKey, sessionId: scope.sessionId, levels })) {
         return fail(404, 'MEMORY_NOT_FOUND', 'no such memory record in the enabled extra-context levels')
       }
       const updated = await memory().setStatus(id, status)

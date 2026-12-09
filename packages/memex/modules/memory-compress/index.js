@@ -29,7 +29,7 @@
  */
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { consumeModelStream, estimateTokens, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
+import { TextAccumulator, consumeModelStream, estimateTokens, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
 import { createHash, randomUUID } from 'node:crypto'
 
 export const name = 'memory-compress'
@@ -78,28 +78,6 @@ async function sessionLevels(memory, sessionId) {
     return await memory.getLevels(sessionId)
   } catch {
     return { l2: false, l3: false }
-  }
-}
-
-/** Collect the visible text of a streamed model response. */
-class TextAccumulator {
-  constructor() {
-    this.parts = new Map()
-  }
-
-  push(chunk) {
-    if (chunk?.type === 'text-delta' && Number.isSafeInteger(chunk.index)) {
-      if (!this.parts.has(chunk.index)) this.parts.set(chunk.index, chunk.text)
-      else this.parts.set(chunk.index, this.parts.get(chunk.index) + chunk.text)
-      return
-    }
-    if (chunk?.type === 'block-end' && chunk.block?.type === 'text' && Number.isSafeInteger(chunk.index)) {
-      this.parts.set(chunk.index, chunk.block.text)
-    }
-  }
-
-  text() {
-    return [...this.parts.entries()].sort((a, b) => a[0] - b[0]).map(([, text]) => text).join('')
   }
 }
 

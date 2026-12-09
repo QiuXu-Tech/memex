@@ -11,7 +11,8 @@ import {
   readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { sha256FileSync } from './runtime-primitives.js'
 import { storeCoordinationRoot } from './store-lease.js'
 
 const JOURNALS = '.file-transactions'
@@ -37,9 +38,7 @@ function recordPath(root, path, id) {
   return resolved
 }
 
-function hashFile(path) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex')
-}
+const hashFile = (path) => sha256FileSync(path)
 
 function statOrMissing(path) {
   try { return statSync(path) } catch (error) {
