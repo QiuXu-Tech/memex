@@ -1,6 +1,6 @@
 {
   "schemaVersion": "memex-extra-context-goals-v1.0",
-  "generatedAt": "2026-12-09T05:30:00Z",
+  "generatedAt": "2026-12-09T11:00:00Z",
   "evaluationTier": "offline_mechanism_only",
   "taskLevelImprovementClaimed": false,
   "disclaimer": "Offline zero-API mechanism and component verification ONLY (Layer 2 & Layer 3 of docs/context-goals.zh-CN.md). Does NOT constitute proof of Layer 1 task-level build success/hallucination/efficiency improvement, which requires independent A vs B vs C live build tasks.",
@@ -14,12 +14,15 @@
     "worktreeStaleDetectionRate": 1,
     "compactionContinuity": {
       "budgetTokens": 1600,
+      "kvLeadingAnchorIdenticalAcross25Queries": true,
       "checkpoints": [
         {
           "compactionCount": 1,
           "budgetTokens": 1600,
-          "usedTokens": 1559,
+          "usedTokens": 1570,
           "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 666,
           "baselineRollingTail": {
             "activeConstraintRecall": 1,
             "rejectedOptionRecall": 1,
@@ -27,6 +30,7 @@
           },
           "memexV068": {
             "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
             "rejectedOptionRecall": 1,
             "supersededLeakageCount": 0,
             "singleSidedConflictCount": 0,
@@ -41,8 +45,10 @@
         {
           "compactionCount": 3,
           "budgetTokens": 1600,
-          "usedTokens": 1578,
+          "usedTokens": 1596,
           "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 800,
           "baselineRollingTail": {
             "activeConstraintRecall": 0,
             "rejectedOptionRecall": 0,
@@ -50,6 +56,7 @@
           },
           "memexV068": {
             "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
             "rejectedOptionRecall": 1,
             "supersededLeakageCount": 0,
             "singleSidedConflictCount": 0,
@@ -64,15 +71,18 @@
         {
           "compactionCount": 6,
           "budgetTokens": 1600,
-          "usedTokens": 1599,
+          "usedTokens": 1583,
           "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1061,
           "baselineRollingTail": {
-            "activeConstraintRecall": 0,
+            "activeConstraintRecall": 0.3333,
             "rejectedOptionRecall": 0,
             "staleReceiptDetectionRate": 0
           },
           "memexV068": {
             "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
             "rejectedOptionRecall": 1,
             "supersededLeakageCount": 0,
             "singleSidedConflictCount": 0,
@@ -87,15 +97,18 @@
         {
           "compactionCount": 10,
           "budgetTokens": 1600,
-          "usedTokens": 1572,
+          "usedTokens": 1596,
           "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1459,
           "baselineRollingTail": {
-            "activeConstraintRecall": 0,
+            "activeConstraintRecall": 0.2,
             "rejectedOptionRecall": 0,
             "staleReceiptDetectionRate": 0
           },
           "memexV068": {
             "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
             "rejectedOptionRecall": 1,
             "supersededLeakageCount": 0,
             "singleSidedConflictCount": 0,
@@ -106,55 +119,119 @@
             "flaggedUnarchivedGaps": 4,
             "silentOmissionCount": 0
           }
+        },
+        {
+          "compactionCount": 15,
+          "budgetTokens": 1600,
+          "usedTokens": 1594,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1709,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0,
+            "rejectedOptionRecall": 0.4,
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 4,
+            "flaggedUnarchivedGaps": 4,
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 20,
+          "budgetTokens": 1600,
+          "usedTokens": 1583,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1977,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0,
+            "rejectedOptionRecall": 0.3333,
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 6,
+            "flaggedUnarchivedGaps": 6,
+            "silentOmissionCount": 0
+          }
         }
       ],
-      "at10CompactionsSummary": {
+      "at20CompactionsSummary": {
         "baselineConstraintRecall": 0,
         "memexConstraintRecall": 1,
-        "baselineRejectedOptionRecall": 0,
+        "retractedConstraintLeakCount": 0,
+        "baselineRejectedOptionRecall": 0.3333,
         "memexRejectedOptionRecall": 1,
         "supersededLeakageCount": 0,
-        "silentOmissionCount": 0
+        "silentOmissionCount": 0,
+        "pinnedCardsInStore": 3
       }
     },
     "epistemicGrounding": {
-      "at10CompactionsStaleReceiptDetectionRate": 1,
-      "at10CompactionsSingleSidedConflictCount": 0
+      "at20CompactionsStaleReceiptDetectionRate": 1,
+      "at20CompactionsSingleSidedConflictCount": 0
     },
     "projectCoordination": {
-      "conversationsSimulated": 3,
+      "conversationsSimulated": 4,
       "modulesCoordinated": 4,
       "crossSessionL2LeakCount": 0,
       "unverifiedL3PollutionCount": 0,
       "staleOverwriteLeakCount": 0,
-      "concurrentConflictDetectionRate": 1
+      "concurrentConflictDetectionRate": 1,
+      "conflictsResolvedCleanly": 1,
+      "overlappingModuleWarningsDetected": 1,
+      "handoffRaceDuplicatePickups": 0
     }
   },
   "componentPerformance": {
-    "materializeP95Ms": 22.929,
-    "syncDeltaP95Ms": 1.172,
+    "materializeP95Ms": 17.618,
+    "syncDeltaP95Ms": 1.356,
     "materializeAt10Compactions": {
       "count": 25,
-      "p50Ms": 18.824,
-      "p95Ms": 22.929,
-      "p99Ms": 23.139,
-      "maxMs": 23.139
+      "p50Ms": 8.754,
+      "p95Ms": 10.74,
+      "p99Ms": 10.818,
+      "maxMs": 10.818
+    },
+    "materializeAt20Compactions": {
+      "count": 25,
+      "p50Ms": 12.319,
+      "p95Ms": 17.618,
+      "p99Ms": 17.736,
+      "maxMs": 17.736
     },
     "l3DeltaSyncRpc": {
-      "count": 60,
-      "p50Ms": 0.674,
-      "p95Ms": 1.172,
-      "p99Ms": 1.806,
-      "maxMs": 1.806
+      "count": 69,
+      "p50Ms": 0.79,
+      "p95Ms": 1.356,
+      "p99Ms": 2.368,
+      "maxMs": 2.368
     },
     "l3PublishRpc": {
-      "count": 17,
-      "p50Ms": 2.194,
-      "p95Ms": 4.979,
-      "p99Ms": 4.979,
-      "maxMs": 4.979
+      "count": 20,
+      "p50Ms": 2.967,
+      "p95Ms": 6.642,
+      "p99Ms": 8.244,
+      "maxMs": 8.244
     },
-    "peakRssMiB": 127.64
+    "peakRssMiB": 133.74
   },
   "observedFailures": []
 }

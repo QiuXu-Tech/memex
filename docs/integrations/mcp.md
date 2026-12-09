@@ -22,7 +22,7 @@ By default, discovery (`tools/list`) advertises four tools: `memory_search`, `me
 
 Add `--context-tools` to opt into the Extra-Context assembly and multi-conversation coordination tools:
 - `memory_materialize` (read-only): assembles a token-budgeted recovery window across visible L2/L3 pages and archived canonical `context_events`, preserving pinned user constraints/rejected options, surfacing both sides of unresolved conflicts, flagging execution receipts stale against the current worktree (`cwd` file SHA-256 digests and optional `headCommit`), and reporting unarchived compaction gaps.
-- `memory_sync`: coordinates project-shared (`L3`) context across parallel conversations via incremental `sinceRevision` delta feeds (`mode: "delta"`), optimistic `topicKey` updates with concurrent divergence detection (`mode: "publish"`), and guarded `L2 -> L3` promotion (`mode: "promote"`).
+- `memory_sync`: coordinates project-shared (`L3`) context across parallel conversations via incremental `sinceRevision` delta feeds (`mode: "delta"`), optimistic `topicKey` updates with concurrent divergence & cross-topic module overlap detection (`mode: "publish"`), multi-branch conflict reconciliation (`mode: "resolve"`), atomic exclusive `handoff_blocker` pickup (`mode: "claim"`), and guarded `L2 -> L3` promotion (`mode: "promote"`).
 
 Plus a `memory://catalog` resource and model-tailored `instructions` on `initialize`.
 
