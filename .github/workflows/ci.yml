@@ -54,6 +54,14 @@ jobs:
         run: npm run test:materializer
       - name: Audit findings regression
         run: npm run test:audit
+      - name: v0.68 Extra-Context core goal contracts & offline mechanism benchmarks (W0-W4)
+        run: |
+          node --import ./test/register.mjs --test \
+            ./test/context-goal-schema.mjs \
+            ./test/compaction-continuity.mjs \
+            ./test/epistemic-grounding.mjs \
+            ./test/project-coordination.mjs \
+            ./test/extra-context-goals-eval.mjs
       - name: Fetch pinned public R0 evidence
         run: |
           pin=4fc5f830950d559ba56f6691f2450d4df8ab11e6

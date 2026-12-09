@@ -2,7 +2,7 @@
 /**
  * Claude Code adapter for memex.
  *
- *   node bin/cli.mjs init [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--[no-]evidence-search] [--[no-]evidence-verify]
+ *   node bin/cli.mjs init [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--[no-]evidence-search] [--[no-]evidence-verify] [--[no-]context-tools]
  *   node bin/cli.mjs hook <session-start|user-prompt|pre-compact|session-end> [options]   (reads hook JSON on stdin)
  *   node bin/cli.mjs status [options]
  *   node bin/cli.mjs print-manual [--model ID]
@@ -20,6 +20,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
+import { captureCompactionBoundary, registerActiveClientSession, unregisterActiveClientSession } from '@qiuxu/memex-core/compaction-capture'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '@qiuxu/memex-core'
 import { buildCatalogInjection, buildMemoryManual, buildRecallInjection } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES, resolveModelProfile } from '@qiuxu/memex-core/model-profiles'
@@ -44,6 +45,7 @@ function parseArgs(argv) {
     user: false,
     evidenceSearch: undefined,
     evidenceVerify: undefined,
+    contextTools: undefined,
     help: false,
   }
   for (let index = 0; index < argv.length; index += 1) {
@@ -63,6 +65,8 @@ function parseArgs(argv) {
     else if (token === '--no-evidence-search') args.evidenceSearch = false
     else if (token === '--evidence-verify') args.evidenceVerify = true
     else if (token === '--no-evidence-verify') args.evidenceVerify = false
+    else if (token === '--context-tools') args.contextTools = true
+    else if (token === '--no-context-tools') args.contextTools = false
     else if (token === '--help' || token === '-h') args.help = true
     else if (token === '--version' || token === '-v') {
       console.log(VERSION)
@@ -87,9 +91,10 @@ try {
 const command = args._[0]
 const levels = args.levels.split(',').map((level) => level.trim()).filter((level) => level === 'l2' || level === 'l3')
 
-function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify }) {
+function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify, contextTools }) {
   let prevSearch = false
   let prevVerify = false
+  let prevContext = false
   const extraTokens = []
   const extraKv = new Map()
   const extraBool = new Set()
@@ -103,6 +108,8 @@ function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceV
       else if (tok === '--no-evidence-search') prevSearch = false
       else if (tok === '--evidence-verify') prevVerify = true
       else if (tok === '--no-evidence-verify') prevVerify = false
+      else if (tok === '--context-tools') prevContext = true
+      else if (tok === '--no-context-tools') prevContext = false
       else if (MANAGED_MCP_VALUE_FLAGS.has(tok)) {
         i += 1
       } else if (PRESERVED_MCP_VALUE_FLAGS.has(tok) && i + 1 < previousArgs.length) {
@@ -120,9 +127,11 @@ function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceV
   for (const tok of extraTokens) out.push(tok)
   const useSearch = evidenceSearch ?? prevSearch
   const useVerify = evidenceVerify ?? prevVerify
+  const useContext = contextTools ?? prevContext
   if (useSearch) out.push('--evidence-search')
   if (useVerify) out.push('--evidence-verify')
-  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify }
+  if (useContext) out.push('--context-tools')
+  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify, contextTools: useContext }
 }
 
 function engineFor(cwd, session) {
@@ -225,6 +234,7 @@ function init() {
   const mergedMcp = mergeManagedMcpArgs(baseMcpArgs, previous?.args, {
     evidenceSearch: args.evidenceSearch,
     evidenceVerify: args.evidenceVerify,
+    contextTools: args.contextTools,
   })
 
   mcp.mcpServers['memex'] = {
@@ -257,11 +267,10 @@ function init() {
   console.log(`  Memory manual: ${claudeMdPath}`)
   console.log(`  Memory root:   ${args.root}`)
   console.log(`  Model profile: ${profile.id} (${profile.label})`)
-  console.log(`  Evidence opts: search=${mergedMcp.evidenceSearch ? 'on' : 'off'}, verify=${mergedMcp.evidenceVerify ? 'on' : 'off'}`)
+  console.log(`  Evidence opts: search=${mergedMcp.evidenceSearch ? 'on' : 'off'}, verify=${mergedMcp.evidenceVerify ? 'on' : 'off'}, contextTools=${mergedMcp.contextTools ? 'on' : 'off'}`)
   console.log(`  Recommended:   ${RECOMMENDED_PROFILES['claude-code'].join(' · ')}`)
   if (levels.includes('l2') && !args.session) {
-    console.log('  Note: hooks use the client session id; MCP uses a separate session unless --session is provided.')
-    console.log('        An explicit --session is a shared namespace; do not reuse it across private sessions.')
+    console.log('  Note: hooks bridge unambiguous single-session L2 automatically; concurrent private sessions stay isolated unless --session is explicitly shared.')
   }
   console.log('Next: restart Claude Code in this project; run `claude` once and approve')
   console.log('      the MCP server when prompted, or check with `claude mcp list`.')
@@ -289,6 +298,34 @@ async function hook() {
   const clientSession = payload.session_id || session
   const engine = engineFor(cwd, session)
   try {
+    if (event === 'session-end') {
+      if (typeof payload.session_id === 'string' && payload.session_id.trim()) {
+        try {
+          unregisterActiveClientSession({
+            root: args.root,
+            workspaceKey: engine.workspaceKey,
+            sessionId: payload.session_id,
+          })
+        } catch {
+          // Best-effort lease cleanup.
+        }
+      }
+      return
+    }
+
+    if (levels.includes('l2') && typeof payload.session_id === 'string' && payload.session_id.trim()) {
+      try {
+        registerActiveClientSession({
+          root: args.root,
+          workspaceKey: engine.workspaceKey,
+          sessionId: payload.session_id,
+          agent: 'claude-code',
+        })
+      } catch {
+        // Best-effort lease registration.
+      }
+    }
+
     if (event === 'session-start') {
       const facets = engine.store.facets({ workspaceKey: engine.workspaceKey, scopes: engine.scopes, sessionId: engine.sessionId })
       if ((facets.hotCount ?? 0) + (facets.coldCount ?? 0) === 0) return
@@ -347,6 +384,23 @@ async function hook() {
             provenance: { source: 'claude-precompact', sourceSession: payload.session_id, sha256: digest, part: index + 1, parts: parts.length },
           })
         }
+        // Structured canonical event & continuity extraction for JSONL / role-block transcripts
+        const trimmedRaw = raw.trim()
+        if (
+          parts.length <= 4
+          && (trimmedRaw.startsWith('{') || /^(?:User|Assistant|System|Tool)\s*:/im.test(trimmedRaw))
+        ) {
+          try {
+            captureCompactionBoundary(privateEngine, {
+              rawTranscript: raw,
+              sessionId: payload.session_id,
+              trigger: String(payload.trigger ?? 'auto'),
+              sourceLabel: 'claude-precompact-continuity',
+            })
+          } catch {
+            // Preserve verbatim parts even if structured continuity extraction encounters capacity limits.
+          }
+        }
       } finally { if (privateEngine !== engine) privateEngine.close() }
       return
     }
@@ -382,7 +436,6 @@ async function hook() {
       })
       return
     }
-    // session-end: nothing to inject; keep the store healthy.
   } finally {
     engine.close()
   }
@@ -404,7 +457,7 @@ function printManual() {
 if (args.help || command === undefined || command === 'help') {
   console.log(`memex-claude ${VERSION}`)
   console.log('Commands: init | hook <event> | status | print-manual')
-  console.log('Options: [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--session ID] [--[no-]evidence-search] [--[no-]evidence-verify]')
+  console.log('Options: [--project DIR] [--user] [--root DIR] [--model ID] [--levels l2,l3] [--session ID] [--[no-]evidence-search] [--[no-]evidence-verify] [--[no-]context-tools]')
   console.log(`Recommended --model values: ${RECOMMENDED_PROFILES['claude-code'].join(', ')}`)
   console.log('  init: MCP server + Claude Code hooks + CLAUDE.md manual (use --project DIR or --user)')
 } else if (command === 'init') {

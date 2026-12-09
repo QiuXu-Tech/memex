@@ -5,18 +5,21 @@
  * Codex exposes MCP servers through `~/.codex/config.toml`
  * (`[mcp_servers.<name>] command/args`) and project instructions through
  * AGENTS.md; it has no hook surface, so the manual tells the agent when to
- * search/open/write memory.
+ * search/open/write memory, and `checkpoint` captures rollout JSONL transcripts
+ * into canonical `context_events` + continuity cards across compactions.
  *
- *   node bin/cli.mjs init [--project DIR] [--root DIR] [--model ID] [--levels l2,l3] [--write-config] [--[no-]evidence-search] [--[no-]evidence-verify]
- *   node bin/cli.mjs config [--root DIR] [--model ID] [--[no-]evidence-search] [--[no-]evidence-verify]
+ *   node bin/cli.mjs init [--project DIR] [--root DIR] [--model ID] [--levels l2,l3] [--write-config] [--[no-]evidence-search] [--[no-]evidence-verify] [--[no-]context-tools]
+ *   node bin/cli.mjs config [--root DIR] [--model ID] [--[no-]evidence-search] [--[no-]evidence-verify] [--[no-]context-tools]
+ *   node bin/cli.mjs checkpoint --transcript FILE [--project DIR] [--root DIR] [--session ID] [--levels l2,l3] [--trigger LABEL]
  *   node bin/cli.mjs status [--project DIR]
  */
-import { constants, readFileSync, writeFileSync, copyFileSync, mkdirSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
+import { constants, existsSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, lstatSync, statSync, realpathSync, renameSync, unlinkSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
+import { captureCompactionBoundary } from '@qiuxu/memex-core/compaction-capture'
 import { buildMemoryManual } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES, resolveModelProfile } from '@qiuxu/memex-core/model-profiles'
 
@@ -36,9 +39,12 @@ function parseArgs(argv) {
     project: process.cwd(),
     levels: 'l3',
     session: undefined,
+    transcript: undefined,
+    trigger: 'codex-checkpoint',
     writeConfig: false,
     evidenceSearch: undefined,
     evidenceVerify: undefined,
+    contextTools: undefined,
     help: false,
   }
   for (let index = 0; index < argv.length; index += 1) {
@@ -53,11 +59,15 @@ function parseArgs(argv) {
     else if (token === '--project') args.project = resolve(next('--project'))
     else if (token === '--levels') args.levels = next('--levels')
     else if (token === '--session') args.session = next('--session')
+    else if (token === '--transcript') args.transcript = resolve(next('--transcript'))
+    else if (token === '--trigger') args.trigger = next('--trigger')
     else if (token === '--write-config') args.writeConfig = true
     else if (token === '--evidence-search') args.evidenceSearch = true
     else if (token === '--no-evidence-search') args.evidenceSearch = false
     else if (token === '--evidence-verify') args.evidenceVerify = true
     else if (token === '--no-evidence-verify') args.evidenceVerify = false
+    else if (token === '--context-tools') args.contextTools = true
+    else if (token === '--no-context-tools') args.contextTools = false
     else if (token === '--help' || token === '-h') args.help = true
     else if (token === '--version' || token === '-v') {
       console.log(VERSION)
@@ -93,9 +103,10 @@ function baseCodexMcpArgs() {
   ]
 }
 
-function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify }) {
+function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceVerify, contextTools }) {
   let prevSearch = false
   let prevVerify = false
+  let prevContext = false
   const extraTokens = []
   const extraKv = new Map()
   const extraBool = new Set()
@@ -109,6 +120,8 @@ function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceV
       else if (tok === '--no-evidence-search') prevSearch = false
       else if (tok === '--evidence-verify') prevVerify = true
       else if (tok === '--no-evidence-verify') prevVerify = false
+      else if (tok === '--context-tools') prevContext = true
+      else if (tok === '--no-context-tools') prevContext = false
       else if (MANAGED_MCP_VALUE_FLAGS.has(tok)) {
         i += 1
       } else if (PRESERVED_MCP_VALUE_FLAGS.has(tok) && i + 1 < previousArgs.length) {
@@ -126,9 +139,11 @@ function mergeManagedMcpArgs(baseArgs, previousArgs, { evidenceSearch, evidenceV
   for (const tok of extraTokens) out.push(tok)
   const useSearch = evidenceSearch ?? prevSearch
   const useVerify = evidenceVerify ?? prevVerify
+  const useContext = contextTools ?? prevContext
   if (useSearch) out.push('--evidence-search')
   if (useVerify) out.push('--evidence-verify')
-  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify }
+  if (useContext) out.push('--context-tools')
+  return { args: out, evidenceSearch: useSearch, evidenceVerify: useVerify, contextTools: useContext }
 }
 
 function tomlSnippetForArgs(mcpArgs) {
@@ -141,6 +156,7 @@ function tomlSnippet() {
   const merged = mergeManagedMcpArgs(baseCodexMcpArgs(), undefined, {
     evidenceSearch: args.evidenceSearch,
     evidenceVerify: args.evidenceVerify,
+    contextTools: args.contextTools,
   })
   return tomlSnippetForArgs(merged.args)
 }
@@ -278,6 +294,7 @@ function tryUpdateManagedCodexToml(configText) {
   const merged = mergeManagedMcpArgs(baseCodexMcpArgs(), prevArgs, {
     evidenceSearch: args.evidenceSearch,
     evidenceVerify: args.evidenceVerify,
+    contextTools: args.contextTools,
   })
   const updatedLines = [...lines]
   updatedLines[cmdLineIdx] = `${cmdPrefix}${JSON.stringify(process.execPath)}${cmdSuffix}`
@@ -310,6 +327,7 @@ function init() {
   let effectiveMerged = mergeManagedMcpArgs(baseCodexMcpArgs(), undefined, {
     evidenceSearch: args.evidenceSearch,
     evidenceVerify: args.evidenceVerify,
+    contextTools: args.contextTools,
   })
   let configMessage
   if (args.writeConfig) {
@@ -344,7 +362,7 @@ function init() {
   console.log(`  AGENTS.md:     ${agentsPath}`)
   console.log(`  Memory root:   ${args.root}`)
   console.log(`  Model profile: ${profile.id} (${profile.label})`)
-  console.log(`  Evidence opts: search=${effectiveMerged.evidenceSearch ? 'on' : 'off'}, verify=${effectiveMerged.evidenceVerify ? 'on' : 'off'}`)
+  console.log(`  Evidence opts: search=${effectiveMerged.evidenceSearch ? 'on' : 'off'}, verify=${effectiveMerged.evidenceVerify ? 'on' : 'off'}, contextTools=${effectiveMerged.contextTools ? 'on' : 'off'}`)
   console.log(`  Recommended:   ${RECOMMENDED_PROFILES.codex.join(' · ')}`)
   console.log('')
   console.log('Register the MCP server once (or re-run with --write-config):')
@@ -358,8 +376,37 @@ function config() {
   console.log(tomlSnippet())
 }
 
+function checkpoint() {
+  if (!args.transcript || !existsSync(args.transcript)) {
+    process.stderr.write('memex-codex: checkpoint requires an existing --transcript FILE\n')
+    process.exit(2)
+  }
+  const effectiveLevels = levels.includes('l2') ? levels : ['l2', ...levels]
+  const sessionId = args.session ?? `codex-${basename(args.transcript, '.jsonl')}`
+  const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(args.transcript))
+  const engine = new AgentMemory({
+    root: args.root,
+    cwd: args.project,
+    sessionId,
+    levels: effectiveLevels,
+    model: args.model,
+    agent: 'codex',
+  })
+  try {
+    const receipt = captureCompactionBoundary(engine, {
+      rawTranscript: raw,
+      sessionId,
+      trigger: args.trigger,
+      sourceLabel: 'codex-checkpoint',
+    })
+    console.log(JSON.stringify(receipt, null, 2))
+  } finally {
+    engine.close()
+  }
+}
+
 function status() {
-  const engine = new AgentMemory({ root: args.root, cwd: args.project, levels, model: args.model, agent: 'codex' })
+  const engine = new AgentMemory({ root: args.root, cwd: args.project, sessionId: args.session, levels, model: args.model, agent: 'codex' })
   try {
     console.log(JSON.stringify(engine.stats(), null, 2))
   } finally {
@@ -369,13 +416,15 @@ function status() {
 
 if (args.help || command === undefined || command === 'help') {
   console.log(`memex-codex ${VERSION}`)
-  console.log('Commands: init | config | status')
-  console.log('Options: [--project DIR] [--root DIR] [--model ID] [--levels l2,l3] [--session ID] [--write-config] [--[no-]evidence-search] [--[no-]evidence-verify]')
+  console.log('Commands: init | config | checkpoint | status')
+  console.log('Options: [--project DIR] [--root DIR] [--model ID] [--levels l2,l3] [--session ID] [--transcript FILE] [--trigger LABEL] [--write-config] [--[no-]evidence-search] [--[no-]evidence-verify] [--[no-]context-tools]')
   console.log(`Recommended --model values: ${RECOMMENDED_PROFILES.codex.join(', ')}`)
 } else if (command === 'init') {
   init()
 } else if (command === 'config') {
   config()
+} else if (command === 'checkpoint') {
+  checkpoint()
 } else if (command === 'status') {
   status()
 } else {

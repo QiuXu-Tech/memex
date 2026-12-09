@@ -15,9 +15,12 @@ import { randomUUID } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
 import { resolve } from 'node:path'
 import { AgentMemory, defaultMemoryRoot } from '@qiuxu/memex-core/engine'
+import { resolveUnambiguousClientSession } from '@qiuxu/memex-core/compaction-capture'
+import { CONSTRAINT_KINDS, EPISTEMIC_STATUSES } from '@qiuxu/memex-core/epistemic-contract'
 import { EVIDENCE_VERIFY_MODES } from '@qiuxu/memex-core/evidence-verifier'
 import { buildCatalogInjection, buildMemoryManual } from '@qiuxu/memex-core/manual'
 import { RECOMMENDED_PROFILES } from '@qiuxu/memex-core/model-profiles'
+import { PROJECT_COORDINATION_ROLES } from '@qiuxu/memex-core/project-coordination'
 import { MEMORY_KINDS, MEMORY_STATUSES, memoryEvidenceLabel } from '@qiuxu/memex-core'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -42,6 +45,7 @@ function parseArgs(argv) {
     capacity: undefined,
     sessionCapacity: undefined,
     allTools: false,
+    contextTools: false,
     evidenceSearch: false,
     evidenceVerify: false,
     verifyMode: undefined,
@@ -66,6 +70,8 @@ function parseArgs(argv) {
     else if (token === '--no-evidence-search') args.evidenceSearch = false
     else if (token === '--evidence-verify') args.evidenceVerify = true
     else if (token === '--no-evidence-verify') args.evidenceVerify = false
+    else if (token === '--context-tools') args.contextTools = true
+    else if (token === '--no-context-tools') args.contextTools = false
     else if (token === '--verify-mode') args.verifyMode = next()
     else if (token === '--allow-eval-modes') args.allowEvalModes = true
     else if (token === '--stage-timing') args.stageTiming = true
@@ -78,7 +84,7 @@ function parseArgs(argv) {
       process.exit(0)
     }
     else if (token === '--help' || token === '-h') {
-      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--[no-]evidence-search] [--[no-]evidence-verify] [--verify-mode MODE] [--allow-eval-modes] [--stage-timing] [--max-outstanding N] [--queue-limit N] [--request-deadline-ms MS]\n')
+      process.stderr.write('Usage: memex-mcp [--root DIR] [--levels l2,l3] [--model ID] [--agent NAME] [--session ID] [--cwd DIR] [--all-tools] [--[no-]context-tools] [--[no-]evidence-search] [--[no-]evidence-verify] [--verify-mode MODE] [--allow-eval-modes] [--stage-timing] [--max-outstanding N] [--queue-limit N] [--request-deadline-ms MS]\n')
       process.stderr.write(`Recommended --model values: ${RECOMMENDED_PROFILES.mcp.join(', ')}\n`)
       process.exit(0)
     }
@@ -95,10 +101,12 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv)
+const hasExplicitSession = Boolean(args.session || process.env.MEMEX_SESSION || process.env.DSH_MEMORY_SESSION)
+const fallbackSessionId = args.session ?? (process.env.MEMEX_SESSION || process.env.DSH_MEMORY_SESSION || `mcp-${randomUUID()}`)
 const engine = new AgentMemory({
   root: args.root,
   cwd: args.cwd,
-  sessionId: args.session ?? (process.env.MEMEX_SESSION || process.env.DSH_MEMORY_SESSION || `mcp-${randomUUID()}`),
+  sessionId: fallbackSessionId,
   levels: args.levels,
   model: args.model,
   agent: args.agent,
@@ -108,14 +116,39 @@ const engine = new AgentMemory({
 })
 const profile = engine.profile
 
+function syncClientSessionBridge() {
+  if (hasExplicitSession || args.agent !== 'claude-code' || !engine.scopes.includes('session')) return
+  const resolved = resolveUnambiguousClientSession({
+    root: engine.root,
+    workspaceKey: engine.workspaceKey,
+    agent: 'claude-code',
+  })
+  engine.sessionId = resolved ?? fallbackSessionId
+}
+
 process.stderr.write(`memex MCP server ${VERSION} · profile=${profile.id} · root=${engine.root} · levels=${JSON.stringify(engine.levels)}\n`)
 
-const READ_ONLY_TOOLS = new Set(['memory_search', 'memory_open', 'memory_grep', 'memory_index', 'memory_list'])
+const READ_ONLY_TOOLS = new Set(['memory_search', 'memory_open', 'memory_grep', 'memory_index', 'memory_list', 'memory_materialize'])
 const DESTRUCTIVE_TOOLS = new Set(['memory_forget', 'memory_set_status'])
 const tool = (name, description, inputSchema) => ({
   name, description, inputSchema,
   annotations: { readOnlyHint: READ_ONLY_TOOLS.has(name), destructiveHint: DESTRUCTIVE_TOOLS.has(name), openWorldHint: false },
 })
+
+const RECEIPT_SCHEMA = {
+  type: 'object',
+  description: 'Execution or artifact receipt required when epistemicStatus="verified_receipt".',
+  additionalProperties: false,
+  properties: {
+    toolName: { type: 'string' },
+    toolCallId: { type: 'string' },
+    exitCode: { type: 'integer' },
+    gitCommit: { type: 'string' },
+    fileDigests: { type: 'object', additionalProperties: { type: 'string' } },
+    allowNonZeroExit: { type: 'boolean' },
+  },
+}
+
 const TOOLS = [
   tool('memory_search', `Ranked card-level search over archived context (profile: ${profile.label}, top ${profile.maxSearchResults}). Returns ids, titles, bounded summaries and trust labels. For a specific query, openTop can also return a bounded body preview of the first result.`, {
     type: 'object',
@@ -170,6 +203,9 @@ const TOOLS = [
       status: { type: 'string', enum: MEMORY_STATUSES },
       evidence: { type: 'object', description: 'An asserted source, version and validity; these are not independently verified.', additionalProperties: false,
         properties: { source: { type: 'string' }, version: { type: 'string' }, observedAt: { type: 'string', description: 'UTC ISO timestamp' }, validUntil: { type: 'string', description: 'UTC ISO timestamp' } }, required: ['source'] },
+      epistemicStatus: { type: 'string', enum: EPISTEMIC_STATUSES, description: 'Optional epistemic grounding class (verified_receipt, user_constraint, design_decision, hypothesis_or_plan, observation).' },
+      constraintKind: { type: 'string', enum: CONSTRAINT_KINDS, description: 'Optional subtype when epistemicStatus="user_constraint".' },
+      receipt: RECEIPT_SCHEMA,
     },
     required: ['kind', 'title', 'body'],
   }),
@@ -210,7 +246,50 @@ const TOOLS = [
     },
   }),
 ]
+
+const CONTEXT_TOOLS_LIST = [
+  tool('memory_materialize', 'Assemble a token-budgeted Extra-Context recovery window after context compaction or before continuing long-horizon build work. Preserves pinned constraints/rejected paths, surfaces both sides of unresolved conflicts, flags receipts stale against the current worktree, and reports unarchived compaction gaps.', {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      query: { type: 'string', description: 'Current build objective, module path, or question to prioritize.' },
+      queryAlternatives: { type: 'array', items: { type: 'string' }, description: 'Optional alternative queries for multi-query fusion.' },
+      budgetTokens: { type: 'integer', minimum: 128, maximum: 128000, description: 'Token budget for the materialized window (default 2400).' },
+      pageTokenCap: { type: 'integer', minimum: 64, maximum: 32000, description: 'Optional per-page token cap.' },
+      variant: { type: 'string', description: 'Optional pager variant (e.g. balanced, recent, query-heavy).' },
+      includeCanonicalEvents: { type: 'boolean', description: 'Include archived canonical event pages (default true).' },
+      checkWorktree: { type: 'boolean', description: 'Evaluate execution receipt freshness against current worktree files/HEAD (default true).' },
+      headCommit: { type: 'string', description: 'Optional current git HEAD commit hash for freshness checking.' },
+    },
+  }),
+  tool('memory_sync', 'Synchronize or publish project-shared (L3) coordination context across multiple conversations working on the same project. Supports incremental sinceRevision delta feeds (mode="delta"), optimistic topicKey publishing with concurrent conflict detection (mode="publish"), and guarded L2 -> L3 promotion (mode="promote").', {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      mode: { type: 'string', enum: ['delta', 'publish', 'promote'], description: 'Operation mode (default "delta").' },
+      sinceRevision: { type: 'integer', minimum: 0, description: 'Monotonic L3 workspace revision cursor for mode="delta" (default 0).' },
+      excludeSelf: { type: 'boolean', description: 'Exclude non-conflicting updates authored by this session in mode="delta".' },
+      limit: { type: 'integer', minimum: 1, maximum: 500 },
+      projectRole: { type: 'string', enum: PROJECT_COORDINATION_ROLES, description: 'Required for mode="publish" or "promote".' },
+      topicKey: { type: 'string', description: 'Logical module/interface key for optimistic supersession and conflict detection (required for interface_contract).' },
+      contractVersion: { type: 'string' },
+      modulePaths: { type: 'array', items: { type: 'string' } },
+      title: { type: 'string' },
+      summary: { type: 'string' },
+      useWhen: { type: 'string' },
+      body: { type: 'string' },
+      epistemicStatus: { type: 'string', enum: EPISTEMIC_STATUSES },
+      receipt: RECEIPT_SCHEMA,
+      supersedes: { type: 'array', items: { type: 'string' }, description: 'Record IDs explicitly superseded by this L3 update.' },
+      expectedTopicRevision: { type: 'integer', minimum: 0, description: 'Optional optimistic concurrency revision read before editing.' },
+      onConflict: { type: 'string', enum: ['flag', 'reject'], description: 'Concurrent divergence policy: flag both sides (default) or reject write.' },
+      sourceRecordId: { type: 'string', description: 'Existing L2 record ID to promote when mode="promote".' },
+    },
+  }),
+]
+
 const CORE_TOOLS = new Set(['memory_search', 'memory_open', 'memory_write', 'memory_set_status'])
+const CONTEXT_TOOL_NAMES = new Set(CONTEXT_TOOLS_LIST.map((t) => t.name))
 
 const RESOURCES = [
   { uri: 'memory://catalog', name: 'Memory catalog', description: 'Bounded catalog of archived memory cards for the visible levels.', mimeType: 'text/markdown' },
@@ -238,6 +317,10 @@ function formatOpenedRecord(record, evidenceTime) {
 }
 
 function callTool(name, input = {}) {
+  if (CONTEXT_TOOL_NAMES.has(name) && !args.contextTools) {
+    throw new Error(`${name} requires --context-tools`)
+  }
+  syncClientSessionBridge()
   switch (name) {
     case 'memory_search': {
       if (typeof input.query !== 'string' || input.query.trim().length === 0) throw new Error('memory_search requires a non-empty query')
@@ -310,12 +393,22 @@ function callTool(name, input = {}) {
     }
     case 'memory_write': {
       if (typeof input.kind !== 'string' || !input.kind || typeof input.title !== 'string' || typeof input.body !== 'string') throw new Error('memory_write requires kind, title and body')
-      const allowed = new Set(['kind', 'title', 'body', 'summary', 'useWhen', 'tags', 'scope', 'status', 'evidence'])
+      const allowed = new Set(['kind', 'title', 'body', 'summary', 'useWhen', 'tags', 'scope', 'status', 'evidence', 'epistemicStatus', 'constraintKind', 'receipt'])
       if (Object.keys(input).some((key) => !allowed.has(key))) throw new Error('memory_write received an unsupported field')
       // An agent's assertion is useful context, but is not automatically a
       // verified fact. Explicit core/API writes retain their existing policy.
-      const { evidence, ...fields } = input
-      const record = engine.write({ ...fields, trust: 'untrusted', ...(evidence === undefined ? {} : { provenance: { evidence } }) })
+      const { evidence, epistemicStatus, constraintKind, receipt, ...fields } = input
+      const provenance = {
+        ...(evidence === undefined ? {} : { evidence }),
+        ...(epistemicStatus === undefined ? {} : { epistemicStatus }),
+        ...(constraintKind === undefined ? {} : { constraintKind }),
+        ...(receipt === undefined ? {} : { receipt }),
+      }
+      const record = engine.write({
+        ...fields,
+        trust: 'untrusted',
+        ...(Object.keys(provenance).length === 0 ? {} : { provenance }),
+      })
       return textResult(`Stored ${record.id} (${record.kind}, scope=${record.scope}, ~${record.tokens} tokens). Path: ${record.path}`)
     }
     case 'memory_index': {
@@ -345,14 +438,134 @@ function callTool(name, input = {}) {
       const report = engine.compress({ level: input.level, targetRatio: input.targetRatio, minAgeMs: input.minAgeMs })
       return textResult(`cold-moved ${report.coldMoved.length} records; freed ${report.freedTokens} tokens (hot ${report.before.hot} → target ${report.targetTokens}). Cold records stay searchable/openable by id.`)
     }
+    case 'memory_materialize': {
+      const budgetTokens = input.budgetTokens ?? 2400
+      const checkWorktree = input.checkWorktree !== false
+      const result = engine.materializeContext({
+        query: input.query,
+        queryAlternatives: input.queryAlternatives,
+        budgetTokens,
+        pageTokenCap: input.pageTokenCap,
+        variant: input.variant,
+        includeCanonicalEvents: input.includeCanonicalEvents,
+        enforceTotalBudget: true,
+        worktree: checkWorktree ? { cwd: args.cwd, headCommit: input.headCommit } : undefined,
+      })
+      const usedTokens = result.tokens ?? result.budgetBreakdown?.totalTokens ?? 0
+      const warnings = []
+      if (result.activeConflicts?.length > 0) {
+        warnings.push(`activeConflicts=${result.activeConflicts.length} (${result.activeConflicts.map((c) => c.groupKey).join(', ')})`)
+      }
+      if (result.staleReceipts?.length > 0) {
+        warnings.push(`staleReceipts=${result.staleReceipts.length} (${result.staleReceipts.map((s) => s.id).join(', ')})`)
+      }
+      if (result.compactionOmissions?.length > 0) {
+        const gapTotal = result.compactionOmissions.reduce((n, g) => n + Number(g.unarchivedCount ?? 0), 0)
+        warnings.push(`compactionUnarchivedGaps=${gapTotal}`)
+      }
+      const header = `Materialized Extra-Context window (${result.includedIds.length} page(s), ${usedTokens}/${budgetTokens} tokens · session=${engine.sessionId}${warnings.length > 0 ? ` · ${warnings.join(' · ')}` : ''})`
+      const bodyText = result.text && result.text.trim().length > 0 ? `\n\n${result.text}` : '\n\n(No visible pages matched or archive is empty.)'
+      const response = textResult(`${header}${bodyText}`)
+      response.structuredContent = {
+        pager: result.pager,
+        sessionId: engine.sessionId,
+        budgetTokens,
+        usedTokens,
+        includedIds: result.includedIds,
+        activeConflicts: result.activeConflicts,
+        staleReceipts: result.staleReceipts,
+        compactionOmissions: result.compactionOmissions,
+        epistemicCounts: result.epistemicCounts,
+      }
+      return response
+    }
+    case 'memory_sync': {
+      const mode = input.mode ?? 'delta'
+      if (mode === 'delta') {
+        const delta = engine.syncProjectDelta({
+          sinceRevision: input.sinceRevision ?? 0,
+          excludeAuthorSession: input.excludeSelf ? engine.sessionId : undefined,
+          limit: input.limit,
+        })
+        const summaryLines = [
+          `L3 project delta (sinceRevision=${delta.sinceRevision} -> cursorRevision=${delta.cursorRevision}, changes=${delta.changesCount}, conflicts=${delta.activeConflicts.length})`,
+        ]
+        for (const card of delta.changes) {
+          const role = card.provenance?.coordination?.projectRole ?? card.kind
+          const topic = card.provenance?.coordination?.topicKey
+          const conflictTag = card.provenance?.conflictUnresolved ? ' [CONFLICT]' : ''
+          summaryLines.push(`- [rev ${card.revision}] ${card.id} (${role}${topic ? ` · ${topic}` : ''}) [${card.status}]${conflictTag} · ${card.title}`)
+        }
+        if (delta.activeConflicts.length > 0) {
+          summaryLines.push(`Active L3 conflicts: ${delta.activeConflicts.map((c) => `${c.topicKey} (${c.recordIds.join(' vs ')})`).join('; ')}`)
+        }
+        const response = textResult(summaryLines.join('\n'))
+        response.structuredContent = delta
+        return response
+      }
+      if (mode === 'publish') {
+        if (typeof input.title !== 'string' || typeof input.body !== 'string' || typeof input.projectRole !== 'string') {
+          throw new Error('memory_sync mode="publish" requires projectRole, title, and body')
+        }
+        const published = engine.writeProjectShared({
+          projectRole: input.projectRole,
+          topicKey: input.topicKey,
+          contractVersion: input.contractVersion,
+          modulePaths: input.modulePaths,
+          title: input.title,
+          summary: input.summary,
+          useWhen: input.useWhen,
+          body: input.body,
+          epistemicStatus: input.epistemicStatus,
+          receipt: input.receipt,
+          supersedes: input.supersedes,
+          expectedTopicRevision: input.expectedTopicRevision,
+          onConflict: input.onConflict,
+        })
+        const conflictMsg = published.conflictDetected
+          ? ` [CONFLICT DETECTED against ${published.conflictPeerIds.join(', ')} — both sides preserved]`
+          : ''
+        const response = textResult(`Published L3 ${input.projectRole} ${published.record.id} (rev=${published.record.revision}${input.topicKey ? `, topic=${input.topicKey}` : ''})${conflictMsg}`)
+        response.structuredContent = published
+        return response
+      }
+      if (mode === 'promote') {
+        if (typeof input.sourceRecordId !== 'string' || typeof input.projectRole !== 'string') {
+          throw new Error('memory_sync mode="promote" requires sourceRecordId and projectRole')
+        }
+        const promoted = engine.promoteToProject({
+          sourceRecordId: input.sourceRecordId,
+          projectRole: input.projectRole,
+          topicKey: input.topicKey,
+          contractVersion: input.contractVersion,
+          modulePaths: input.modulePaths,
+          supersedes: input.supersedes,
+          expectedTopicRevision: input.expectedTopicRevision,
+          onConflict: input.onConflict,
+        })
+        const conflictMsg = promoted.conflictDetected
+          ? ` [CONFLICT DETECTED against ${promoted.conflictPeerIds.join(', ')}]`
+          : ''
+        const response = textResult(`Promoted L2 ${promoted.promotedFromRecordId} -> L3 ${promoted.record.id} (${input.projectRole}, rev=${promoted.record.revision})${conflictMsg}`)
+        response.structuredContent = promoted
+        return response
+      }
+      throw new Error(`memory_sync: unsupported mode "${mode}"`)
+    }
     default:
       throw new Error(`unknown tool: ${name}`)
   }
 }
 
+function listVisibleTools() {
+  const base = args.allTools ? TOOLS : TOOLS.filter((t) => CORE_TOOLS.has(t.name))
+  return args.contextTools ? [...base, ...CONTEXT_TOOLS_LIST] : base
+}
+
 function invokeMethod(method, params) {
   switch (method) {
     case 'initialize': {
+      syncClientSessionBridge()
       const manual = buildMemoryManual(profile, {
         agent: args.agent,
         root: engine.root,
@@ -379,7 +592,7 @@ function invokeMethod(method, params) {
     case 'tools/list':
       return {
         type: 'reply',
-        result: { tools: args.allTools ? TOOLS : TOOLS.filter((t) => CORE_TOOLS.has(t.name)) },
+        result: { tools: listVisibleTools() },
       }
     case 'tools/call':
       try {
@@ -391,6 +604,7 @@ function invokeMethod(method, params) {
       return { type: 'reply', result: { resources: RESOURCES } }
     case 'resources/read': {
       if (params?.uri === 'memory://catalog') {
+        syncClientSessionBridge()
         const result = engine.index()
         return {
           type: 'reply',
