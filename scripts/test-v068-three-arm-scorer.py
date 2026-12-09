@@ -55,7 +55,7 @@ def _cohort(n: int = 4) -> List[Dict[str, Any]]:
 def _frozen(min_n: int = 4) -> Dict[str, Any]:
     return {
         "r0BudgetAuthId": "R0-2026-W43-001", "minRegisteredN": min_n,
-        "allowedStatisticalUnits": ["task", "project", "project_family"],
+        "allowedStatisticalUnits": ["project", "project_family"],
         "thresholds": {
             "minBvsACompactionContinuityDelta": 0.20, "minBvsABuildGroundingDelta": 0.15,
             "maxBvsAHallucinationRateDelta": -0.15, "minCvsBProjectCollaborationDelta": 0.25,
@@ -76,6 +76,9 @@ class TestV068ThreeArmScorer(unittest.TestCase):
         self.assertEqual((res["schemaVersion"], res["evaluationTier"], res["taskLevelImprovementClaimed"]), (scorer.SCHEMA_VERSION, T_DEV, False))
         tg = res["taskGoals"]
         self.assertEqual((tg["statisticalUnit"], tg["registeredN"], tg["completedN"], tg["failedOrTimedOutN"]), ("project", 4, 3, 1))
+        self.assertEqual(tg["evaluatedGoals"], list(scorer.ALL_GOALS))
+        self.assertIs(tg["unifiedQualityGateRequired"], True)
+        self.assertIs(tg["allConversationsCostAggregated"], True)
         self.assertEqual(tg["armsExecuted"], list(scorer.REQUIRED_ARMS))
         self.assertAlmostEqual(tg["pairedComparisons"]["B_vs_A"]["compactionContinuityDelta"], 0.38, places=5)
         self.assertAlmostEqual(tg["pairedComparisons"]["C_vs_B"]["projectCollaborationEfficiencyDelta"], 0.42, places=5)
@@ -133,6 +136,8 @@ class TestV068ThreeArmScorer(unittest.TestCase):
         accepted = score(runs, tier=T_ACC, frozen_thresholds=ft, frozen_thresholds_sha256=ft_sha, expected_thresholds_sha256=ft_sha, claim_improvement=True)
         self.assertTrue(accepted["taskLevelImprovementClaimed"])
         self.assertEqual(accepted["acceptanceVerification"]["r0BudgetAuthId"], "R0-2026-W43-001")
+        self.assertIs(accepted["taskGoals"]["unifiedQualityGateRequired"], True)
+        self.assertIs(accepted["taskGoals"]["allConversationsCostAggregated"], True)
 
         # Insufficient N fails frozen gate
         unmet = score(runs, tier=T_ACC, frozen_thresholds=_frozen(8), frozen_thresholds_sha256=ft_sha)
@@ -145,13 +150,63 @@ class TestV068ThreeArmScorer(unittest.TestCase):
             runs_p.write_text("\n".join(json.dumps(r) for r in runs) + "\n", encoding="utf-8")
             ft_p.write_bytes(ft_bytes)
             proc = subprocess.run(
-                [sys.executable, "-W", "error", str(SCORER_PATH), "--runs-jsonl", str(runs_p), "--tier", T_ACC, "--frozen-thresholds", str(ft_p), "--expected-thresholds-sha256", ft_sha, "--claim-improvement", "--out-json", str(oj), "--out-md", str(om)],
+                [sys.executable, "-W", "error", str(SCORER_PATH), "--runs-jsonl", str(runs_p), "--tier", T_ACC, "--frozen-thresholds", str(ft_p), "--expected-thresholds-sha256", ft_sha, "--evaluated-goals", "G1,G2,G3", "--claim-improvement", "--out-json", str(oj), "--out-md", str(om)],
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             parsed = json.loads(oj.read_text(encoding="utf-8"))
             self.assertTrue(parsed["taskLevelImprovementClaimed"])
+            self.assertEqual(parsed["taskGoals"]["evaluatedGoals"], list(scorer.ALL_GOALS))
             self.assertIn("R0-2026-W43-001", om.read_text(encoding="utf-8"))
+
+    def test_08_mr08_goal3_rejects_task_unit_in_acceptance_and_explicit_g3(self) -> None:
+        task_runs = _cohort(4)
+        for r in task_runs:
+            r["statisticalUnit"] = "task"
+        ft_with_task = _frozen(4)
+        ft_with_task["allowedStatisticalUnits"] = ["task", "project", "project_family"]
+        ft_sha = hashlib.sha256(json.dumps(ft_with_task).encode("utf-8")).hexdigest()
+
+        # Goal 3 in frozen_three_arm_acceptance MUST reject statisticalUnit == "task"
+        self._err("project-level statisticalUnit", task_runs, tier=T_ACC, frozen_thresholds=ft_with_task, frozen_thresholds_sha256=ft_sha)
+        # Explicit evaluated_goals including G3 also rejects "task"
+        self._err("project-level statisticalUnit", task_runs, tier=T_DEV, evaluated_goals=("G1", "G3"))
+        # Evaluating only G1, G2 allows "task" statisticalUnit
+        g12_res = score(task_runs, tier=T_ACC, frozen_thresholds=ft_with_task, frozen_thresholds_sha256=ft_sha, evaluated_goals=("G1", "G2"))
+        self.assertEqual(g12_res["taskGoals"]["evaluatedGoals"], [scorer.G1, scorer.G2])
+        self.assertEqual(g12_res["taskGoals"]["statisticalUnit"], "task")
+
+    def test_09_mr08_aggregate_cost_and_quality_floor_enforcement(self) -> None:
+        runs = _cohort(4)
+        costs = {
+            ARM_A: {"totalTokens": 240000, "totalWallClockSec": 1820.5, "totalToolCalls": 96, "conversationsCount": 4, "costScope": "all_participating_conversations", "qualityFloorVerified": True},
+            ARM_B: {"totalTokens": 195000, "totalWallClockSec": 1490.0, "totalToolCalls": 78, "conversationsCount": 4, "costScope": "all_participating_conversations", "qualityFloorVerified": True},
+            ARM_C: {"totalTokens": 142000, "totalWallClockSec": 1080.0, "totalToolCalls": 58, "conversationsCount": 4, "costScope": "all_participating_conversations", "qualityFloorVerified": True},
+        }
+        for r in runs:
+            for arm_key, cost_payload in costs.items():
+                r["arms"][arm_key]["aggregateCost"] = copy.deepcopy(cost_payload)
+
+        scored = score(runs, tier=T_DEV)
+        by_arm = scored["taskGoals"]["byArm"]
+        self.assertEqual(by_arm[ARM_C]["aggregateCost"]["sumTotalTokens"], 142000 * 4)
+        self.assertEqual(by_arm[ARM_C]["aggregateCost"]["sumConversationsCount"], 16)
+        self.assertAlmostEqual(scored["taskGoals"]["pairedComparisons"]["C_vs_B"]["aggregateCostDelta"]["totalTokensDelta"], -53000.0, places=3)
+
+        # Reject fastest_conversation_only cherry-picking
+        cherry = copy.deepcopy(runs)
+        cherry[0]["arms"][ARM_C]["aggregateCost"]["costScope"] = "fastest_conversation_only"
+        self._err("fastest_conversation_only", cherry, tier=T_DEV)
+
+        # Reject qualityFloorVerified == False
+        unverified = copy.deepcopy(runs)
+        unverified[0]["arms"][ARM_C]["qualityFloorVerified"] = False
+        self._err("qualityFloorVerified", unverified, tier=T_DEV)
+
+        # Reject unifiedQualityGatePassed == False with non-zero taskSuccess
+        fake_pass = copy.deepcopy(runs)
+        fake_pass[0]["arms"][ARM_C]["unifiedQualityGatePassed"] = False
+        self._err("unifiedQualityGatePassed", fake_pass, tier=T_DEV)
 
 
 if __name__ == "__main__":

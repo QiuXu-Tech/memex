@@ -1,0 +1,239 @@
+{
+  "protocolId": "MEMEX-V068-W4-3-PROTOCOL-v1.0",
+  "schemaVersion": "memex-extra-context-goals-v1.0",
+  "r0BudgetAuthId": "R0-2026-W43-PENDING-AUTH",
+  "r0BudgetAuthNote": "正式冻结前必须在 R0 台账完成真实付费宿主预算登记，并将本字段替换为不含 PENDING 的正式授权编号（例如 R0-2026-W43-001）；prepare-w4-3-r0-package.py freeze 会自动拒绝仍含 PENDING 的占位值。",
+  "candidateGitCommit": "",
+  "candidateGitCommitNote": "正式冻结前必须填写待测候选分支完整 40 位十六进制 Git Commit SHA（工作树洁净）；空字符串或含 PENDING 均会被 freeze 阶段拒绝。",
+  "hostEnvironment": {
+    "hostName": "claude-code-cli",
+    "hostVersion": "fill-exact-host-cli-version-before-freeze",
+    "modelId": "claude-sonnet-4-5",
+    "nativeWindowBudgetTokens": 200000,
+    "compactionTriggerTokens": 150000,
+    "maxConcurrentSessions": 4,
+    "osPlatform": "linux-x86_64",
+    "isolationPolicy": "strict_per_unit_per_arm_disjoint_worktree_and_memex_root"
+  },
+  "evaluatedGoals": [
+    "goal_1_compaction_continuity",
+    "goal_2_build_grounding",
+    "goal_3_project_collaboration"
+  ],
+  "allowedStatisticalUnits": [
+    "project",
+    "project_family"
+  ],
+  "minRegisteredN": 12,
+  "registeredUnits": [
+    {
+      "unitId": "proj-w43-01",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-01",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-02",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-02",
+      "sourceLicense": "Apache-2.0",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-03",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-03",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "pytest -q",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-04",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-04",
+      "sourceLicense": "BSD-3-Clause",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "pytest -q",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-05",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-05",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-06",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-06",
+      "sourceLicense": "Apache-2.0",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-07",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-07",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "pytest -q",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-08",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-08",
+      "sourceLicense": "ISC",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-09",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-09",
+      "sourceLicense": "Apache-2.0",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "pytest -q",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-10",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-10",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-11",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-11",
+      "sourceLicense": "BSD-2-Clause",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "pytest -q",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    },
+    {
+      "unitId": "proj-w43-12",
+      "statisticalUnit": "project",
+      "projectFamily": "fam-w43-12",
+      "sourceLicense": "MIT",
+      "plannedConversationsCount": 4,
+      "unifiedQualityGateCommand": "npm test",
+      "projectBudgetCap": {
+        "maxTotalTokens": 1200000,
+        "maxWallClockSec": 3600,
+        "maxToolCalls": 240,
+        "costScope": "all_participating_conversations"
+      }
+    }
+  ],
+  "thresholds": {
+    "minBvsACompactionContinuityDelta": 0.15,
+    "minBvsAActiveConstraintRetentionDelta": 0.15,
+    "minBvsABuildGroundingDelta": 0.12,
+    "maxBvsAHallucinationRateDelta": -0.10,
+    "minCvsBProjectCollaborationDelta": 0.15,
+    "maxCvsBDuplicateWorkRateDelta": -0.10,
+    "minCvsBCompactionContinuityDelta": -0.02,
+    "minCvsBBuildGroundingDelta": -0.02,
+    "minCvsATaskSuccessRateDelta": 0.15,
+    "minContextMechanisms": {
+      "eventFidelityRate": 0.95,
+      "requiredContextCoverageRate": 0.90,
+      "dependencyPairCompletenessRate": 0.92,
+      "conflictBothSidesPreservedRate": 0.95,
+      "epistemicTaggingAccuracyRate": 0.95,
+      "worktreeStaleDetectionRate": 0.98
+    },
+    "maxComponentPerformance": {
+      "materializeP95Ms": 80.0,
+      "syncDeltaP95Ms": 15.0
+    }
+  },
+  "blindingPlan": {
+    "packetIdPrefix": "BLIND_PACKET_",
+    "randomizationStrategy": "csprng_secrets_hex_per_unit_arm_with_sha256_commitment",
+    "minIndependentReviewers": 2,
+    "numericAggregationRule": "arithmetic_mean_unless_adjudicated",
+    "maxScoreSpreadBeforeAdjudication": 0.20,
+    "booleanGateConflictRule": "require_third_arbiter_adjudication",
+    "failureCodeMergeRule": "arbiter_override_or_reviewer_max_count",
+    "forbiddenWorksheetKeys": [
+      "arm",
+      "memexRoot",
+      "levels",
+      "contextTools",
+      "worktreePath",
+      "contextMechanisms",
+      "componentPerformance"
+    ]
+  }
+}
