@@ -124,6 +124,40 @@ export function materializeStoreContext(input = {}) {
     ...ledgerAndReceiptRows,
   ])
   const pinnedIds = new Set(Array.isArray(input.pinnedIds) ? input.pinnedIds : rows.filter((row) => row.status === 'pinned').map((row) => row.id))
+  const requiredPrefixSet = new Set(requiredIds.map((id) => String(id).split(':')[0]))
+  const queryHitIdSet = new Set(queryHits.map((r) => r.id))
+
+  // R2: Single-query batched probe for context_events counts + selective expansion on multi-compaction histories
+  let eventCountByRecord = null
+  if (input.includeCanonicalEvents !== false && typeof store.listContextEvents === 'function' && typeof store.database === 'function' && rows.length > 0) {
+    eventCountByRecord = new Map()
+    const chunkSize = 200
+    const db = store.database()
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const slice = rows.slice(i, i + chunkSize)
+      const placeholders = slice.map(() => '?').join(',')
+      const cntRows = db.prepare(`SELECT record_id, COUNT(*) AS cnt FROM context_events WHERE record_id IN (${placeholders}) GROUP BY record_id`).all(...slice.map((r) => r.id))
+      for (const cr of cntRows) {
+        if (Number(cr.cnt) > 0) eventCountByRecord.set(cr.record_id, Number(cr.cnt))
+      }
+    }
+  }
+
+  let selectiveExpandSet = null
+  if (eventCountByRecord && eventCountByRecord.size > 4 && queries.length > 0) {
+    selectiveExpandSet = new Set()
+    const eventRowsByRecency = rows
+      .filter((r) => eventCountByRecord.has(r.id))
+      .sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0))
+    for (const r of eventRowsByRecency.slice(0, 2)) selectiveExpandSet.add(r.id)
+    for (const r of rows) {
+      if (!eventCountByRecord.has(r.id)) continue
+      if (pinnedIds.has(r.id) || requiredPrefixSet.has(r.id) || queryHitIdSet.has(r.id) || !r.provenance?.compactionBoundary) {
+        selectiveExpandSet.add(r.id)
+      }
+    }
+  }
+
   const pages = []
   const sources = []
   const loadedRecordsById = new Map()
@@ -148,7 +182,31 @@ export function materializeStoreContext(input = {}) {
       })
     }
 
-    const canonical = input.includeCanonicalEvents === false || typeof store.listContextEvents !== 'function' ? [] : store.listContextEvents(row.id)
+    const hasKnownEvents = eventCountByRecord ? eventCountByRecord.has(row.id) : true
+    const shouldExpandEvents = input.includeCanonicalEvents !== false
+      && typeof store.listContextEvents === 'function'
+      && hasKnownEvents
+      && (selectiveExpandSet === null || selectiveExpandSet.has(row.id))
+
+    if (!shouldExpandEvents && selectiveExpandSet !== null && eventCountByRecord?.has(row.id) && row.provenance?.compactionBoundary) {
+      // Compact summary card for unqueried older compaction boundaries without disk read or N-turn expansion
+      sources.push({ recordId: row.id, source: 'record-summary', events: 0 })
+      pages.push({
+        id: row.id,
+        title: `[card] ${row.title ?? row.id}`,
+        summary: row.summary,
+        useWhen: row.useWhen,
+        body: String(row.summary ?? ''),
+        card: true,
+        sourceId: row.id,
+        sequence: Number(row.createdAt ?? 0),
+        createdAt: Number(row.createdAt ?? 0),
+        pinned: pinnedIds.has(row.id),
+      })
+      continue
+    }
+
+    const canonical = shouldExpandEvents ? store.listContextEvents(row.id) : []
     if (canonical.length > 0) {
       sources.push({ recordId: row.id, source: 'canonical', events: canonical.length })
       for (const page of eventsToMaterializerPages(canonical)) {
