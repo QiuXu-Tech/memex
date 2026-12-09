@@ -23,7 +23,8 @@ createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', (line)
   const { id, method, params = {} } = JSON.parse(line)
   if (id === undefined) return
   if (method === 'initialize') {
-    return send({
+    if (process.argv.includes('--silent-initialize')) return
+    const reply = {
       jsonrpc: '2.0',
       id,
       result: {
@@ -32,7 +33,9 @@ createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', (line)
         serverInfo: { name: 'mock-memex', version: '0.68.0-mock' },
         instructions: 'Mock MCP instructions',
       },
-    })
+    }
+    if (process.argv.includes('--slow-initialize')) return setTimeout(() => send(reply), 200)
+    return send(reply)
   }
   if (method === 'tools/list') {
     const tools = [{ name: 'echo_json' }, ...(showExtra ? [{ name: 'structured_env' }] : [])]
@@ -147,9 +150,19 @@ test('premature child process.exit(1) rejects pending rpc() immediately with 8KB
 })
 
 test('requestTimeoutMs aborts hung calls and inspectMcpTools / runMcpBatch work end-to-end', async () => {
-  const client = await createMcpStdioClient({ serverEntry: mockServerPath, useTestLoader: false, requestTimeoutMs: 80 })
+  const client = await createMcpStdioClient({
+    serverEntry: mockServerPath,
+    args: ['--slow-initialize'],
+    useTestLoader: false,
+    requestTimeoutMs: 80,
+  })
   try {
-    await assert.rejects(() => client.callTool('hang_forever', {}), (err) => err.code === 'ETIMEDOUT')
+    assert.equal(client.serverVersion, '0.68.0-mock')
+    await assert.rejects(() => client.callTool('hang_forever', {}), (err) => {
+      assert.equal(err.code, 'ETIMEDOUT')
+      assert.match(err.message, /MCP request "tools\/call" \(id=1\) timed out after 80ms/)
+      return true
+    })
   } finally {
     await client.close({ killGraceMs: 50 })
   }
@@ -170,4 +183,21 @@ test('requestTimeoutMs aborts hung calls and inspectMcpTools / runMcpBatch work 
   )
   assert.equal(listRes.result.tools.length, 2)
   assert.equal(JSON.parse(callRes.result.content[0].text).tag, 'batch')
+})
+
+test('initializeTimeoutMs bounds a silent handshake independently of the regular RPC deadline', async () => {
+  await assert.rejects(
+    () => createMcpStdioClient({
+      serverEntry: mockServerPath,
+      args: ['--silent-initialize'],
+      useTestLoader: false,
+      initializeTimeoutMs: 80,
+      requestTimeoutMs: 15000,
+    }),
+    (err) => {
+      assert.equal(err.code, 'ETIMEDOUT')
+      assert.match(err.message, /MCP request "initialize" \(id=0\) timed out after 80ms/)
+      return true
+    },
+  )
 })

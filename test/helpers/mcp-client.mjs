@@ -31,6 +31,8 @@ export async function createMcpStdioClient({
   clientName = 'memex-test',
   clientVersion = '1.0.0',
   autoInitialize = true,
+  // Automatic initialization includes child startup, independently of RPC deadlines.
+  initializeTimeoutMs = 15000,
   requestTimeoutMs = 15000,
 } = {}) {
   const child = spawn(process.execPath, [serverEntry, ...args], {
@@ -125,7 +127,7 @@ export async function createMcpStdioClient({
     rejectAllWaiters((w) => buildExitError(w.method, w.id))
   })
 
-  function sendRawRequest(request) {
+  function sendRawRequest(request, timeoutMs = requestTimeoutMs) {
     const { id, method } = request
     if (fatalError !== null) return Promise.reject(fatalError)
     if (exited) return Promise.reject(buildExitError(method, id))
@@ -138,14 +140,14 @@ export async function createMcpStdioClient({
 
     return new Promise((resolveReq, rejectReq) => {
       let timer = null
-      if (requestTimeoutMs > 0 && Number.isFinite(requestTimeoutMs)) {
+      if (timeoutMs > 0 && Number.isFinite(timeoutMs)) {
         timer = setTimeout(() => {
           waiters.delete(id)
-          const err = new Error(`MCP request "${method}" (id=${String(id)}) timed out after ${requestTimeoutMs}ms${stderrSuffix()}`)
+          const err = new Error(`MCP request "${method}" (id=${String(id)}) timed out after ${timeoutMs}ms${stderrSuffix()}`)
           err.code = 'ETIMEDOUT'
           err.stderr = getStderr()
           rejectReq(err)
-        }, requestTimeoutMs)
+        }, timeoutMs)
       }
       waiters.set(id, { id, method, timer, resolve: resolveReq, reject: rejectReq })
       try {
@@ -234,7 +236,7 @@ export async function createMcpStdioClient({
         id: 0,
         method: 'initialize',
         params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: clientName, version: clientVersion } },
-      })
+      }, initializeTimeoutMs)
       if (initMsg.error) throw new Error(`MCP initialize failed (${initMsg.error.code}): ${initMsg.error.message}${stderrSuffix()}`)
       initResult = initMsg.result ?? null
     } catch (err) {
