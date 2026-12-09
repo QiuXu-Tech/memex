@@ -158,6 +158,15 @@ export function materializeStoreContext(input = {}) {
     }
   }
 
+  const effectiveWorktree = input.worktree
+    ? {
+        ...input.worktree,
+        headCommit: (typeof input.worktree.headCommit === 'string' && input.worktree.headCommit.trim())
+          ? input.worktree.headCommit
+          : (input.worktree.autoDetectGitHead !== false && input.worktree.cwd ? resolveGitHeadCommitSync(input.worktree.cwd) : undefined),
+        digestCache: input.worktree.digestCache instanceof Map ? input.worktree.digestCache : new Map(),
+      }
+    : null
   const pages = []
   const sources = []
   const loadedRecordsById = new Map()
@@ -228,7 +237,7 @@ export function materializeStoreContext(input = {}) {
 
       const epistemic = classifyRecordEpistemic(record)
       epistemicCounts[epistemic.status] = (epistemicCounts[epistemic.status] ?? 0) + 1
-      const freshness = input.worktree ? evaluateWorktreeFreshness(record, input.worktree) : { state: 'not_applicable' }
+      const freshness = effectiveWorktree ? evaluateWorktreeFreshness(record, effectiveWorktree) : { state: 'not_applicable' }
       if (freshness.state === 'stale_against_worktree' || freshness.state === 'needs_reverification_at_head') {
         staleReceiptIds.push({ id: row.id, state: freshness.state, reason: freshness.reason, changedFiles: freshness.changedFiles ?? [] })
       }
