@@ -20,7 +20,11 @@
     "./context-kv-host": "./lib/context-kv-host.js",
     "./evidence-query": "./lib/evidence-query.js",
     "./evidence-query-plan": "./lib/evidence-query-plan.js",
-    "./evidence-reader": "./lib/evidence-reader.js"
+    "./evidence-reader": "./lib/evidence-reader.js",
+    "./context-goal-schema": "./lib/context-goal-schema.js",
+    "./compaction-capture": "./lib/compaction-capture.js",
+    "./epistemic-contract": "./lib/epistemic-contract.js",
+    "./project-coordination": "./lib/project-coordination.js"
   },
   "files": [
     "index.js",

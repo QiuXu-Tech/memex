@@ -17,6 +17,8 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { LocalStoreCore } from './store.js'
 import { materializeStoreContext } from './context-pager.js'
+import { captureCompactionBoundary } from './compaction-capture.js'
+import { promoteSessionRecordToProject, syncProjectDelta, writeProjectSharedRecord } from './project-coordination.js'
 import { normalizeEvidenceQuery } from './evidence-query.js'
 import { createEvidenceReader } from './evidence-reader.js'
 import { verifySearchEvidence } from './evidence-verifier.js'
@@ -296,6 +298,26 @@ export class AgentMemory {
       includeCanonicalEvents: options.includeCanonicalEvents,
       enforceTotalBudget: options.enforceTotalBudget,
       diversify: options.diversify,
+      worktree: options.worktree,
+    })
+  }
+
+  captureCompaction(options = {}) {
+    return captureCompactionBoundary(this, options)
+  }
+
+  writeProjectShared(options = {}) {
+    return writeProjectSharedRecord(this, options)
+  }
+
+  promoteToProject(options = {}) {
+    return promoteSessionRecordToProject(this, options)
+  }
+
+  syncProjectDelta(options = {}) {
+    return syncProjectDelta(this.store, {
+      workspaceKey: options.workspaceKey ?? this.workspaceKey,
+      ...options,
     })
   }
 
