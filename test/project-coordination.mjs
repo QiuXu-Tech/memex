@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { AgentMemory } from '@qiuxu/memex-core/engine'
 import { createMcpStdioClient } from './helpers/mcp-client.mjs'
@@ -140,6 +141,10 @@ test('W3-2: 3 parallel MCP conversations coordinate via sinceRevision delta feed
     const deltaB1 = await clientB.callTool('memory_sync', { mode: 'delta', sinceRevision: 0 })
     assert.equal(deltaB1.structuredContent.changesCount, 2)
     assert.equal(deltaB1.structuredContent.cursorRevision, v1Rev)
+    assert.equal(deltaB1.structuredContent.highWatermarkRevision, v1Rev)
+    assert.equal(deltaB1.structuredContent.semantics, 'current_state_convergence')
+    assert.equal(deltaB1.structuredContent.hasMore, false)
+    assert.equal(deltaB1.structuredContent.truncated, false)
     assert.equal(deltaB1.structuredContent.byRole.project_goal.length, 1)
     assert.equal(deltaB1.structuredContent.byRole.interface_contract.length, 1)
 
@@ -223,3 +228,111 @@ test('W3-2: 3 parallel MCP conversations coordinate via sinceRevision delta feed
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('W3-3 (MR-01): MCP memory_sync(mode="delta") supports composite cursor, afterId, includeLegacyZeroRevision, and rejects filter mismatches', async () => {
+  const dir = makeTempDir('w3-mcp-composite-cursor')
+  const project = join(dir, 'project')
+  const root = join(dir, 'memory')
+  mkdirSync(project, { recursive: true })
+
+  // Seed 3 legacy revision=0 records + 4 modern records
+  const seed = new AgentMemory({ root, cwd: project, sessionId: 'conv-seed', levels: ['l2', 'l3'] })
+  const legacyIds = []
+  const modernIds = []
+  try {
+    for (let i = 1; i <= 3; i += 1) {
+      const pub = seed.writeProjectShared({
+        projectRole: 'failed_attempt',
+        topicKey: `legacy:item-${i}`,
+        title: `Legacy attempt ${i}`,
+        body: `Legacy payload ${i}`,
+      })
+      legacyIds.push(pub.record.id)
+    }
+    const rawDb = new DatabaseSync(join(root, 'index.db'))
+    try {
+      for (const id of legacyIds) {
+        rawDb.prepare('UPDATE records SET revision = 0 WHERE id = ?').run(id)
+      }
+    } finally {
+      rawDb.close()
+    }
+    for (let i = 1; i <= 4; i += 1) {
+      const pub = seed.writeProjectShared({
+        projectRole: 'failed_attempt',
+        topicKey: `modern:item-${i}`,
+        title: `Modern attempt ${i}`,
+        body: `Modern payload ${i}`,
+      })
+      modernIds.push(pub.record.id)
+    }
+  } finally {
+    seed.close()
+  }
+
+  const clientReader = await createMcpClient({ root, cwd: project, session: 'conv-reader' })
+  try {
+    const tools = await clientReader.listTools()
+    const syncSchema = tools.find((t) => t.name === 'memory_sync')?.inputSchema
+    assert.ok(syncSchema?.properties?.cursor, 'memory_sync schema must expose cursor')
+    assert.ok(syncSchema?.properties?.afterId, 'memory_sync schema must expose afterId')
+    assert.ok(syncSchema?.properties?.includeLegacyZeroRevision, 'memory_sync schema must expose includeLegacyZeroRevision')
+
+    // 1. Default delta (includeLegacyZeroRevision omitted) scans only revision > 0 across 2 pages
+    const p1 = await clientReader.callToolJson('memory_sync', { mode: 'delta', limit: 2 })
+    assert.equal(p1.changesCount, 2)
+    assert.equal(p1.hasMore, true)
+    assert.ok(p1.cursorRevision < p1.highWatermarkRevision, 'truncated page must not jump cursorRevision to highWatermarkRevision')
+
+    const p2 = await clientReader.callToolJson('memory_sync', { mode: 'delta', cursor: p1.nextCursor, limit: 2 })
+    assert.equal(p2.changesCount, 2)
+    assert.equal(p2.hasMore, false)
+    assert.deepEqual([...p1.changes, ...p2.changes].map((c) => c.id), modernIds)
+
+    // 2. Switching excludeSelf with an existing cursor fails with filterSignature mismatch
+    const mismatchRes = await clientReader.callTool('memory_sync', {
+      mode: 'delta',
+      cursor: p1.nextCursor,
+      excludeSelf: true,
+      limit: 2,
+    })
+    assert.equal(mismatchRes.isError, true)
+    assert.match(mismatchRes.content[0].text, /filterSignature/)
+
+    // 3. Initial legacy scan (cursor: null, includeLegacyZeroRevision: true) delivers all 3 revision=0 + 4 modern records
+    const deliveredAll = []
+    let cursor = null
+    let first = true
+    while (true) {
+      const page = await clientReader.callToolJson('memory_sync', {
+        mode: 'delta',
+        cursor,
+        ...(first ? { includeLegacyZeroRevision: true } : {}),
+        limit: 2,
+      })
+      first = false
+      deliveredAll.push(...page.changes.map((c) => c.id))
+      cursor = page.nextCursor
+      if (!page.hasMore) break
+    }
+    const expectedLegacySorted = [...legacyIds].sort()
+    assert.deepEqual(deliveredAll, [...expectedLegacySorted, ...modernIds])
+
+    // 4. afterId tie-breaker parameter also works directly with sinceRevision=0
+    const afterFirstLegacy = await clientReader.callToolJson('memory_sync', {
+      mode: 'delta',
+      sinceRevision: 0,
+      afterId: expectedLegacySorted[0],
+      limit: 10,
+    })
+    assert.deepEqual(
+      afterFirstLegacy.changes.map((c) => c.id),
+      [...expectedLegacySorted.slice(1), ...modernIds],
+    )
+  } finally {
+    await clientReader.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+import './mr-p0-atomicity-and-barrier.mjs'

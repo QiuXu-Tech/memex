@@ -40,8 +40,23 @@ def make_offline() -> dict[str, Any]:
         "taskLevelImprovementClaimed": False,
         "taskGoals": None,
         "contextMechanisms": {
+            "conflictBothSidesPreservedRate": 1,
+            "epistemicTaggingAccuracyRate": 1,
+            "worktreeStaleDetectionRate": 1,
+            "metricAudit": {
+                "conflictBothSidesPreservedRate": {"numerator": 5, "denominator": 5, "rate": 1, "status": "measured"},
+                "epistemicTaggingAccuracyRate": {"numerator": 24, "denominator": 24, "rate": 1, "status": "measured"},
+                "worktreeStaleDetectionRate": {"numerator": 3, "denominator": 3, "rate": 1, "status": "measured"},
+            },
             "compactionContinuity": {
-                "checkpoints": [{"compactionCount": c, "withinBudget": True, "memexV068": dict(v068)} for c in (5, 10, 15, 20)],
+                "checkpoints": [
+                    {
+                        "compactionCount": c,
+                        "withinBudget": True,
+                        "memexV068": {**v068, "staleReceiptDetectionRate": None if c == 1 else 1},
+                    }
+                    for c in (1, 10, 15, 20)
+                ],
                 "kvLeadingAnchorIdenticalAcross25Queries": True,
             },
             "epistemicGrounding": {"conflictBothSidesPreservedRate": 1, "epistemicTaggingAccuracyRate": 1, "worktreeStaleDetectionRate": 1},
@@ -73,7 +88,12 @@ def make_3arm() -> dict[str, Any]:
         "evaluationTier": "frozen_three_arm_acceptance",
         "taskLevelImprovementClaimed": True,
         "taskGoals": {
-            "statisticalUnit": "task", "registeredN": 24, "completedN": 23, "failedOrTimedOutN": 1,
+            "statisticalUnit": "project", "registeredN": 24, "completedN": 23, "failedOrTimedOutN": 1,
+            "armsExecuted": [
+                "A_host_native_compaction",
+                "B_session_l2_extra_context",
+                "C_session_l2_plus_project_l3",
+            ],
             "byArm": {
                 "A_host_native_compaction": {"taskSuccessRate": 0.54},
                 "B_session_l2_extra_context": {"taskSuccessRate": 0.79},
@@ -167,10 +187,34 @@ class TestV068ReleaseGates(unittest.TestCase):
     def test_08_schema_mismatch_and_three_arm_defects_rejected(self) -> None:
         bad = make_3arm()
         bad["schemaVersion"] = "memex-extra-context-goals-v0.9"
+        bad["taskGoals"]["armsExecuted"] = ["A_host_native_compaction", "B_session_l2_extra_context"]
         del bad["taskGoals"]["byArm"]["C_session_l2_plus_project_l3"]
         bad["taskGoals"]["completedN"] = 20
         res = AUDITOR.evaluate_v068_gates(make_offline(), scale_100m_receipt=make_100m(), unsealed_qa_receipt=make_qa(), three_arm_receipt=bad, mode="full_release")
         self.assertEqual((res["gates"]["CG0"]["status"], res["gates"]["CG5"]["status"]), ("FAIL", "FAIL"))
+
+    def test_09_mr08_rejects_task_unit_for_collaboration_and_fastest_only_cost_or_missing_quality_gate(self) -> None:
+        bad_unit = make_3arm()
+        bad_unit["taskGoals"]["statisticalUnit"] = "task"
+        r1 = AUDITOR.evaluate_v068_gates(make_offline(), scale_100m_receipt=make_100m(), unsealed_qa_receipt=make_qa(), three_arm_receipt=bad_unit, mode="full_release")
+        self.assertEqual(r1["gates"]["CG5"]["status"], "FAIL")
+
+        bad_cost = make_3arm()
+        bad_cost["taskGoals"]["costAccounting"] = {"aggregationScope": "fastest_conversation_only"}
+        r2 = AUDITOR.evaluate_v068_gates(make_offline(), scale_100m_receipt=make_100m(), unsealed_qa_receipt=make_qa(), three_arm_receipt=bad_cost, mode="full_release")
+        self.assertEqual(r2["gates"]["CG5"]["status"], "FAIL")
+
+        bad_quality = make_3arm()
+        bad_quality["taskGoals"]["unifiedQualityGateRequired"] = False
+        r3 = AUDITOR.evaluate_v068_gates(make_offline(), scale_100m_receipt=make_100m(), unsealed_qa_receipt=make_qa(), three_arm_receipt=bad_quality, mode="full_release")
+        self.assertEqual(r3["gates"]["CG5"]["status"], "FAIL")
+
+
+_EXT_KIT_SPEC = importlib.util.spec_from_file_location("test_v068_external_kit", Path(__file__).with_name("test-v068-external-kit.py"))
+assert _EXT_KIT_SPEC and _EXT_KIT_SPEC.loader
+_EXT_KIT_MOD = importlib.util.module_from_spec(_EXT_KIT_SPEC)
+_EXT_KIT_SPEC.loader.exec_module(_EXT_KIT_MOD)
+TestV068ExternalKit = _EXT_KIT_MOD.TestV068ExternalKit
 
 
 if __name__ == "__main__":
