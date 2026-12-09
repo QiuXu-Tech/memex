@@ -266,7 +266,7 @@ const CONTEXT_TOOLS_LIST = [
     type: 'object',
     additionalProperties: false,
     properties: {
-      mode: { type: 'string', enum: ['delta', 'publish', 'promote', 'resolve'], description: 'Operation mode (default "delta").' },
+      mode: { type: 'string', enum: ['delta', 'publish', 'promote', 'resolve', 'claim'], description: 'Operation mode (default "delta").' },
       sinceRevision: { type: 'integer', minimum: 0, description: 'Monotonic L3 workspace revision cursor for mode="delta" (default 0).' },
       excludeSelf: { type: 'boolean', description: 'Exclude non-conflicting updates authored by this session in mode="delta".' },
       limit: { type: 'integer', minimum: 1, maximum: 500 },
@@ -285,6 +285,8 @@ const CONTEXT_TOOLS_LIST = [
       onConflict: { type: 'string', enum: ['flag', 'reject'], description: 'Concurrent divergence policy: flag both sides (default) or reject write.' },
       sourceRecordId: { type: 'string', description: 'Existing L2 record ID to promote when mode="promote".' },
       resolvesRecordIds: { type: 'array', items: { type: 'string' }, description: 'All active competing L3 record IDs reconciled by mode="resolve".' },
+      handoffRecordId: { type: 'string', description: 'Open L3 handoff_blocker record ID to claim exclusively in mode="claim".' },
+      claimNote: { type: 'string', description: 'Optional pickup note when claiming a handoff_blocker.' },
     },
   }),
 ]
@@ -495,7 +497,8 @@ function callTool(name, input = {}) {
           const role = card.provenance?.coordination?.projectRole ?? card.kind
           const topic = card.provenance?.coordination?.topicKey
           const conflictTag = card.provenance?.conflictUnresolved ? ' [CONFLICT]' : ''
-          summaryLines.push(`- [rev ${card.revision}] ${card.id} (${role}${topic ? ` · ${topic}` : ''}) [${card.status}]${conflictTag} · ${card.title}`)
+          const claimTag = card.provenance?.coordination?.claimedBySession ? ` [CLAIMED:${card.provenance.coordination.claimedBySession}]` : ''
+          summaryLines.push(`- [rev ${card.revision}] ${card.id} (${role}${topic ? ` · ${topic}` : ''}) [${card.status}]${conflictTag}${claimTag} · ${card.title}`)
         }
         if (delta.activeConflicts.length > 0) {
           summaryLines.push(`Active L3 conflicts: ${delta.activeConflicts.map((c) => `${c.topicKey} (${c.recordIds.join(' vs ')})`).join('; ')}`)
@@ -573,6 +576,18 @@ function callTool(name, input = {}) {
         })
         const response = textResult(`Resolved L3 conflict on ${input.topicKey} (${resolved.resolvedRecordIds.join(' + ')} -> ${resolved.record.id}, rev=${resolved.record.revision})`)
         response.structuredContent = resolved
+        return response
+      }
+      if (mode === 'claim') {
+        if (typeof input.handoffRecordId !== 'string') {
+          throw new Error('memory_sync mode="claim" requires handoffRecordId')
+        }
+        const claimed = engine.claimProjectHandoff({
+          handoffRecordId: input.handoffRecordId,
+          claimNote: input.claimNote,
+        })
+        const response = textResult(`Claimed L3 handoff ${claimed.record.id} for session ${claimed.claimedBySession} (rev=${claimed.record.revision})`)
+        response.structuredContent = claimed
         return response
       }
       throw new Error(`memory_sync: unsupported mode "${mode}"`)

@@ -11,6 +11,8 @@
  *
  * @module @qiuxu/memex-core/project-coordination
  */
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { containsSensitive } from '../index.js'
 import { EPISTEMIC_STATUSES, normalizeEpistemicProvenance } from './epistemic-contract.js'
 
@@ -516,6 +518,10 @@ export function syncProjectDelta(store, {
     activeConflictsMap.set(tKey, entry)
   }
 
+  const unclaimedHandoffs = byRole.handoff_blocker.filter(
+    (card) => card.status === 'open' && !card.provenance?.coordination?.claimedBySession,
+  )
+
   return {
     workspaceKey,
     sinceRevision,
@@ -525,7 +531,106 @@ export function syncProjectDelta(store, {
     changesCount: changes.length,
     changes,
     byRole,
+    unclaimedHandoffs,
     supersededIds,
     activeConflicts: [...activeConflictsMap.values()],
   }
 }
+
+const CLAIM_SLEEP = new Int32Array(new SharedArrayBuffer(4))
+
+function withWorkspaceClaimLock(root, workspaceKey, fn) {
+  const dir = join(root, 'sessions', String(workspaceKey))
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const lockPath = join(dir, 'l3-handoff-claim.lock')
+  const deadline = Date.now() + 3000
+  let fd = null
+  while (fd === null) {
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+      writeFileSync(fd, `${process.pid}\n`)
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err
+      try {
+        if (Date.now() - statSync(lockPath).mtimeMs > 5000) {
+          rmSync(lockPath, { force: true })
+          continue
+        }
+      } catch {}
+      if (Date.now() >= deadline) {
+        rmSync(lockPath, { force: true })
+        continue
+      }
+      Atomics.wait(CLAIM_SLEEP, 0, 0, 4)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    try { closeSync(fd) } catch {}
+    rmSync(lockPath, { force: true })
+  }
+}
+
+/**
+ * Atomically claim an open `L3` `handoff_blocker` for `engine.sessionId` so
+ * parallel conversations never duplicate work on the same handoff task (R9).
+ */
+export function claimProjectHandoff(engine, {
+  handoffRecordId,
+  claimNote,
+} = {}) {
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
+  }
+  if (typeof handoffRecordId !== 'string' || !handoffRecordId.trim()) {
+    throw new TypeError('memory: claimProjectHandoff requires a non-empty handoffRecordId')
+  }
+  const claimer = typeof engine.sessionId === 'string' && engine.sessionId.trim()
+    ? engine.sessionId.trim()
+    : 'unknown-session'
+
+  return withWorkspaceClaimLock(engine.root, engine.workspaceKey, () => {
+    const rec = engine.store.get(handoffRecordId.trim(), { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+    if (!rec) {
+      throw new Error(`memory: handoff record "${handoffRecordId}" not found in workspace L3`)
+    }
+    if (rec.provenance?.coordination?.projectRole !== 'handoff_blocker') {
+      throw new TypeError(`memory: record "${handoffRecordId}" is not a handoff_blocker`)
+    }
+    if (rec.status === 'superseded' || rec.status === 'resolved') {
+      const err = new Error(`memory: handoff "${handoffRecordId}" is already ${rec.status}`)
+      err.code = 'MEMEX_HANDOFF_INACTIVE'
+      throw err
+    }
+    const existingClaimer = rec.provenance?.coordination?.claimedBySession
+    if (existingClaimer && existingClaimer !== claimer) {
+      const err = new Error(`memory: handoff "${handoffRecordId}" is already claimed by session "${existingClaimer}"`)
+      err.code = 'MEMEX_HANDOFF_ALREADY_CLAIMED'
+      err.claimedBySession = existingClaimer
+      throw err
+    }
+
+    const updated = engine.store.write({
+      ...rec,
+      workspaceKey: engine.workspaceKey,
+      workspace: engine.cwd,
+      scope: 'workspace',
+      provenance: {
+        ...rec.provenance,
+        coordination: {
+          ...rec.provenance.coordination,
+          handoffState: 'claimed',
+          claimedBySession: claimer,
+          ...(typeof claimNote === 'string' && claimNote.trim() ? { claimNote: claimNote.trim().slice(0, 300) } : {}),
+        },
+      },
+    })
+    return {
+      record: updated,
+      claimedBySession: claimer,
+      alreadyOwnedByCaller: existingClaimer === claimer,
+    }
+  })
+}
+
