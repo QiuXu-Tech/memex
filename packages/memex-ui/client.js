@@ -140,13 +140,33 @@ window.__ModuleLoader__.load({
       return api(`api/memory.record?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}&offset=${offset}`)
     }
 
-    /** Persist one extra-context mode for a session. */
-    async function enableLevel(sessionId, level) {
-      return api('api/memory.level', {
+    /** Shared JSON POST helper for `/api/memory.*` mutations. */
+    async function postJson(path, payload) {
+      return api(path, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sessionId, level }),
+        body: JSON.stringify(payload),
       })
+    }
+
+    const SHARED_KIND_META = Object.freeze({
+      episode: { label: '对话归档', color: '#d4b45a' },
+      artifact: { label: '产出物', color: '#6ea8fe' },
+      decision: { label: '决策', color: '#8b7cf6' },
+      fact: { label: '事实', color: '#2dd4bf' },
+      procedure: { label: '流程', color: '#f59e0b' },
+      'open-thread': { label: '待办', color: '#f97316' },
+      incident: { label: '故障', color: '#ef4444' },
+      preference: { label: '偏好', color: '#a3e635' },
+    })
+
+    function resolveKindMeta(kind, fallbackColor = '#999') {
+      return SHARED_KIND_META[kind] ?? { label: kind, color: fallbackColor }
+    }
+
+    /** Persist one extra-context mode for a session. */
+    async function enableLevel(sessionId, level) {
+      return postJson('api/memory.level', { sessionId, level })
     }
 
     /** Search the archive. */
@@ -156,11 +176,7 @@ window.__ModuleLoader__.load({
 
     /** Change one record's lifecycle status. */
     async function setStatus(sessionId, id, status) {
-      return api('api/memory.status', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sessionId, id, status }),
-      })
+      return postJson('api/memory.status', { sessionId, id, status })
     }
 
     /** Format a token count for the header/footer. */
@@ -324,16 +340,7 @@ window.__ModuleLoader__.load({
       const kindEntries = Object.entries(kindTokens)
         .filter(([, tokens]) => Number(tokens) > 0)
         .sort((left, right) => Number(right[1]) - Number(left[1]))
-      const kindMeta = (kind) => ({
-        episode: { label: '对话归档', color: '#d4b45a' },
-        artifact: { label: '产出物', color: '#6ea8fe' },
-        decision: { label: '决策', color: '#8b7cf6' },
-        fact: { label: '事实', color: '#2dd4bf' },
-        procedure: { label: '流程', color: '#f59e0b' },
-        'open-thread': { label: '待办', color: '#f97316' },
-        incident: { label: '故障', color: '#ef4444' },
-        preference: { label: '偏好', color: '#a3e635' },
-      }[kind] ?? { label: kind, color: '#999' })
+      const kindMeta = (kind) => resolveKindMeta(kind, '#999')
       const records = catalog?.records ?? []
       const enable = (level) => {
         if (levels[level]) return
@@ -350,11 +357,7 @@ window.__ModuleLoader__.load({
           return
         }
         setNotice('压缩中…')
-        api('api/memory.compress', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sessionId, level: targetLevel, strategy: 'cold', targetRatio: 0.6 }),
-        })
+        postJson('api/memory.compress', { sessionId, level: targetLevel, strategy: 'cold', targetRatio: 0.6 })
           .then((data) => {
             const moved = (data.reports ?? []).reduce((sum, report) => sum + (report.coldMoved ?? 0), 0)
             setNotice(moved > 0 ? `已冷移 ${moved} 条记录（无损）` : '当前已低于目标比例，无需压缩')
@@ -364,11 +367,7 @@ window.__ModuleLoader__.load({
       }
 
       const restoreRecord = (record) => {
-        api('api/memory.restore', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sessionId, id: record.id }),
-        })
+        postJson('api/memory.restore', { sessionId, id: record.id })
           .then(() => {
             setNotice(`已回热 ${record.id}`)
             setReloadKey((value) => value + 1)
@@ -581,17 +580,7 @@ window.__ModuleLoader__.load({
       ]
       // Content classification for the archive, mirroring the shipped context
       // meter's breakdown (label + stable swatch per record kind).
-      const KIND_META = {
-        episode: { label: '对话归档', color: '#d4b45a' },
-        artifact: { label: '产出物', color: '#6ea8fe' },
-        decision: { label: '决策', color: '#8b7cf6' },
-        fact: { label: '事实', color: '#2dd4bf' },
-        procedure: { label: '流程', color: '#f59e0b' },
-        'open-thread': { label: '待办', color: '#f97316' },
-        incident: { label: '故障', color: '#ef4444' },
-        preference: { label: '偏好', color: '#a3e635' },
-      }
-      const kindMeta = (kind) => KIND_META[kind] ?? { label: kind, color: 'var(--dsw-alias-label-tertiary, #999)' }
+      const kindMeta = (kind) => resolveKindMeta(kind, 'var(--dsw-alias-label-tertiary, #999)')
       let disposed = false
       let memory = {
         levels: { l2: false, l3: false },
@@ -637,11 +626,7 @@ window.__ModuleLoader__.load({
         if (typeof id !== 'string' || id.length === 0) return
         if (memory.levels[level] === true) return
         try {
-          await api('api/memory.level', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ sessionId: id, level }),
-          })
+          await postJson('api/memory.level', { sessionId: id, level })
         } catch {
           return
         }

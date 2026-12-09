@@ -54,25 +54,36 @@ jobs:
         run: npm run test:materializer
       - name: Audit findings regression
         run: npm run test:audit
-      - name: v0.68 Extra-Context core goal contracts & offline mechanism benchmarks (W0-W4)
+      - name: v0.68 Extra-Context core goal contracts, deduplicated primitives & scale assembly gates (W0-W4)
         run: |
           node --import ./test/register.mjs --test \
+            ./test/runtime-primitives.mjs \
+            ./test/adapter-config-shared.mjs \
+            ./test/seam-shared-helpers.mjs \
+            ./test/mcp-client-helper.mjs \
             ./test/context-goal-schema.mjs \
             ./test/compaction-continuity.mjs \
             ./test/epistemic-grounding.mjs \
             ./test/project-coordination.mjs \
-            ./test/extra-context-goals-eval.mjs
+            ./test/extra-context-goals-eval.mjs \
+            ./test/extra-context-scale-assembly.mjs
       - name: Fetch pinned public R0 evidence
         run: |
           pin=4fc5f830950d559ba56f6691f2450d4df8ab11e6
           git fetch --no-tags --depth=1 origin "$pin"
           test "$(git rev-parse FETCH_HEAD)" = "$pin"
-      - name: v0.67 evaluation runtime, strict metrics, QA manifest and release gate validators
+      - name: v0.67 & v0.68 evaluation runtime, three-arm scorer, QA manifest and release gate validators
         run: |
           python3 -W error scripts/test-evidence-eval-runtime.py
           python3 -W error scripts/test-evidence-eval-metrics.py
           python3 -W error scripts/test-qa-manifest.py
           python3 -W error scripts/test-v067-release-gates.py
+          python3 -W error scripts/test-v068-three-arm-scorer.py
+          python3 -W error scripts/test-v068-release-gates.py
+          python3 -W error scripts/check-v068-release-gates.py \
+            --offline-receipt docs/research/v0.68/offline-mechanism-receipt.json \
+            --scale-10m-receipt docs/research/v0.68/scale-10m-effective-assembly.json \
+            --mode offline_ci
       - name: Pilot loop, review, R0 register and accounting regressions
         run: |
           python3 scripts/test-r0-register.py

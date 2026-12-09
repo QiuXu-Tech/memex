@@ -21,3 +21,30 @@ export async function consumeModelStream(llm, options, onChunk, { timeoutMs = 30
     signal?.removeEventListener('abort', cancel)
   }
 }
+
+/**
+ * Collect the visible text of a streamed model response.
+ *
+ * Deltas may arrive without block boundaries; a closing `block-end` wins over
+ * accumulated deltas for the same index, mirroring the harness assembler.
+ */
+export class TextAccumulator {
+  constructor() {
+    this.parts = new Map()
+  }
+
+  push(chunk) {
+    if (chunk?.type === 'text-delta' && Number.isSafeInteger(chunk.index)) {
+      if (!this.parts.has(chunk.index)) this.parts.set(chunk.index, chunk.text)
+      else this.parts.set(chunk.index, this.parts.get(chunk.index) + chunk.text)
+      return
+    }
+    if (chunk?.type === 'block-end' && chunk.block?.type === 'text' && Number.isSafeInteger(chunk.index)) {
+      this.parts.set(chunk.index, chunk.block.text)
+    }
+  }
+
+  text() {
+    return [...this.parts.entries()].sort((a, b) => a[0] - b[0]).map(([, text]) => text).join('')
+  }
+}

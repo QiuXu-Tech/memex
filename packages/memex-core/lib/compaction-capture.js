@@ -12,73 +12,33 @@
  *
  * @module @qiuxu/memex-core/compaction-capture
  */
-import { createHash } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '../index.js'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
 import { resolveGitHeadCommitSync } from './epistemic-contract.js'
+import {
+  isPidAlive,
+  prepareCachedStatement,
+  sha256FileSync,
+  sha256Hex,
+  withExclusiveFileLockSync,
+  writeAtomicFileSync,
+} from './runtime-primitives.js'
 
 const SESSION_LEASE_TTL_MS = 12 * 60 * 60 * 1000 // 12 hours
-
-function sha256(text) {
-  return createHash('sha256').update(String(text), 'utf8').digest('hex')
-}
+const LEASE_LOCK_STALE_MS = 5000
 
 function leaseFilePath(root, workspaceKey) {
   return join(root, 'sessions', String(workspaceKey), 'active-client-sessions.json')
 }
 
-const LEASE_LOCK_STALE_MS = 5000
-const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4))
-
-function sleepSyncMs(ms) {
-  Atomics.wait(SLEEP_BUF, 0, 0, Math.max(1, ms))
-}
-
-function isPidAlive(pid) {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return true
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (err) {
-    // EPERM means the process exists under another UID; ESRCH means dead.
-    return err?.code !== 'ESRCH'
-  }
-}
-
 function withLeaseLock(filePath, fn) {
-  const dir = join(filePath, '..')
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const lockPath = `${filePath}.lock`
-  const deadline = Date.now() + 2500
-  let fd = null
-  while (fd === null) {
-    try {
-      fd = openSync(lockPath, 'wx', 0o600)
-      writeFileSync(fd, `${process.pid}\n`)
-    } catch (err) {
-      if (err?.code !== 'EEXIST') throw err
-      try {
-        const st = statSync(lockPath)
-        if (Date.now() - st.mtimeMs > LEASE_LOCK_STALE_MS) {
-          rmSync(lockPath, { force: true })
-          continue
-        }
-      } catch {}
-      if (Date.now() >= deadline) {
-        rmSync(lockPath, { force: true })
-        continue
-      }
-      sleepSyncMs(4)
-    }
-  }
-  try {
-    return fn()
-  } finally {
-    try { closeSync(fd) } catch {}
-    rmSync(lockPath, { force: true })
-  }
+  return withExclusiveFileLockSync(`${filePath}.lock`, fn, {
+    timeoutMs: 2500,
+    staleMs: LEASE_LOCK_STALE_MS,
+    pollMs: 4,
+  })
 }
 
 function readLeaseMap(filePath, nowMs = Date.now()) {
@@ -105,11 +65,11 @@ function readLeaseMap(filePath, nowMs = Date.now()) {
 }
 
 function writeLeaseMapAtomic(filePath, map) {
-  const dir = join(filePath, '..')
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
-  writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 })
-  renameSync(tmp, filePath)
+  writeAtomicFileSync(filePath, `${JSON.stringify(map, null, 2)}\n`, {
+    defaultMode: 0o600,
+    dirMode: 0o700,
+    tmpPrefix: '.memex-lease',
+  })
 }
 
 /**
@@ -417,13 +377,180 @@ export function extractStructuredCompactionState(events) {
   }
 }
 
+const UNSET_PREV_CARD = Symbol('unsetPrevCard')
+
+/**
+ * Unified rolling continuity ledger upsert shared by active user constraints
+ * and rejected options / failed execution paths. Prevents O(epochs) pinned card
+ * bloat, bounds items to 24 and derivedFrom links to 32, and avoids resurrecting
+ * previously superseded ledger items after a full retraction.
+ */
+export function upsertRollingContinuityLedger(engine, {
+  ledgerId,
+  archiveRecordId,
+  sessionId,
+  sourceLabel = 'host-precompact',
+  epoch = 1,
+  kind,
+  title,
+  useWhen,
+  constraintKind,
+  ledgerKey,
+  newItems = [],
+  newRetractions = [],
+  retractFilter = null,
+  prevCard = UNSET_PREV_CARD,
+} = {}) {
+  if (!engine || !engine.store) {
+    throw new TypeError('upsertRollingContinuityLedger: engine with store is required')
+  }
+  const effSession = sessionId ?? engine.sessionId
+  if (typeof effSession !== 'string' || !effSession.trim()) {
+    throw new TypeError('upsertRollingContinuityLedger: non-empty sessionId is required')
+  }
+  if (typeof ledgerId !== 'string' || !ledgerId.trim()) {
+    throw new TypeError('upsertRollingContinuityLedger: non-empty ledgerId is required')
+  }
+
+  const incoming = Array.isArray(newItems) ? newItems : []
+  const hasRetract = typeof retractFilter === 'function'
+  if (incoming.length === 0 && !hasRetract) {
+    return null
+  }
+
+  const scopeFilter = {
+    workspaceKey: engine.workspaceKey,
+    scopes: ['session'],
+    sessionId: effSession,
+  }
+  const existingCard = prevCard === UNSET_PREV_CARD
+    ? engine.store.get(ledgerId, scopeFilter)
+    : prevCard
+
+  if (incoming.length === 0 && (!existingCard || existingCard.status === 'superseded')) {
+    return null
+  }
+
+  const normKey = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  let items = (existingCard && existingCard.status !== 'superseded' && Array.isArray(existingCard.provenance?.rollingItems))
+    ? [...existingCard.provenance.rollingItems]
+    : []
+
+  if (hasRetract) {
+    items = items.filter(retractFilter)
+  }
+
+  const seen = new Set(items.map((it) => normKey(it?.text)))
+  for (const entry of incoming) {
+    const rawText = String(entry?.text ?? '')
+    if (!rawText.trim()) continue
+    const key = normKey(rawText)
+    if (!seen.has(key)) {
+      seen.add(key)
+      items.push({
+        epoch: entry?.epoch ?? epoch,
+        sequence: entry?.sequence ?? 0,
+        text: rawText,
+      })
+    }
+  }
+
+  const prevRetractions = Array.isArray(existingCard?.provenance?.retractedSpecs)
+    ? existingCard.provenance.retractedSpecs
+    : []
+  const mergedRetractions = [
+    ...prevRetractions,
+    ...(Array.isArray(newRetractions)
+      ? newRetractions.map((r) => ({
+          epoch: r?.epoch ?? epoch,
+          tokens: Array.isArray(r?.tokens) ? r.tokens : [],
+          phrase: typeof r?.phrase === 'string' ? r.phrase : '',
+        }))
+      : []),
+  ].slice(-24)
+
+  const boundedItems = items.slice(-24)
+  const prevDerived = Array.isArray(existingCard?.links?.derivedFrom) ? existingCard.links.derivedFrom : []
+  const derivedFrom = [...new Set([...prevDerived, ...(archiveRecordId ? [archiveRecordId] : [])])].slice(-32)
+
+  if (boundedItems.length === 0) {
+    if (existingCard && existingCard.status !== 'superseded') {
+      if (mergedRetractions.length > 0) {
+        engine.store.write({
+          ...existingCard,
+          id: ledgerId,
+          workspaceKey: engine.workspaceKey,
+          workspace: engine.cwd,
+          scope: 'session',
+          sessionId: effSession,
+          status: 'superseded',
+          body: '(all prior session constraints retracted)',
+          summary: '(all prior session constraints retracted)',
+          links: { derivedFrom },
+          provenance: {
+            ...existingCard.provenance,
+            rollingItems: [],
+            retractedSpecs: mergedRetractions,
+          },
+        })
+      } else {
+        engine.store.setStatus(ledgerId, 'superseded', scopeFilter)
+      }
+    }
+    return null
+  }
+
+  return engine.store.write({
+    id: ledgerId,
+    workspaceKey: engine.workspaceKey,
+    workspace: engine.cwd,
+    scope: 'session',
+    sessionId: effSession,
+    kind,
+    status: 'pinned',
+    trust: 'trusted',
+    title,
+    summary: boundedItems.map((it) => it.text).join(' | ').slice(0, 800),
+    useWhen,
+    body: boundedItems.map((it) => `- [epoch #${it.epoch}, seq ${it.sequence}] ${it.text}`).join('\n'),
+    links: { derivedFrom },
+    provenance: {
+      source: sourceLabel,
+      sourceSession: effSession,
+      epistemicStatus: 'user_constraint',
+      constraintKind,
+      rollingLedger: ledgerKey,
+      rollingItems: boundedItems,
+      ...(mergedRetractions.length > 0 ? { retractedSpecs: mergedRetractions } : {}),
+    },
+  })
+}
+
+const SQL_MAX_COMPACTION_EPOCH = `
+  SELECT COALESCE(MAX(CAST(json_extract(provenance_json, '$.compactionBoundary.epoch') AS INTEGER)), 0) AS maxEpoch
+  FROM records
+  WHERE workspace_key = ?
+    AND scope = 'session'
+    AND session_id = ?
+    AND json_valid(provenance_json)
+`
+
+const SQL_STALE_OPEN_HYPOTHESES = `
+  SELECT id FROM records
+  WHERE workspace_key = ?
+    AND scope = 'session'
+    AND session_id = ?
+    AND status = 'open'
+    AND id != ?
+    AND json_valid(provenance_json)
+    AND json_extract(provenance_json, '$.rollingHypothesisCard') = 1
+`
+
 /**
  * Persist a compaction boundary atomically into `L2` (`scope: 'session'`):
  *   1. Stores the archive card + checksummed `context_events` + boundary ledger
- *      (including `unarchivedItems` so omissions are explicitly visible!)
- *   2. Emits structured continuity cards (`user_constraint`, `rejected_option`,
- *      `verified_receipt`, `hypothesis_or_plan`) linked to the archive card so
- *      post-compaction window materialization stays compact across 10+ compactions.
+ *   2. Emits consolidated rolling continuity cards (`user_constraint`, `rejected_option`,
+ *      `verified_receipt`, `hypothesis_or_plan`) linked to the archive card.
  */
 export function captureCompactionBoundary(engine, {
   rawTranscript,
@@ -443,9 +570,9 @@ export function captureCompactionBoundary(engine, {
   }
 
   const raw = String(rawTranscript ?? '')
-  const digest = sha256(raw)
+  const digest = sha256Hex(raw)
   const effCompactionId = compactionId ?? `cmp-${digest.slice(0, 12)}`
-  const archiveRecordId = `mem_${sha256(`${sourceLabel}\0${engine.workspaceKey}\0${effSession}\0${effCompactionId}`).slice(0, 10)}`
+  const archiveRecordId = `mem_${sha256Hex(`${sourceLabel}\0${engine.workspaceKey}\0${effSession}\0${effCompactionId}`).slice(0, 10)}`
 
   const parsed = parseHostTranscriptToCanonicalEvents(raw, {
     sessionId: effSession,
@@ -459,14 +586,7 @@ export function captureCompactionBoundary(engine, {
     if (existingArchive?.provenance?.compactionBoundary?.epoch) {
       resolvedEpoch = existingArchive.provenance.compactionBoundary.epoch
     } else if (typeof engine.store.database === 'function') {
-      const row = engine.store.database().prepare(`
-        SELECT COALESCE(MAX(CAST(json_extract(provenance_json, '$.compactionBoundary.epoch') AS INTEGER)), 0) AS maxEpoch
-        FROM records
-        WHERE workspace_key = ?
-          AND scope = 'session'
-          AND session_id = ?
-          AND json_valid(provenance_json)
-      `).get(engine.workspaceKey, effSession)
+      const row = prepareCachedStatement(engine.store.database(), SQL_MAX_COMPACTION_EPOCH).get(engine.workspaceKey, effSession)
       resolvedEpoch = Number(row?.maxEpoch ?? 0) + 1
     } else {
       resolvedEpoch = 1
@@ -528,113 +648,52 @@ export function captureCompactionBoundary(engine, {
   })
 
   const derivedIds = []
-  const normKey = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 
-  // R1: Rolling consolidated session constraint ledger (eliminates O(epochs) pinned card bloat & supports retraction)
-  const rollingConstraintId = `mem_${sha256(`rolling-constraints\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
-  const prevConstraintCard = engine.store.get(rollingConstraintId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
-  if (extracted.constraints.length > 0 || (extracted.retractedConstraints.length > 0 && prevConstraintCard)) {
-    let items = Array.isArray(prevConstraintCard?.provenance?.rollingItems)
-      ? [...prevConstraintCard.provenance.rollingItems]
-      : []
-
-    if (extracted.retractedConstraints.length > 0) {
-      items = items.filter((item) => {
-        const hay = String(item.text ?? '')
+  // R1 (unified): Rolling consolidated session constraint ledger with retraction support
+  const rollingConstraintId = `mem_${sha256Hex(`rolling-constraints\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
+  const retractFilter = extracted.retractedConstraints.length > 0
+    ? (item) => {
+        const hay = String(item?.text ?? '')
         for (const ret of extracted.retractedConstraints) {
           if (ret.tokens.some((tok) => hay.includes(tok))) return false
           if (ret.phrase && ret.phrase.length >= 4 && hay.includes(ret.phrase)) return false
         }
         return true
-      })
-    }
-
-    const seen = new Set(items.map((it) => normKey(it.text)))
-    for (const c of extracted.constraints) {
-      const k = normKey(c.text)
-      if (!seen.has(k)) {
-        seen.add(k)
-        items.push({ epoch: boundaryMeta.epoch, sequence: c.sequence, text: c.text })
       }
-    }
-    const boundedItems = items.slice(-24)
-    const prevDerived = Array.isArray(prevConstraintCard?.links?.derivedFrom) ? prevConstraintCard.links.derivedFrom : []
-    const derivedFrom = [...new Set([...prevDerived, archiveRecordId])].slice(-32)
+    : null
+  const constraintCard = upsertRollingContinuityLedger(engine, {
+    ledgerId: rollingConstraintId,
+    archiveRecordId,
+    sessionId: effSession,
+    sourceLabel,
+    epoch: boundaryMeta.epoch,
+    kind: 'decision',
+    title: 'Active session constraints (rolling ledger)',
+    useWhen: 'always check active user requirements and compatibility boundaries before continuing build work',
+    constraintKind: 'requirement',
+    ledgerKey: 'constraints',
+    newItems: extracted.constraints,
+    newRetractions: extracted.retractedConstraints,
+    retractFilter,
+  })
+  if (constraintCard) derivedIds.push(rollingConstraintId)
 
-    if (boundedItems.length === 0 && prevConstraintCard) {
-      engine.store.setStatus(rollingConstraintId, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
-    } else if (boundedItems.length > 0) {
-      engine.store.write({
-        id: rollingConstraintId,
-        workspaceKey: engine.workspaceKey,
-        workspace: engine.cwd,
-        scope: 'session',
-        sessionId: effSession,
-        kind: 'decision',
-        status: 'pinned',
-        trust: 'trusted',
-        title: 'Active session constraints (rolling ledger)',
-        summary: boundedItems.map((c) => c.text).join(' | ').slice(0, 800),
-        useWhen: 'always check active user requirements and compatibility boundaries before continuing build work',
-        body: boundedItems.map((c) => `- [epoch #${c.epoch}, seq ${c.sequence}] ${c.text}`).join('\n'),
-        links: { derivedFrom },
-        provenance: {
-          source: sourceLabel,
-          sourceSession: effSession,
-          epistemicStatus: 'user_constraint',
-          constraintKind: 'requirement',
-          rollingLedger: 'constraints',
-          rollingItems: boundedItems,
-        },
-      })
-      derivedIds.push(rollingConstraintId)
-    }
-  }
-
-  // R1: Rolling consolidated rejected-options & failed-paths ledger
-  const rollingRejectedId = `mem_${sha256(`rolling-rejected\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
-  const prevRejectedCard = engine.store.get(rollingRejectedId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
-  if (extracted.rejectedOptions.length > 0) {
-    const items = Array.isArray(prevRejectedCard?.provenance?.rollingItems)
-      ? [...prevRejectedCard.provenance.rollingItems]
-      : []
-    const seen = new Set(items.map((it) => normKey(it.text)))
-    for (const r of extracted.rejectedOptions) {
-      const k = normKey(r.text)
-      if (!seen.has(k)) {
-        seen.add(k)
-        items.push({ epoch: boundaryMeta.epoch, sequence: r.sequence, text: r.text })
-      }
-    }
-    const boundedItems = items.slice(-24)
-    const prevDerived = Array.isArray(prevRejectedCard?.links?.derivedFrom) ? prevRejectedCard.links.derivedFrom : []
-    const derivedFrom = [...new Set([...prevDerived, archiveRecordId])].slice(-32)
-
-    engine.store.write({
-      id: rollingRejectedId,
-      workspaceKey: engine.workspaceKey,
-      workspace: engine.cwd,
-      scope: 'session',
-      sessionId: effSession,
-      kind: 'incident',
-      status: 'pinned',
-      trust: 'trusted',
-      title: 'Rejected options & failed paths (rolling ledger)',
-      summary: boundedItems.map((r) => r.text).join(' | ').slice(0, 800),
-      useWhen: 'avoid re-proposing rejected designs or repeating failed commands after compaction',
-      body: boundedItems.map((r) => `- [epoch #${r.epoch}, seq ${r.sequence}] ${r.text}`).join('\n'),
-      links: { derivedFrom },
-      provenance: {
-        source: sourceLabel,
-        sourceSession: effSession,
-        epistemicStatus: 'user_constraint',
-        constraintKind: 'rejected_option',
-        rollingLedger: 'rejected_options',
-        rollingItems: boundedItems,
-      },
-    })
-    derivedIds.push(rollingRejectedId)
-  }
+  // R1 (unified): Rolling consolidated rejected-options & failed-paths ledger
+  const rollingRejectedId = `mem_${sha256Hex(`rolling-rejected\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
+  const rejectedCard = upsertRollingContinuityLedger(engine, {
+    ledgerId: rollingRejectedId,
+    archiveRecordId,
+    sessionId: effSession,
+    sourceLabel,
+    epoch: boundaryMeta.epoch,
+    kind: 'incident',
+    title: 'Rejected options & failed paths (rolling ledger)',
+    useWhen: 'avoid re-proposing rejected designs or repeating failed commands after compaction',
+    constraintKind: 'rejected_option',
+    ledgerKey: 'rejected_options',
+    newItems: extracted.rejectedOptions,
+  })
+  if (rejectedCard) derivedIds.push(rollingRejectedId)
 
   // R6: Auto-discover touched/tested worktree files (<= 8 files, <= 512 KiB) & Git HEAD to anchor verified receipts
   const autoGitHead = engine.cwd ? resolveGitHeadCommitSync(engine.cwd) : null
@@ -663,7 +722,7 @@ export function captureCompactionBoundary(engine, {
         if (existsSync(absTarget)) {
           const st = statSync(absTarget)
           if (st.isFile() && st.size <= 512 * 1024) {
-            autoFileDigests[rel] = createHash('sha256').update(readFileSync(absTarget)).digest('hex')
+            autoFileDigests[rel] = sha256FileSync(absTarget)
           }
         }
       } catch {}
@@ -672,7 +731,7 @@ export function captureCompactionBoundary(engine, {
   const hasAutoDigests = Object.keys(autoFileDigests).length > 0
 
   for (const [idx, rec] of extracted.verifiedReceipts.slice(-4).entries()) {
-    const vid = `mem_${sha256(`${archiveRecordId}:receipt:${idx}:${rec.toolCallId}`).slice(0, 10)}`
+    const vid = `mem_${sha256Hex(`${archiveRecordId}:receipt:${idx}:${rec.toolCallId}`).slice(0, 10)}`
     engine.store.write({
       id: vid,
       workspaceKey: engine.workspaceKey,
@@ -704,18 +763,9 @@ export function captureCompactionBoundary(engine, {
   }
 
   if (extracted.openThreads.length > 0) {
-    const oid = `mem_${sha256(`${archiveRecordId}:open`).slice(0, 10)}`
+    const oid = `mem_${sha256Hex(`${archiveRecordId}:open`).slice(0, 10)}`
     if (typeof engine.store.database === 'function') {
-      const staleOpenRows = engine.store.database().prepare(`
-        SELECT id FROM records
-        WHERE workspace_key = ?
-          AND scope = 'session'
-          AND session_id = ?
-          AND status = 'open'
-          AND id != ?
-          AND json_valid(provenance_json)
-          AND json_extract(provenance_json, '$.rollingHypothesisCard') = 1
-      `).all(engine.workspaceKey, effSession, oid)
+      const staleOpenRows = prepareCachedStatement(engine.store.database(), SQL_STALE_OPEN_HYPOTHESES).all(engine.workspaceKey, effSession, oid)
       for (const r of staleOpenRows) {
         engine.store.setStatus(r.id, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
       }

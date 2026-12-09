@@ -10,6 +10,7 @@
 import { estimateTokens, memoryQueryTerms, normalizeEvidenceTimestamp } from '../index.js'
 import { EVIDENCE_VERIFY_MODES, normalizeEvidenceQuery } from './evidence-query.js'
 import { createEvidenceReader } from './evidence-reader.js'
+import { prepareCachedStatement } from './runtime-primitives.js'
 
 export { EVIDENCE_VERIFY_MODES }
 
@@ -25,22 +26,7 @@ const MAX_PROMISING_HEADER_READS = 12
 const MAX_ENTITY_RESCUE_ROWS = 16
 const MAX_STALE_PROBE_ROWS = 8
 export const MAX_CONFLICT_PROBE_ROWS = 32
-const PREPARED_CACHE = new WeakMap()
-
-function prepareCached(db, sql) {
-  let map = PREPARED_CACHE.get(db)
-  if (map === undefined) {
-    map = new Map()
-    PREPARED_CACHE.set(db, map)
-  }
-  let stmt = map.get(sql)
-  if (stmt === undefined) {
-    stmt = db.prepare(sql)
-    if (map.size >= 32) map.delete(map.keys().next().value)
-    map.set(sql, stmt)
-  }
-  return stmt
-}
+const prepareCached = (db, sql) => prepareCachedStatement(db, sql, 32)
 
 const EN_LEADING_SCAFFOLD = new Set([
   'what', 'where', 'when', 'which', 'who', 'whom', 'whose', 'why', 'how',

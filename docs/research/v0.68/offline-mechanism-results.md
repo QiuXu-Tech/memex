@@ -7,7 +7,7 @@
 ## 1. 十轮深度优化（R1–R10）关键改进总览
 
 1. **R1（连续性账本滚动合并与约束撤销）**：实现单调 Epoch 自增、跨周期活跃硬约束与已否决路径滚动去重合并（20 次压缩后置顶卡片由 41 张收敛为 **3 张**，消除 90%+ 置顶卡片头膨胀）及用户约束显式撤销（`取消约束` / `retract constraint`）。
-2. **R2（批量事件探测与按查询按需展开）**：以单次 SQLite `GROUP BY` 批量探测 `context_events` 替代百次逐行查询，并对非查询命中的早期压缩边界采用零磁盘读取摘要卡片，使 **20 次压缩后恢复窗口装配延迟从优化前 `88.78 ms` 降至 `p50 = 12.319 ms`（提速逾 10 倍）**。
+2. **R2（批量事件探测与按查询按需展开）**：以单次 SQLite `GROUP BY` 批量探测 `context_events` 替代百次逐行查询，并对非查询命中的早期压缩边界采用零磁盘读取摘要卡片，使 **20 次压缩后恢复窗口装配延迟从优化前 `88.78 ms` 降至 `p50 = 11.373 ms`（提速逾 10 倍）**。
 3. **R3（L3 游标与 `topicKey` 部分表达式索引 + 语句缓存）**：新增 `records_ws_revision_index` 与 `records_coordination_topic_index`，消除 `syncProjectDelta` 的 `USE TEMP B-TREE FOR ORDER BY`，同时保持健康数据库重开 `0` 写入快速路径。
 4. **R4（单次装配文件哈希缓存与零子进程 `.git/HEAD` 解析）**：缓存同次装配的文件 SHA-256 并通过纯 `fs` 解析标准仓库/Worktree 的 `.git/HEAD` 与 `packed-refs`，无需调用方手传 `headCommit`。
 5. **R5（L2 会话租约跨进程互斥文件锁与死进程 PID 自愈）**：消除多终端并发 Hook 注册竞态覆盖，支持崩溃客户端 PID 存活检测自愈。
@@ -39,8 +39,8 @@
 
 ## 4. 第三层：组件延迟分位数与内存占用
 
-- **10 次压缩后 `materializeContext`（1600 tokens 严格预算，n=25）**：`p50 = 8.754 ms`，`p95 = 10.74 ms`，`p99 = 10.818 ms`
-- **20 次压缩后 `materializeContext`（1600 tokens 严格预算，n=25）**：`p50 = 12.319 ms`，`p95 = 17.618 ms`，`p99 = 17.736 ms`
-- **跨进程 MCP `memory_sync(mode="delta")` 索引增量订阅 RPC（n=69）**：`p50 = 0.79 ms`，`p95 = 1.356 ms`，`p99 = 2.368 ms`
-- **跨进程 MCP `memory_sync(mode="publish/resolve")` 写入 RPC（n=20）**：`p50 = 2.967 ms`，`p95 = 6.642 ms`，`p99 = 8.244 ms`
-- **评估进程峰值 RSS**：`133.74 MiB`
+- **10 次压缩后 `materializeContext`（1600 tokens 严格预算，n=25）**：`p50 = 8.106 ms`，`p95 = 10.316 ms`，`p99 = 10.837 ms`
+- **20 次压缩后 `materializeContext`（1600 tokens 严格预算，n=25）**：`p50 = 11.373 ms`，`p95 = 13.131 ms`，`p99 = 14.128 ms`
+- **跨进程 MCP `memory_sync(mode="delta")` 索引增量订阅 RPC（n=69）**：`p50 = 0.606 ms`，`p95 = 1.142 ms`，`p99 = 1.65 ms`
+- **跨进程 MCP `memory_sync(mode="publish/resolve")` 写入 RPC（n=20）**：`p50 = 2.055 ms`，`p95 = 5.34 ms`，`p99 = 5.392 ms`
+- **评估进程峰值 RSS**：`134.98 MiB`

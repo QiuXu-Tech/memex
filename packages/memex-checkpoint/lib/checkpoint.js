@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { archiveRecordId, canonicalEventsFromDsh, consumeModelStream, containsSensitive, estimateTokens, memoryCaptureScope, memoryMessage, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
+import { TextAccumulator, archiveRecordId, canonicalEventsFromDsh, consumeModelStream, containsSensitive, estimateTokens, memoryCaptureScope, memoryMessage, memoryQueryTerms, memoryVisibleScopes, memoryWorkspaceKey } from '@qiuxu/memex-seam'
 import { buildCard } from './render.js'
 
 /** Bound on buffered live events per session (fallback when no query service exists). */
@@ -24,33 +24,6 @@ const BUFFER_LIMIT = 4000
 const SHOWN_LIMIT = 80
 /** Maximum receipts held for one session before older ones are dropped. */
 const RECEIPT_LIMIT = 4
-
-/**
- * Collect the visible text of a streamed model response.
- *
- * Deltas may arrive without block boundaries; a closing `block-end` wins over
- * accumulated deltas for the same index, mirroring the harness assembler.
- */
-class TextAccumulator {
-  constructor() {
-    this.parts = new Map()
-  }
-
-  push(chunk) {
-    if (chunk?.type === 'text-delta' && Number.isSafeInteger(chunk.index)) {
-      if (!this.parts.has(chunk.index)) this.parts.set(chunk.index, chunk.text)
-      else this.parts.set(chunk.index, this.parts.get(chunk.index) + chunk.text)
-      return
-    }
-    if (chunk?.type === 'block-end' && chunk.block?.type === 'text' && Number.isSafeInteger(chunk.index)) {
-      this.parts.set(chunk.index, chunk.block.text)
-    }
-  }
-
-  text() {
-    return [...this.parts.entries()].sort((a, b) => a[0] - b[0]).map(([, text]) => text).join('')
-  }
-}
 
 /** One identified, frozen memory message for the model surface. */
 function createMemoryMessage(form, text, meta = {}) {
