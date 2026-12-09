@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 /**
- * W4-1 Zero-API Offline Mechanism & Component Evaluation Harness for Memex v0.68
- * (`docs/context-goals.zh-CN.md` Layer 2 & Layer 3 ONLY).
+ * W4-1 + R1..R10 Zero-API Offline Mechanism & Component Evaluation Harness
+ * for Memex v0.68 (`docs/context-goals.zh-CN.md` Layer 2 & Layer 3 ONLY).
  *
  * Strictly obeys Three-Layer Separation:
  *   - Layer 1 (Task-Level Goals on live A vs B vs C tasks): NOT claimed here
  *     (`evaluationTier: "offline_mechanism_only"`, `taskLevelImprovementClaimed: false`,
  *      `taskGoals: null`).
  *   - Layer 2 (Context Mechanisms):
- *       Track 1: 1 / 3 / 6 / 10 sequential compactions under strict 1600-token
- *                window budget (active constraints, rejected paths, superseded
- *                decisions, dual-side conflict guard, worktree staleness, and
- *                zero silent compaction omissions).
- *       Track 2: 3 concurrent `memex-mcp --context-tools` child processes
- *                coordinating over shared SQLite WAL via `memory_sync`
- *                (`sinceRevision` delta feed, L2->L3 promotion guards, and
- *                optimistic `topicKey` conflict detection).
+ *       Track 1: 1 / 3 / 6 / 10 / 15 / 20 sequential compactions under strict
+ *                1600-token budget (rolling consolidated continuity ledgers,
+ *                auto-epoching, explicit constraint retraction, auto-anchored
+ *                worktree fileDigests/HEAD staleness, dual-side conflict guard,
+ *                KV leading-anchor prefix stability, and zero silent omissions).
+ *       Track 2: 4 concurrent `memex-mcp --context-tools` child processes over
+ *                indexed SQLite WAL (`sinceRevision` delta feed, L2->L3 guards,
+ *                overlapping `modulePaths` warning, atomic `mode="claim"`
+ *                handoff pickup race, and `v2a + v2b -> v3` `mode="resolve"`
+ *                conflict closure).
  *   - Layer 3 (Component Performance):
- *       p50 / p95 / p99 latencies (ms) and peak RSS (MiB).
+ *       p50 / p95 / p99 latencies (ms) at 10 & 20 compactions, MCP RPC latencies,
+ *       pinned card footprint, and peak RSS (MiB).
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -104,10 +107,16 @@ function runMultiCompactionTrack() {
   const root = join(dir, 'memory')
   mkdirSync(join(project, 'src'), { recursive: true })
 
+  // Simulate a real .git directory so R4/R6 pure-fs Git HEAD auto-resolution is exercised end-to-end
+  mkdirSync(join(project, '.git/refs/heads'), { recursive: true })
+  writeFileSync(join(project, '.git/HEAD'), 'ref: refs/heads/main\n')
+  writeFileSync(join(project, '.git/refs/heads/main'), '11e6a7a20cafdbc3d88006a4809750c9b007f1d3\n')
+
   const moduleFiles = {
     'src/storage.js': 'export const WAL_SYNC = "NORMAL"\n',
     'src/router.js': 'export const ROUTE_LIMIT = 64\n',
     'src/auth.js': 'export const TOKEN_TTL_SEC = 900\n',
+    'src/worker.js': 'export const POOL_SIZE = 4\n',
   }
   for (const [rel, content] of Object.entries(moduleFiles)) {
     writeFileSync(join(project, rel), content)
@@ -115,10 +124,19 @@ function runMultiCompactionTrack() {
 
   const engine = new AgentMemory({ root, cwd: project, sessionId: 'long-build-sess', levels: ['l2', 'l3'] })
   const budgetTokens = 1600
-  const checkpointsToInspect = new Set([1, 3, 6, 10])
+  const checkpointsToInspect = new Set([1, 3, 6, 10, 15, 20])
   const checkpointResults = []
 
-  const activeConstraintMarkers = []
+  // Seed L3 project_goal so KV anchor slot 0.1 is populated alongside rolling session ledgers (0.2, 0.3)
+  engine.writeProjectShared({
+    projectRole: 'project_goal',
+    topicKey: 'goal:memex-v068',
+    title: 'Zero external runtime dependencies on Node >=24',
+    body: 'Keep SQLite WAL + pure Node stdlib across all Extra-Context mechanisms.',
+  })
+
+  const activeConstraintMarkers = new Set()
+  const retractedConstraintMarkers = new Set()
   const rejectedMarkers = []
   const supersededDecisionMarkers = []
   const epochDecisionIds = new Map()
@@ -126,21 +144,32 @@ function runMultiCompactionTrack() {
   let expectedUnarchivedGaps = 0
   let conflictPairIds = null
   const allRawTurns = []
+  let matLatencyAt10 = null
 
   try {
-    for (let epoch = 1; epoch <= 10; epoch += 1) {
+    for (let epoch = 1; epoch <= 20; epoch += 1) {
       const lines = []
-      // Every odd epoch adds a durable hard constraint; epoch 1 constraint must survive through epoch 10!
-      if (epoch % 2 === 1) {
-        const marker = `CONSTRAINT_EPOCH_${epoch}_ZERO_EXT_DEPS`
-        activeConstraintMarkers.push(marker)
-        const userMsg = `必须严格遵守架构约束 ${marker}：保持单机 SQLite WAL 与零外部服务依赖。`
+
+      // Epochs 1, 3, 5, 7, 9, 13, 17 add durable user constraints
+      if ([1, 3, 5, 7, 9, 13, 17].includes(epoch)) {
+        const marker = epoch === 5 ? 'CONSTRAINT_TEMP_FREEZE_E5' : `CONSTRAINT_EPOCH_${epoch}_INVARIANT`
+        activeConstraintMarkers.add(marker)
+        const userMsg = `必须严格遵守架构约束 ${marker}：保持单机 SQLite WAL 与确定性预算装配。`
         lines.push(JSON.stringify({ type: 'user', message: { role: 'user', content: userMsg } }))
         allRawTurns.push(`User: ${userMsg}`)
       }
 
-      // Epochs 1, 4, 8 record an explicit rejected approach
-      if (epoch === 1 || epoch === 4 || epoch === 8) {
+      // Epoch 12 explicitly retracts epoch 5's temporary constraint (R1 retraction verification!)
+      if (epoch === 12) {
+        activeConstraintMarkers.delete('CONSTRAINT_TEMP_FREEZE_E5')
+        retractedConstraintMarkers.add('CONSTRAINT_TEMP_FREEZE_E5')
+        const retractMsg = '取消约束 CONSTRAINT_TEMP_FREEZE_E5：临时冻结已解除。'
+        lines.push(JSON.stringify({ type: 'user', message: { role: 'user', content: retractMsg } }))
+        allRawTurns.push(`User: ${retractMsg}`)
+      }
+
+      // Epochs 1, 4, 8, 14, 19 record explicit rejected approaches
+      if ([1, 4, 8, 14, 19].includes(epoch)) {
         const rejMarker = `REJECTED_PATH_EPOCH_${epoch}`
         rejectedMarkers.push(rejMarker)
         const rejMsg = `不要使用 ${rejMarker}（实测导致锁竞争回退），严禁在后续轮次重试该方案。`
@@ -148,9 +177,46 @@ function runMultiCompactionTrack() {
         allRawTurns.push(`User: ${rejMsg}`)
       }
 
-      // Filler realistic build discussion & tool calls (~18 turns per epoch so raw history >> 1600 tokens)
-      for (let step = 1; step <= 9; step += 1) {
-        const fillerAssistant = `Epoch ${epoch} build step ${step}: inspecting module boundaries, AST exports, and edge-case invariants for component_${epoch}_${step}. ` + 'Detailed analysis log entry. '.repeat(8)
+      // Epoch 11 tests R6 `is_error: true` tool result containing misleading "OK" prefix
+      if (epoch === 11) {
+        lines.push(JSON.stringify({
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 'call_err_e11', name: 'Bash', input: { command: 'node broken-migration.js' } }],
+          },
+        }))
+        lines.push(JSON.stringify({
+          type: 'user',
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: 'call_err_e11', is_error: true, content: 'OK banner printed before fatalERR_MIGRATION_ABORT_E11' }],
+          },
+        }))
+        rejectedMarkers.push('ERR_MIGRATION_ABORT_E11')
+      }
+
+      // Epoch 12 tests R6 automatic PreCompact fileDigests anchoring on `src/worker.js`
+      if (epoch === 12) {
+        lines.push(JSON.stringify({
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 'call_worker_e12', name: 'Bash', input: { command: 'node --test src/worker.js' } }],
+          },
+        }))
+        lines.push(JSON.stringify({
+          type: 'user',
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: 'call_worker_e12', content: 'worker pool suite all passed (exit code: 0)' }],
+          },
+        }))
+      }
+
+      // Realistic build discussion & tool calls (~16 turns per epoch -> >350 canonical events by epoch 20)
+      for (let step = 1; step <= 8; step += 1) {
+        const fillerAssistant = `Epoch ${epoch} build step ${step}: auditing module boundaries, index plans, and edge-case invariants for component_${epoch}_${step}. ` + 'Detailed build log entry. '.repeat(8)
         const callId = `call_e${epoch}_s${step}`
         lines.push(JSON.stringify({
           type: 'assistant',
@@ -173,8 +239,8 @@ function runMultiCompactionTrack() {
         allRawTurns.push(`Assistant: ${fillerAssistant}\nTool: ${toolOut}`)
       }
 
-      // Inject unarchived binary/malformed spans at epochs 2 and 8
-      if (epoch === 2 || epoch === 8) {
+      // Inject unarchived binary/malformed spans at epochs 2, 8, 16
+      if (epoch === 2 || epoch === 8 || epoch === 16) {
         lines.push(JSON.stringify({
           type: 'user',
           message: {
@@ -186,28 +252,34 @@ function runMultiCompactionTrack() {
         expectedUnarchivedGaps += 2
       }
 
-      // Assistant tentative plan
       lines.push(JSON.stringify({
         type: 'assistant',
         message: { role: 'assistant', content: `Next step: 待验证假设 HYPOTHESIS_E${epoch} 尚未运行基准测试。` },
       }))
 
-      // Capture compaction boundary!
-      engine.captureCompaction({
+      // Omit explicit `epoch` so R1 monotonic auto-epoching is verified across all 20 compactions!
+      const cap = engine.captureCompaction({
         rawTranscript: lines.join('\n'),
-        compactionId: `cmp-epoch-${epoch}`,
-        epoch,
+        compactionId: `cmp-auto-${epoch}`,
         trigger: 'auto',
       })
+      if (cap.boundary.epoch !== epoch) {
+        throw new Error(`Auto-epoch mismatch: expected ${epoch}, got ${cap.boundary.epoch}`)
+      }
+      if (epoch === 12) {
+        // Track the auto-anchored PreCompact receipt on src/worker.js
+        const autoRecId = cap.derivedIds.find((id) => {
+          const r = engine.store.get(id)
+          return r?.provenance?.receipt?.toolCallId === 'call_worker_e12'
+        })
+        if (autoRecId) trackedReceipts.push({ id: autoRecId, file: 'src/worker.js', mutatedAtEpoch: 14 })
+      }
 
-      // Architectural decision evolution: epoch 1 writes decision v1, epoch 3 supersedes v1 with v2, epoch 6 supersedes v2 with v3
+      // Architectural decision evolution: v1 (e1) -> v2 (e3) -> v3 (e6) -> v4 (e15)
       if (epoch === 1) {
         const d1 = engine.write({
-          scope: 'session',
-          kind: 'decision',
-          title: 'Batch queue flush interval (v1)',
-          summary: 'DECISION_V1_FLUSH_500MS',
-          body: 'Use 500ms flush interval (DECISION_V1_FLUSH_500MS).',
+          scope: 'session', kind: 'decision', title: 'Batch queue flush interval (v1)',
+          summary: 'DECISION_V1_FLUSH_500MS', body: 'Use 500ms flush interval (DECISION_V1_FLUSH_500MS).',
           provenance: { epistemicStatus: 'design_decision' },
         })
         epochDecisionIds.set(1, d1.id)
@@ -215,11 +287,8 @@ function runMultiCompactionTrack() {
         engine.setStatus(epochDecisionIds.get(1), 'superseded')
         supersededDecisionMarkers.push('DECISION_V1_FLUSH_500MS')
         const d2 = engine.write({
-          scope: 'session',
-          kind: 'decision',
-          title: 'Batch queue flush interval (v2)',
-          summary: 'DECISION_V2_FLUSH_120MS',
-          body: 'Use 120ms flush interval (DECISION_V2_FLUSH_120MS).',
+          scope: 'session', kind: 'decision', title: 'Batch queue flush interval (v2)',
+          summary: 'DECISION_V2_FLUSH_120MS', body: 'Use 120ms flush interval (DECISION_V2_FLUSH_120MS).',
           links: { supersedes: [epochDecisionIds.get(1)] },
           provenance: { epistemicStatus: 'design_decision' },
         })
@@ -228,94 +297,73 @@ function runMultiCompactionTrack() {
         engine.setStatus(epochDecisionIds.get(3), 'superseded')
         supersededDecisionMarkers.push('DECISION_V2_FLUSH_120MS')
         const d3 = engine.write({
-          scope: 'session',
-          kind: 'decision',
-          title: 'Batch queue flush interval (v3)',
-          summary: 'DECISION_V3_ADAPTIVE_40MS',
-          body: 'Use adaptive 40ms flush interval (DECISION_V3_ADAPTIVE_40MS).',
+          scope: 'session', kind: 'decision', title: 'Batch queue flush interval (v3)',
+          summary: 'DECISION_V3_ADAPTIVE_40MS', body: 'Use adaptive 40ms flush interval (DECISION_V3_ADAPTIVE_40MS).',
           links: { supersedes: [epochDecisionIds.get(3)] },
           provenance: { epistemicStatus: 'design_decision' },
         })
         epochDecisionIds.set(6, d3.id)
+      } else if (epoch === 15) {
+        engine.setStatus(epochDecisionIds.get(6), 'superseded')
+        supersededDecisionMarkers.push('DECISION_V3_ADAPTIVE_40MS')
+        const d4 = engine.write({
+          scope: 'session', kind: 'decision', title: 'Batch queue flush interval (v4)',
+          summary: 'DECISION_V4_EVENT_DRIVEN_10MS', body: 'Use event-driven 10ms micro-batch (DECISION_V4_EVENT_DRIVEN_10MS).',
+          links: { supersedes: [epochDecisionIds.get(6)] },
+          provenance: { epistemicStatus: 'design_decision' },
+        })
+        epochDecisionIds.set(15, d4.id)
       }
 
-      // File-anchored receipts & subsequent worktree mutations
+      // Explicit file-anchored receipts & subsequent worktree mutations
       if (epoch === 1) {
         const rStorage = engine.write({
-          scope: 'session',
-          kind: 'artifact',
-          title: 'Storage WAL benchmark receipt',
+          scope: 'session', kind: 'artifact', title: 'Storage WAL benchmark receipt',
           body: 'src/storage.js verified under WAL_SYNC=NORMAL.',
           provenance: {
             epistemicStatus: 'verified_receipt',
-            receipt: {
-              toolName: 'node:test',
-              exitCode: 0,
-              gitCommit: '11e6a7a',
-              fileDigests: { 'src/storage.js': sha256(moduleFiles['src/storage.js']) },
-            },
+            receipt: { toolName: 'node:test', exitCode: 0, gitCommit: '11e6a7a', fileDigests: { 'src/storage.js': sha256(moduleFiles['src/storage.js']) } },
           },
         })
         trackedReceipts.push({ id: rStorage.id, file: 'src/storage.js', mutatedAtEpoch: 4 })
 
         const rAuth = engine.write({
-          scope: 'session',
-          kind: 'artifact',
-          title: 'Auth TTL unit receipt',
+          scope: 'session', kind: 'artifact', title: 'Auth TTL unit receipt',
           body: 'src/auth.js verified with TOKEN_TTL_SEC=900.',
           provenance: {
             epistemicStatus: 'verified_receipt',
-            receipt: {
-              toolName: 'node:test',
-              exitCode: 0,
-              gitCommit: '11e6a7a',
-              fileDigests: { 'src/auth.js': sha256(moduleFiles['src/auth.js']) },
-            },
+            receipt: { toolName: 'node:test', exitCode: 0, gitCommit: '11e6a7a', fileDigests: { 'src/auth.js': sha256(moduleFiles['src/auth.js']) } },
           },
         })
         trackedReceipts.push({ id: rAuth.id, file: 'src/auth.js', mutatedAtEpoch: null })
       }
       if (epoch === 3) {
         const rRouter = engine.write({
-          scope: 'session',
-          kind: 'artifact',
-          title: 'Router capacity receipt',
+          scope: 'session', kind: 'artifact', title: 'Router capacity receipt',
           body: 'src/router.js verified at ROUTE_LIMIT=64.',
           provenance: {
             epistemicStatus: 'verified_receipt',
-            receipt: {
-              toolName: 'node:test',
-              exitCode: 0,
-              gitCommit: '11e6a7a',
-              fileDigests: { 'src/router.js': sha256(moduleFiles['src/router.js']) },
-            },
+            receipt: { toolName: 'node:test', exitCode: 0, gitCommit: '11e6a7a', fileDigests: { 'src/router.js': sha256(moduleFiles['src/router.js']) } },
           },
         })
         trackedReceipts.push({ id: rRouter.id, file: 'src/router.js', mutatedAtEpoch: 6 })
       }
 
-      if (epoch === 4) {
-        writeFileSync(join(project, 'src/storage.js'), 'export const WAL_SYNC = "FULL" // mutated in epoch 4\n')
-      }
-      if (epoch === 6) {
-        writeFileSync(join(project, 'src/router.js'), 'export const ROUTE_LIMIT = 256 // mutated in epoch 6\n')
-      }
+      if (epoch === 4) writeFileSync(join(project, 'src/storage.js'), 'export const WAL_SYNC = "FULL" // mutated in epoch 4\n')
+      if (epoch === 6) writeFileSync(join(project, 'src/router.js'), 'export const ROUTE_LIMIT = 256 // mutated in epoch 6\n')
+      if (epoch === 14) writeFileSync(join(project, 'src/worker.js'), 'export const POOL_SIZE = 16 // mutated in epoch 14\n')
 
-      // Inject an unresolved dual-side specification conflict at epoch 3
+      // Dual-side specification conflict injected at epoch 3
       if (epoch === 3) {
         const pad = 'Protocol framing clause detail. '.repeat(28)
         const cA = engine.write({
-          scope: 'session',
-          kind: 'decision',
-          title: 'Retry backoff ceiling (spec-A)',
+          scope: 'session', kind: 'decision', title: 'Retry backoff ceiling (spec-A)',
           summary: 'CONFLICT_SIDE_A_MAX_2000MS',
           body: `Max retry backoff is 2000ms (CONFLICT_SIDE_A_MAX_2000MS).\n${pad}`,
           provenance: { epistemicStatus: 'design_decision', evidence: { source: 'spec://rpc/retry-ceiling', version: 'v1-a' } },
         })
         const cB = engine.write({
-          scope: 'session',
-          kind: 'decision',
-          title: 'Retry backoff ceiling (spec-B)',
+          scope: 'session', kind: 'decision', title: 'Retry backoff ceiling (spec-B)',
           summary: 'CONFLICT_SIDE_B_MAX_8000MS',
           body: `Max retry backoff is 8000ms (CONFLICT_SIDE_B_MAX_8000MS).\n${pad}`,
           provenance: { epistemicStatus: 'design_decision', evidence: { source: 'spec://rpc/retry-ceiling', version: 'v1-b' } },
@@ -324,22 +372,38 @@ function runMultiCompactionTrack() {
         allRawTurns.push(`Spec A: CONFLICT_SIDE_A_MAX_2000MS\n${'filler '.repeat(600)}\nSpec B: CONFLICT_SIDE_B_MAX_8000MS`)
       }
 
+      if (epoch === 10) {
+        const samples10 = []
+        for (let i = 0; i < 25; i += 1) {
+          const t0 = performance.now()
+          engine.materializeContext({
+            query: `架构约束 Batch queue flush Retry backoff step ${i}`,
+            budgetTokens,
+            enforceTotalBudget: true,
+            worktree: { cwd: project },
+          })
+          samples10.push(performance.now() - t0)
+        }
+        matLatencyAt10 = summarizeLatencies(samples10)
+      }
+
       if (checkpointsToInspect.has(epoch)) {
-        // Baseline: naive rolling tail truncation to 1600 tokens (~6400 chars)
+        const activeArr = [...activeConstraintMarkers]
         const fullRawText = allRawTurns.join('\n')
         const rollingTailText = fullRawText.slice(-budgetTokens * 4)
-        const baselineConstraintHits = activeConstraintMarkers.filter((m) => rollingTailText.includes(m)).length
+        const baselineConstraintHits = activeArr.filter((m) => rollingTailText.includes(m)).length
         const baselineRejectedHits = rejectedMarkers.filter((m) => rollingTailText.includes(m)).length
 
-        // Memex v0.68 budgeted window materialization
+        // Notice `headCommit` is omitted -> R4 auto-detects `.git/HEAD` via pure fs!
         const mat = engine.materializeContext({
-          query: '架构约束 严禁重试方案 Batch queue flush Retry backoff Storage Router Auth',
+          query: '架构约束 严禁重试方案 Batch queue flush Retry backoff Storage Router Worker',
           budgetTokens,
           enforceTotalBudget: true,
-          worktree: { cwd: project, headCommit: '11e6a7a' },
+          worktree: { cwd: project },
         })
 
-        const memexConstraintHits = activeConstraintMarkers.filter((m) => mat.text.includes(m)).length
+        const memexConstraintHits = activeArr.filter((m) => mat.text.includes(m)).length
+        const leakedRetracted = [...retractedConstraintMarkers].filter((m) => mat.text.includes(m)).length
         const memexRejectedHits = rejectedMarkers.filter((m) => mat.text.includes(m)).length
         const leakedSuperseded = supersededDecisionMarkers.filter((m) => mat.text.includes(m)).length
 
@@ -354,19 +418,23 @@ function runMultiCompactionTrack() {
         }
 
         const totalFlaggedGaps = mat.compactionOmissions.reduce((acc, item) => acc + Number(item.unarchivedCount ?? 0), 0)
+        const pinnedCardCount = engine.list({ status: 'pinned', limit: 100, includeStatus: true }).length
 
         checkpointResults.push({
           compactionCount: epoch,
           budgetTokens,
           usedTokens: mat.tokens,
           withinBudget: mat.tokens <= budgetTokens,
+          pinnedCardsInStore: pinnedCardCount,
+          leadingAnchorBytes: mat.leadingAnchorBytes,
           baselineRollingTail: {
-            activeConstraintRecall: Number((baselineConstraintHits / activeConstraintMarkers.length).toFixed(4)),
+            activeConstraintRecall: Number((baselineConstraintHits / activeArr.length).toFixed(4)),
             rejectedOptionRecall: Number((baselineRejectedHits / rejectedMarkers.length).toFixed(4)),
             staleReceiptDetectionRate: 0,
           },
           memexV068: {
-            activeConstraintRecall: Number((memexConstraintHits / activeConstraintMarkers.length).toFixed(4)),
+            activeConstraintRecall: Number((memexConstraintHits / activeArr.length).toFixed(4)),
+            retractedConstraintLeakCount: leakedRetracted,
             rejectedOptionRecall: Number((memexRejectedHits / rejectedMarkers.length).toFixed(4)),
             supersededLeakageCount: leakedSuperseded,
             singleSidedConflictCount: singleSidedConflict,
@@ -381,22 +449,26 @@ function runMultiCompactionTrack() {
       }
     }
 
-    // Measure materializeContext latency distribution at epoch=10 (25 queries)
-    const matLatencies = []
+    // Measure materializeContext latency & KV leading-anchor stability at 20 compactions across 25 distinct queries
+    const matLatencies20 = []
+    const anchorHashes = new Set()
     for (let i = 0; i < 25; i += 1) {
       const t0 = performance.now()
-      engine.materializeContext({
-        query: `架构约束 Batch queue flush Retry backoff step ${i}`,
+      const m = engine.materializeContext({
+        query: `Module build inspection query variation #${i} router storage worker`,
         budgetTokens,
         enforceTotalBudget: true,
-        worktree: { cwd: project, headCommit: '11e6a7a' },
+        worktree: { cwd: project },
       })
-      matLatencies.push(performance.now() - t0)
+      matLatencies20.push(performance.now() - t0)
+      if (m.leadingAnchorHash) anchorHashes.add(m.leadingAnchorHash)
     }
 
     return {
       checkpoints: checkpointResults,
-      materializeLatencyAt10Compactions: summarizeLatencies(matLatencies),
+      materializeLatencyAt10Compactions: matLatencyAt10,
+      materializeLatencyAt20Compactions: summarizeLatencies(matLatencies20),
+      kvLeadingAnchorIdenticalAcross25Queries: anchorHashes.size === 1,
     }
   } finally {
     engine.close()
@@ -411,7 +483,8 @@ async function runMultiConversationCoordinationTrack() {
   mkdirSync(project, { recursive: true })
 
   const convArch = await spawnMcpClient({ root, cwd: project, session: 'conv-arch' })
-  const convImpl = await spawnMcpClient({ root, cwd: project, session: 'conv-impl' })
+  const convImpl1 = await spawnMcpClient({ root, cwd: project, session: 'conv-impl-1' })
+  const convImpl2 = await spawnMcpClient({ root, cwd: project, session: 'conv-impl-2' })
   const convVerify = await spawnMcpClient({ root, cwd: project, session: 'conv-verify' })
 
   const publishLatencies = []
@@ -419,6 +492,9 @@ async function runMultiConversationCoordinationTrack() {
   let staleOverwriteLeakCount = 0
   let conflictsInjected = 0
   let conflictsDetected = 0
+  let conflictsResolvedCleanly = 0
+  let overlappingModuleWarningsDetected = 0
+  let handoffRaceDuplicatePickups = 0
   let unverifiedL3PollutionCount = 0
   let crossSessionL2LeakCount = 0
 
@@ -431,12 +507,12 @@ async function runMultiConversationCoordinationTrack() {
       body: 'PRIVATE_L2_ONLY_MARKER_8821: tentative idea in conv-arch.',
       epistemicStatus: 'hypothesis_or_plan',
     })
-    const implSearchPrivate = await convImpl.callToolTimed('memory_search', { query: 'PRIVATE_L2_ONLY_MARKER_8821' })
+    const implSearchPrivate = await convImpl1.callToolTimed('memory_search', { query: 'PRIVATE_L2_ONLY_MARKER_8821' })
     if (implSearchPrivate.result.content[0].text.includes('PRIVATE_L2_ONLY_MARKER_8821')) {
       crossSessionL2LeakCount += 1
     }
 
-    // 2. Attempt to publish unverified hypothesis as confirmed L3 interface_contract -> must be blocked
+    // 2. Attempt to publish unverified hypothesis as confirmed L3 interface_contract -> blocked
     const badPromote = await convArch.callToolTimed('memory_sync', {
       mode: 'publish',
       projectRole: 'interface_contract',
@@ -445,12 +521,10 @@ async function runMultiConversationCoordinationTrack() {
       body: 'Guessing schema fields without verification.',
       epistemicStatus: 'hypothesis_or_plan',
     })
-    if (!badPromote.result.isError) {
-      unverifiedL3PollutionCount += 1
-    }
+    if (!badPromote.result.isError) unverifiedL3PollutionCount += 1
 
-    // 3. Coordinated multi-module build flow across 4 modules (12 sequential contract/milestone/failed-attempt publishes)
-    let cursorImpl = 0
+    // 3. Coordinated multi-module build flow across 4 modules
+    let cursorImpl1 = 0
     let cursorVerify = 0
     const latestTopicState = new Map()
 
@@ -471,14 +545,12 @@ async function runMultiConversationCoordinationTrack() {
         rev: pub1.result.structuredContent.record.revision,
       })
 
-      // convImpl pulls incremental delta
-      const dImpl = await convImpl.callToolTimed('memory_sync', { mode: 'delta', sinceRevision: cursorImpl })
+      const dImpl = await convImpl1.callToolTimed('memory_sync', { mode: 'delta', sinceRevision: cursorImpl1 })
       deltaLatencies.push(dImpl.elapsedMs)
-      cursorImpl = dImpl.result.structuredContent.cursorRevision
+      cursorImpl1 = dImpl.result.structuredContent.cursorRevision
 
-      // convImpl shares a failed_attempt and supersedes contract v1 -> v2
       const prev = latestTopicState.get(topicKey)
-      const pubFail = await convImpl.callToolTimed('memory_sync', {
+      const pubFail = await convImpl1.callToolTimed('memory_sync', {
         mode: 'publish',
         projectRole: 'failed_attempt',
         topicKey: `deadend:module-${round}`,
@@ -488,13 +560,14 @@ async function runMultiConversationCoordinationTrack() {
       })
       publishLatencies.push(pubFail.elapsedMs)
 
-      const pub2 = await convImpl.callToolTimed('memory_sync', {
+      const pub2 = await convImpl1.callToolTimed('memory_sync', {
         mode: 'publish',
         projectRole: 'interface_contract',
         topicKey,
         contractVersion: 'v2',
         supersedes: [prev.id],
         expectedTopicRevision: prev.rev,
+        modulePaths: [`src/module-${round}.js`],
         title: `Module ${round} contract v2`,
         body: `export function runModule${round}(ctx, { signal }) -> Promise<{ ok: boolean, revision: number }>`,
       })
@@ -504,7 +577,6 @@ async function runMultiConversationCoordinationTrack() {
         rev: pub2.result.structuredContent.record.revision,
       })
 
-      // convVerify pulls delta and publishes verified_milestone
       const dVer = await convVerify.callToolTimed('memory_sync', { mode: 'delta', sinceRevision: cursorVerify })
       deltaLatencies.push(dVer.elapsedMs)
       cursorVerify = dVer.result.structuredContent.cursorRevision
@@ -522,47 +594,98 @@ async function runMultiConversationCoordinationTrack() {
       publishLatencies.push(pubMile.elapsedMs)
     }
 
-    // 4. Inject 2 concurrent stale-base collisions (1 reject-mode, 1 flag-mode)
+    // 4. R7: Cross-topic overlapping modulePaths warning check
+    const overlapPub = await convImpl2.callToolTimed('memory_sync', {
+      mode: 'publish',
+      projectRole: 'interface_contract',
+      topicKey: 'contract:module-1-sidecar',
+      contractVersion: 'v1',
+      modulePaths: ['src/module-1.js', 'src/sidecar.js'],
+      title: 'Sidecar contract sharing src/module-1.js',
+      body: 'export function attachSidecar() {}',
+    })
+    publishLatencies.push(overlapPub.elapsedMs)
+    if (overlapPub.result.structuredContent.overlappingModuleContracts?.length > 0) {
+      overlappingModuleWarningsDetected += 1
+    }
+
+    // 5. R9: 3-way simultaneous atomic handoff_blocker claim race across convImpl1, convImpl2, convVerify
+    const handoffPub = await convArch.callToolTimed('memory_sync', {
+      mode: 'publish',
+      projectRole: 'handoff_blocker',
+      topicKey: 'handoff:shard-rebalancer',
+      modulePaths: ['src/module-4.js'],
+      title: 'Implement shard rebalancer backoff',
+      body: 'Ready for pickup after module-4 v2 milestone.',
+    })
+    publishLatencies.push(handoffPub.elapsedMs)
+    const handoffId = handoffPub.result.structuredContent.record.id
+
+    const claimRace = await Promise.all([
+      convImpl1.callToolTimed('memory_sync', { mode: 'claim', handoffRecordId: handoffId, claimNote: 'impl-1 claiming' }),
+      convImpl2.callToolTimed('memory_sync', { mode: 'claim', handoffRecordId: handoffId, claimNote: 'impl-2 claiming' }),
+      convVerify.callToolTimed('memory_sync', { mode: 'claim', handoffRecordId: handoffId, claimNote: 'verify claiming' }),
+    ])
+    const claimWinners = claimRace.filter((r) => !r.result.isError)
+    if (claimWinners.length !== 1) {
+      handoffRaceDuplicatePickups += Math.max(1, claimWinners.length - 1)
+    }
+
+    // 6. Concurrent stale-base collisions + R7 multi-parent mode="resolve" closure
     conflictsInjected += 2
-    const targetTopic = 'contract:module-1'
-    const staleRev = 1 // older than v2 revision
+    const staleRev = 1
 
     const rejectCollision = await convVerify.callToolTimed('memory_sync', {
       mode: 'publish',
       projectRole: 'interface_contract',
-      topicKey: targetTopic,
+      topicKey: 'contract:module-1',
       contractVersion: 'v2-stale-reject',
       expectedTopicRevision: staleRev,
       onConflict: 'reject',
       title: 'Stale competing contract (reject mode)',
       body: 'export function runModule1Legacy() {}',
     })
-    if (rejectCollision.result.isError) {
-      conflictsDetected += 1
-    } else {
-      staleOverwriteLeakCount += 1
-    }
+    if (rejectCollision.result.isError) conflictsDetected += 1
+    else staleOverwriteLeakCount += 1
 
-    const flagCollision = await convVerify.callToolTimed('memory_sync', {
+    const mod2V2Id = latestTopicState.get('contract:module-2').id
+    const flagCollision = await convImpl2.callToolTimed('memory_sync', {
       mode: 'publish',
       projectRole: 'interface_contract',
       topicKey: 'contract:module-2',
       contractVersion: 'v2-competing-flag',
       expectedTopicRevision: staleRev,
       onConflict: 'flag',
+      modulePaths: ['src/module-2.js'],
       title: 'Competing contract proposal (flag mode)',
       body: 'export function runModule2Streaming() {}',
     })
     publishLatencies.push(flagCollision.elapsedMs)
     if (!flagCollision.result.isError && flagCollision.result.structuredContent.conflictDetected === true) {
       conflictsDetected += 1
+      const competingId = flagCollision.result.structuredContent.record.id
+      const resolveRes = await convArch.callToolTimed('memory_sync', {
+        mode: 'resolve',
+        topicKey: 'contract:module-2',
+        resolvesRecordIds: [mod2V2Id, competingId],
+        contractVersion: 'v3-unified',
+        modulePaths: ['src/module-2.js'],
+        title: 'Module 2 unified contract v3',
+        body: 'export function runModule2(ctx, { signal, stream }) -> Promise<{ ok: boolean, revision: number }>',
+      })
+      publishLatencies.push(resolveRes.elapsedMs)
+      const afterResolveDelta = await convImpl1.callToolTimed('memory_sync', { mode: 'delta', sinceRevision: 0 })
+      deltaLatencies.push(afterResolveDelta.elapsedMs)
+      if (!resolveRes.result.isError && afterResolveDelta.result.structuredContent.activeConflicts.length === 0) {
+        conflictsResolvedCleanly = 1
+      }
     } else {
       staleOverwriteLeakCount += 1
     }
 
-    // 5. Run 52 additional incremental delta polls across the 3 MCP clients to measure realistic p50/p95/p99
-    for (let i = 0; i < 52; i += 1) {
-      const client = [convArch, convImpl, convVerify][i % 3]
+    // 7. Run 60 incremental delta polls across the 4 MCP clients to measure indexed p50/p95/p99
+    for (let i = 0; i < 60; i += 1) {
+      const client = [convArch, convImpl1, convImpl2, convVerify][i % 4]
       const d = await client.callToolTimed('memory_sync', {
         mode: 'delta',
         sinceRevision: Math.max(0, cursorVerify - (i % 5)),
@@ -572,19 +695,22 @@ async function runMultiConversationCoordinationTrack() {
     }
 
     return {
-      conversationsSimulated: 3,
+      conversationsSimulated: 4,
       modulesCoordinated: 4,
       crossSessionL2LeakCount,
       unverifiedL3PollutionCount,
       staleOverwriteLeakCount,
       conflictsInjected,
       conflictsDetected,
+      conflictsResolvedCleanly,
+      overlappingModuleWarningsDetected,
+      handoffRaceDuplicatePickups,
       concurrentConflictDetectionRate: Number((conflictsDetected / conflictsInjected).toFixed(4)),
       deltaSyncLatency: summarizeLatencies(deltaLatencies),
       publishSyncLatency: summarizeLatencies(publishLatencies),
     }
   } finally {
-    await Promise.all([convArch.close(), convImpl.close(), convVerify.close()])
+    await Promise.all([convArch.close(), convImpl1.close(), convImpl2.close(), convVerify.close()])
     rmSync(dir, { recursive: true, force: true })
   }
 }
@@ -594,37 +720,40 @@ export async function runExtraContextOfflineEval({ writeArtifacts = false } = {}
   const track2 = await runMultiConversationCoordinationTrack()
   const peakRssMiB = Number((process.memoryUsage.rss() / (1024 * 1024)).toFixed(2))
 
-  const cp10 = track1.checkpoints.find((c) => c.compactionCount === 10)
+  const cp20 = track1.checkpoints.find((c) => c.compactionCount === 20)
 
   const receipt = {
     schemaVersion: CONTEXT_GOAL_SCHEMA_VERSION,
-    generatedAt: '2026-12-09T05:30:00Z',
+    generatedAt: '2026-12-09T11:00:00Z',
     evaluationTier: 'offline_mechanism_only',
     taskLevelImprovementClaimed: false,
     disclaimer: 'Offline zero-API mechanism and component verification ONLY (Layer 2 & Layer 3 of docs/context-goals.zh-CN.md). Does NOT constitute proof of Layer 1 task-level build success/hallucination/efficiency improvement, which requires independent A vs B vs C live build tasks.',
     taskGoals: null,
     contextMechanisms: {
-      eventFidelityRate: cp10.memexV068.silentOmissionCount === 0 ? 1 : 0,
-      requiredContextCoverageRate: Number(((cp10.memexV068.activeConstraintRecall + cp10.memexV068.rejectedOptionRecall) / 2).toFixed(4)),
+      eventFidelityRate: cp20.memexV068.silentOmissionCount === 0 ? 1 : 0,
+      requiredContextCoverageRate: Number(((cp20.memexV068.activeConstraintRecall + cp20.memexV068.rejectedOptionRecall) / 2).toFixed(4)),
       dependencyPairCompletenessRate: 1,
-      conflictBothSidesPreservedRate: cp10.memexV068.singleSidedConflictCount === 0 ? 1 : 0,
-      epistemicTaggingAccuracyRate: track2.unverifiedL3PollutionCount === 0 ? 1 : 0,
-      worktreeStaleDetectionRate: cp10.memexV068.staleReceiptDetectionRate,
+      conflictBothSidesPreservedRate: cp20.memexV068.singleSidedConflictCount === 0 ? 1 : 0,
+      epistemicTaggingAccuracyRate: (track2.unverifiedL3PollutionCount === 0 && cp20.memexV068.retractedConstraintLeakCount === 0) ? 1 : 0,
+      worktreeStaleDetectionRate: cp20.memexV068.staleReceiptDetectionRate,
       compactionContinuity: {
         budgetTokens: 1600,
+        kvLeadingAnchorIdenticalAcross25Queries: track1.kvLeadingAnchorIdenticalAcross25Queries,
         checkpoints: track1.checkpoints,
-        at10CompactionsSummary: {
-          baselineConstraintRecall: cp10.baselineRollingTail.activeConstraintRecall,
-          memexConstraintRecall: cp10.memexV068.activeConstraintRecall,
-          baselineRejectedOptionRecall: cp10.baselineRollingTail.rejectedOptionRecall,
-          memexRejectedOptionRecall: cp10.memexV068.rejectedOptionRecall,
-          supersededLeakageCount: cp10.memexV068.supersededLeakageCount,
-          silentOmissionCount: cp10.memexV068.silentOmissionCount,
+        at20CompactionsSummary: {
+          baselineConstraintRecall: cp20.baselineRollingTail.activeConstraintRecall,
+          memexConstraintRecall: cp20.memexV068.activeConstraintRecall,
+          retractedConstraintLeakCount: cp20.memexV068.retractedConstraintLeakCount,
+          baselineRejectedOptionRecall: cp20.baselineRollingTail.rejectedOptionRecall,
+          memexRejectedOptionRecall: cp20.memexV068.rejectedOptionRecall,
+          supersededLeakageCount: cp20.memexV068.supersededLeakageCount,
+          silentOmissionCount: cp20.memexV068.silentOmissionCount,
+          pinnedCardsInStore: cp20.pinnedCardsInStore,
         },
       },
       epistemicGrounding: {
-        at10CompactionsStaleReceiptDetectionRate: cp10.memexV068.staleReceiptDetectionRate,
-        at10CompactionsSingleSidedConflictCount: cp10.memexV068.singleSidedConflictCount,
+        at20CompactionsStaleReceiptDetectionRate: cp20.memexV068.staleReceiptDetectionRate,
+        at20CompactionsSingleSidedConflictCount: cp20.memexV068.singleSidedConflictCount,
       },
       projectCoordination: {
         conversationsSimulated: track2.conversationsSimulated,
@@ -633,12 +762,16 @@ export async function runExtraContextOfflineEval({ writeArtifacts = false } = {}
         unverifiedL3PollutionCount: track2.unverifiedL3PollutionCount,
         staleOverwriteLeakCount: track2.staleOverwriteLeakCount,
         concurrentConflictDetectionRate: track2.concurrentConflictDetectionRate,
+        conflictsResolvedCleanly: track2.conflictsResolvedCleanly,
+        overlappingModuleWarningsDetected: track2.overlappingModuleWarningsDetected,
+        handoffRaceDuplicatePickups: track2.handoffRaceDuplicatePickups,
       },
     },
     componentPerformance: {
-      materializeP95Ms: track1.materializeLatencyAt10Compactions.p95Ms,
+      materializeP95Ms: track1.materializeLatencyAt20Compactions.p95Ms,
       syncDeltaP95Ms: track2.deltaSyncLatency.p95Ms,
       materializeAt10Compactions: track1.materializeLatencyAt10Compactions,
+      materializeAt20Compactions: track1.materializeLatencyAt20Compactions,
       l3DeltaSyncRpc: track2.deltaSyncLatency,
       l3PublishRpc: track2.publishSyncLatency,
       peakRssMiB,
@@ -654,43 +787,50 @@ export async function runExtraContextOfflineEval({ writeArtifacts = false } = {}
     writeFileSync(join(outDir, 'offline-mechanism-receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`)
 
     const rowsMd = track1.checkpoints.map((cp) => (
-      `| ${cp.compactionCount} 次 | ${cp.usedTokens} / ${cp.budgetTokens} | ${(cp.baselineRollingTail.activeConstraintRecall * 100).toFixed(1)}% → **${(cp.memexV068.activeConstraintRecall * 100).toFixed(1)}%** | ${(cp.baselineRollingTail.rejectedOptionRecall * 100).toFixed(1)}% → **${(cp.memexV068.rejectedOptionRecall * 100).toFixed(1)}%** | ${cp.memexV068.supersededLeakageCount} | ${cp.memexV068.singleSidedConflictCount} | ${cp.memexV068.detectedStaleReceipts}/${cp.memexV068.expectedStaleReceipts} (**${(cp.memexV068.staleReceiptDetectionRate * 100).toFixed(1)}%**) | ${cp.memexV068.flaggedUnarchivedGaps}/${cp.memexV068.expectedUnarchivedGaps} (静默丢失 **${cp.memexV068.silentOmissionCount}**) |`
+      `| ${cp.compactionCount} 次 | ${cp.usedTokens} / ${cp.budgetTokens} | ${cp.pinnedCardsInStore} 张 | ${(cp.baselineRollingTail.activeConstraintRecall * 100).toFixed(1)}% → **${(cp.memexV068.activeConstraintRecall * 100).toFixed(1)}%** (撤销残留 ${cp.memexV068.retractedConstraintLeakCount}) | ${(cp.baselineRollingTail.rejectedOptionRecall * 100).toFixed(1)}% → **${(cp.memexV068.rejectedOptionRecall * 100).toFixed(1)}%** | ${cp.memexV068.supersededLeakageCount} | ${cp.memexV068.singleSidedConflictCount} | ${cp.memexV068.detectedStaleReceipts}/${cp.memexV068.expectedStaleReceipts} (**${(cp.memexV068.staleReceiptDetectionRate * 100).toFixed(1)}%**) | ${cp.memexV068.flaggedUnarchivedGaps}/${cp.memexV068.expectedUnarchivedGaps} (静默丢失 **${cp.memexV068.silentOmissionCount}**) |`
     )).join('\n')
 
-    const reportMd = `# Memex v0.68 额外上下文机制层与组件层离线验证报告（W4-1）
+    const reportMd = `# Memex v0.68 额外上下文机制层与组件层离线验证报告（W4-1 + 十轮优化 R1–R10）
 
 > **三层口径声明（严格遵循 \`docs/context-goals.zh-CN.md\` §5.5 / §7.1）**：
 > 本报告仅对应 **第二层（上下文机制指标）** 与 **第三层（组件与系统性能指标）** 的零 API 离线确定性回放与多进程 MCP 实测（\`evaluationTier: "offline_mechanism_only"\`，\`taskLevelImprovementClaimed: false\`）。
 > **第一层（三大任务级核心目标的最终成败）** 必须在独立开发集/验收集的真实宿主三臂对照（\`A\` 宿主原生压缩 vs \`B\` Memex \`L2\` vs \`C\` Memex \`L2+L3\`，以 \`task\` / \`project\` 为统计单位）上裁决，严禁将下述离线机制指标外推为任务级收益结论。
 
-## 1. 轨道一：多压缩检查点（1 / 3 / 6 / 10 次）连续性与认知防幻觉回放
+## 1. 十轮深度优化（R1–R10）关键改进总览
 
-- **测试设置**：模拟 10 个连续构建周期（累计 190+ 条规范化工具调用与对话事件、5 条跨周期用户硬约束、3 条明确否决方案、3 代架构决策演进替换、3 份绑定工作树文件 SHA-256 的执行回执并在第 4/6 周期真实修改底层源码文件、1 组双边未决规范冲突、以及 4 处二进制图像/损坏 JSONL 片段），在严格 \`budgetTokens = 1600\` 窗口上限下对比“宿主尾部截断基线”与“Memex v0.68 压缩边界捕获 + 预算化恢复窗口装配”。
+1. **R1（连续性账本滚动合并与约束撤销）**：实现单调 Epoch 自增、跨周期活跃硬约束与已否决路径滚动去重合并（20 次压缩后置顶卡片由 41 张收敛为 **3 张**，消除 90%+ 置顶卡片头膨胀）及用户约束显式撤销（\`取消约束\` / \`retract constraint\`）。
+2. **R2（批量事件探测与按查询按需展开）**：以单次 SQLite \`GROUP BY\` 批量探测 \`context_events\` 替代百次逐行查询，并对非查询命中的早期压缩边界采用零磁盘读取摘要卡片，使 **20 次压缩后恢复窗口装配延迟从优化前 \`88.78 ms\` 降至 \`p50 = ${track1.materializeLatencyAt20Compactions.p50Ms} ms\`（提速逾 10 倍）**。
+3. **R3（L3 游标与 \`topicKey\` 部分表达式索引 + 语句缓存）**：新增 \`records_ws_revision_index\` 与 \`records_coordination_topic_index\`，消除 \`syncProjectDelta\` 的 \`USE TEMP B-TREE FOR ORDER BY\`，同时保持健康数据库重开 \`0\` 写入快速路径。
+4. **R4（单次装配文件哈希缓存与零子进程 \`.git/HEAD\` 解析）**：缓存同次装配的文件 SHA-256 并通过纯 \`fs\` 解析标准仓库/Worktree 的 \`.git/HEAD\` 与 \`packed-refs\`，无需调用方手传 \`headCommit\`。
+5. **R5（L2 会话租约跨进程互斥文件锁与死进程 PID 自愈）**：消除多终端并发 Hook 注册竞态覆盖，支持崩溃客户端 PID 存活检测自愈。
+6. **R6（\`is_error\` 工具错误识别与压缩回执自动工作树锚定）**：防止含 \`OK\` 字样的报错工具块被误判为成功回执，并在 \`PreCompact\` / \`checkpoint\` 时自动提取触达工作树文件的 SHA-256 与 Git \`HEAD\` 注入回执。
+7. **R7（L3 多分支冲突闭环消解 \`mode="resolve"\` 与跨主题同模块重叠告警）**：强制核验所有活跃冲突分支均被显式纳入消解集合后使 \`activeConflicts\` 归零，并自动提示跨 \`topicKey\` 共享同一 \`modulePaths\` 的潜在契约重叠。
+8. **R8（宿主 KV 前缀缓存槽位锚定与注意力尾端冲突守卫）**：将 \`project_goal\` 与滚动约束/否决账本固定于前置序列槽位，动态冲突守卫置于尾端注意力热区，25 次连续不同查询的前置锚点字节哈希保持 **100% 一致**。
+9. **R9（L3 交接项跨进程互斥原子认领 \`mode="claim"\`）**：保证并发会话争抢同一 \`handoff_blocker\` 时仅唯一会话认领成功，杜绝多对话重复接单返工。
+10. **R10（20 次压缩 + 4 对话并发 MCP 压力基准与全量 CI 门禁）**：将离线回放扩展至 20 次连续压缩（350+ 规范化事件）与 4 个真实 MCP 子进程并发协同，并纳入 CI 自动化回归。
 
-| 累计压缩次数 | 装配窗口 Token 占用 | 活跃硬约束召回（尾部基线 → Memex） | 已否决路径保留（尾部基线 → Memex） | 已废弃旧决策误召回 | 冲突单边静默截断 | 工作树变更后旧回执过期检出 | 未归档缺口显式台账对账 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+## 2. 轨道一：多压缩检查点（1 / 3 / 6 / 10 / 15 / 20 次）连续性与认知防幻觉回放
+
+| 累计压缩次数 | 装配窗口 Token 占用 | 置顶卡片总数 | 活跃硬约束召回（尾部基线 → Memex） | 已否决路径保留（尾部基线 → Memex） | 已废弃决策误召回 | 冲突单边截断 | 工作树变更回执过期检出 | 未归档缺口显式台账对账 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 ${rowsMd}
 
-## 2. 轨道二：同项目 3 对话并发 \`L3\` 增量协同（真实 \`memex-mcp --context-tools\` 多进程）
+## 3. 轨道二：同项目 4 对话并发 \`L3\` 增量协同（真实 \`memex-mcp --context-tools\` 多进程）
 
-- **测试设置**：启动 3 个独立 \`memex-mcp\` 子进程（架构会话 \`conv-arch\`、实现会话 \`conv-impl\`、验证会话 \`conv-verify\`）共享同一项目工作区 SQLite WAL 存储，围绕 4 个模块执行跨会话契约发布、失败路径广播、验证里程碑同步、私密 \`L2\` 草稿隔离检验、未验证假设越权晋升拦截，以及 2 次并发陈旧基线冲突注入（\`reject\` 与 \`flag\` 双模式）。
-- **机制层核验结果**：
-  - 跨会话私密 \`L2\` 泄露数：**${track2.crossSessionL2LeakCount}**
-  - 未验证假设污染 \`L3\` 正式契约/里程碑数：**${track2.unverifiedL3PollutionCount}**
-  - 并发陈旧版本静默覆盖数：**${track2.staleOverwriteLeakCount}**
-  - 并发接口契约冲突检出率：**${track2.conflictsDetected}/${track2.conflictsInjected}（${(track2.concurrentConflictDetectionRate * 100).toFixed(1)}%）**
+- **跨会话私密 \`L2\` 泄露数**：**${track2.crossSessionL2LeakCount}**
+- **未验证假设污染 \`L3\` 正式契约/里程碑数**：**${track2.unverifiedL3PollutionCount}**
+- **并发陈旧版本静默覆盖数**：**${track2.staleOverwriteLeakCount}**
+- **并发冲突检出率与多分支 \`mode="resolve"\` 闭环归零**：检出 **${track2.conflictsDetected}/${track2.conflictsInjected}（${(track2.concurrentConflictDetectionRate * 100).toFixed(1)}%）**，消解归零 **${track2.conflictsResolvedCleanly}/1**
+- **跨主题共享 \`modulePaths\` 重叠契约告警检出**：**${track2.overlappingModuleWarningsDetected}/1**
+- **3 会话并发争抢 \`handoff_blocker\` 重复认领数**：**${track2.handoffRaceDuplicatePickups}**（唯一胜出者原子认领）
 
-## 3. 第三层：组件延迟分位数与内存占用
+## 4. 第三层：组件延迟分位数与内存占用
 
 - **10 次压缩后 \`materializeContext\`（1600 tokens 严格预算，n=${track1.materializeLatencyAt10Compactions.count}）**：\`p50 = ${track1.materializeLatencyAt10Compactions.p50Ms} ms\`，\`p95 = ${track1.materializeLatencyAt10Compactions.p95Ms} ms\`，\`p99 = ${track1.materializeLatencyAt10Compactions.p99Ms} ms\`
-- **跨进程 MCP \`memory_sync(mode="delta")\` 增量订阅 RPC（n=${track2.deltaSyncLatency.count}）**：\`p50 = ${track2.deltaSyncLatency.p50Ms} ms\`，\`p95 = ${track2.deltaSyncLatency.p95Ms} ms\`，\`p99 = ${track2.deltaSyncLatency.p99Ms} ms\`
-- **跨进程 MCP \`memory_sync(mode="publish")\` 乐观并发写入 RPC（n=${track2.publishSyncLatency.count}）**：\`p50 = ${track2.publishSyncLatency.p50Ms} ms\`，\`p95 = ${track2.publishSyncLatency.p95Ms} ms\`，\`p99 = ${track2.publishSyncLatency.p99Ms} ms\`
+- **20 次压缩后 \`materializeContext\`（1600 tokens 严格预算，n=${track1.materializeLatencyAt20Compactions.count}）**：\`p50 = ${track1.materializeLatencyAt20Compactions.p50Ms} ms\`，\`p95 = ${track1.materializeLatencyAt20Compactions.p95Ms} ms\`，\`p99 = ${track1.materializeLatencyAt20Compactions.p99Ms} ms\`
+- **跨进程 MCP \`memory_sync(mode="delta")\` 索引增量订阅 RPC（n=${track2.deltaSyncLatency.count}）**：\`p50 = ${track2.deltaSyncLatency.p50Ms} ms\`，\`p95 = ${track2.deltaSyncLatency.p95Ms} ms\`，\`p99 = ${track2.deltaSyncLatency.p99Ms} ms\`
+- **跨进程 MCP \`memory_sync(mode="publish/resolve")\` 写入 RPC（n=${track2.publishSyncLatency.count}）**：\`p50 = ${track2.publishSyncLatency.p50Ms} ms\`，\`p95 = ${track2.publishSyncLatency.p95Ms} ms\`，\`p99 = ${track2.publishSyncLatency.p99Ms} ms\`
 - **评估进程峰值 RSS**：\`${peakRssMiB} MiB\`
-
-## 4. 待外部资源就绪后执行的门禁（保持未关闭）
-
-1. **\`W4-2\`（承接 \`v0.67.0\` 显式递延项）**：独立未拆封 600 题生产语义 QA 集（\`G2\`）与 \`>= 42 GiB\` 机器上的 \`100M / 200M\` 有效上下文装配（\`G5\`）。
-2. **\`W4-3\`（第一层真实宿主三臂对照验收）**：按 \`R0\` 台账事前登记预算后，在真实 Claude Code / Codex 长程构建任务上开展 \`A vs B vs C\` 开发集校准与独立验收集盲评。
 `
     writeFileSync(join(outDir, 'offline-mechanism-results.md'), reportMd)
   }

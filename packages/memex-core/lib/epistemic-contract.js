@@ -31,6 +31,65 @@ function sha256Buffer(buf) {
 }
 
 /**
+ * Resolve the current Git HEAD commit SHA for `cwd` using pure filesystem reads
+ * (zero `git` subprocess spawn; supports standard `.git/` directories, worktree
+ * `.git` gitdir files, loose refs, and `packed-refs`). Returns `null` if `cwd`
+ * is not inside a Git repository.
+ */
+export function resolveGitHeadCommitSync(cwd) {
+  if (typeof cwd !== 'string' || !cwd.trim()) return null
+  let cur = resolve(cwd)
+  for (let depth = 0; depth < 16; depth += 1) {
+    const dotGit = resolve(cur, '.git')
+    if (existsSync(dotGit)) {
+      try {
+        let gitDir = dotGit
+        const st = statSync(dotGit)
+        if (st.isFile()) {
+          const ptr = readFileSync(dotGit, 'utf8').trim()
+          const m = ptr.match(/^gitdir:\s*(.+)$/i)
+          if (!m) return null
+          gitDir = resolve(cur, m[1].trim())
+        }
+        const headRaw = readFileSync(resolve(gitDir, 'HEAD'), 'utf8').trim()
+        if (/^[0-9a-f]{40}$/i.test(headRaw)) return headRaw.toLowerCase()
+        const refMatch = headRaw.match(/^ref:\s*(.+)$/i)
+        if (!refMatch) return null
+        const refName = refMatch[1].trim()
+        // Check gitDir and optional commondir (for linked git worktrees)
+        const candidateDirs = [gitDir]
+        const commonDirPath = resolve(gitDir, 'commondir')
+        if (existsSync(commonDirPath)) {
+          candidateDirs.push(resolve(gitDir, readFileSync(commonDirPath, 'utf8').trim()))
+        }
+        for (const baseDir of candidateDirs) {
+          const looseRef = resolve(baseDir, refName)
+          if (existsSync(looseRef) && statSync(looseRef).isFile()) {
+            const sha = readFileSync(looseRef, 'utf8').trim()
+            if (/^[0-9a-f]{40}$/i.test(sha)) return sha.toLowerCase()
+          }
+          const packed = resolve(baseDir, 'packed-refs')
+          if (existsSync(packed) && statSync(packed).isFile()) {
+            for (const line of readFileSync(packed, 'utf8').split('\n')) {
+              if (!line || line.startsWith('#') || line.startsWith('^')) continue
+              const [sha, name] = line.trim().split(/\s+/)
+              if (name === refName && /^[0-9a-f]{40}$/i.test(sha)) return sha.toLowerCase()
+            }
+          }
+        }
+        return null
+      } catch {
+        return null
+      }
+    }
+    const parent = resolve(cur, '..')
+    if (parent === cur) break
+    cur = parent
+  }
+  return null
+}
+
+/**
  * Validate and normalize `provenance.epistemicStatus` and `provenance.receipt`
  * when writing a record. Rejects forged `verified_receipt` claims that lack a
  * concrete execution or artifact anchor.
@@ -118,13 +177,22 @@ export function evaluateWorktreeFreshness(record, worktree = {}) {
         continue
       }
       checkedAnyDigest = true
-      if (!existsSync(target) || !statSync(target).isFile()) {
+      const cache = worktree.digestCache instanceof Map ? worktree.digestCache : null
+      let entry = cache ? cache.get(target) : undefined
+      if (entry === undefined) {
+        if (!existsSync(target) || !statSync(target).isFile()) {
+          entry = { missing: true, actualSha: null }
+        } else {
+          entry = { missing: false, actualSha: sha256Buffer(readFileSync(target)) }
+        }
+        if (cache) cache.set(target, entry)
+      }
+      if (entry.missing) {
         changedFiles.push({ path: relPath, reason: 'missing' })
         continue
       }
-      const actualSha = sha256Buffer(readFileSync(target))
-      if (actualSha !== expectedSha.toLowerCase()) {
-        changedFiles.push({ path: relPath, reason: 'content_modified', expectedSha, actualSha })
+      if (entry.actualSha !== expectedSha.toLowerCase()) {
+        changedFiles.push({ path: relPath, reason: 'content_modified', expectedSha, actualSha: entry.actualSha })
       }
     }
     if (changedFiles.length > 0) {
@@ -136,9 +204,10 @@ export function evaluateWorktreeFreshness(record, worktree = {}) {
     }
   }
 
-  const headCommit = typeof worktree.headCommit === 'string' && worktree.headCommit.trim()
-    ? worktree.headCommit.trim().toLowerCase()
-    : null
+  const resolvedHead = (typeof worktree.headCommit === 'string' && worktree.headCommit.trim())
+    ? worktree.headCommit.trim()
+    : (worktree.autoDetectGitHead !== false && cwd ? resolveGitHeadCommitSync(cwd) : null)
+  const headCommit = resolvedHead ? resolvedHead.toLowerCase() : null
   const recCommit = typeof receipt.gitCommit === 'string' && receipt.gitCommit.trim()
     ? receipt.gitCommit.trim().toLowerCase()
     : null
@@ -151,7 +220,7 @@ export function evaluateWorktreeFreshness(record, worktree = {}) {
         state: 'needs_reverification_at_head',
         reason: 'head_commit_advanced',
         recordedCommit: receipt.gitCommit,
-        currentHead: worktree.headCommit,
+        currentHead: resolvedHead,
         changedFiles: [],
       }
     }

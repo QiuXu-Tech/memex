@@ -11,6 +11,8 @@
  *
  * @module @qiuxu/memex-core/project-coordination
  */
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { containsSensitive } from '../index.js'
 import { EPISTEMIC_STATUSES, normalizeEpistemicProvenance } from './epistemic-contract.js'
 
@@ -103,16 +105,31 @@ export function validateProjectCoordinationInput({
 /**
  * Find active (non-superseded) L3 records sharing the same `coordination.topicKey`.
  */
+const COORD_STMT_CACHE = new WeakMap()
+
+function cachedStmt(db, sql) {
+  let map = COORD_STMT_CACHE.get(db)
+  if (!map) {
+    map = new Map()
+    COORD_STMT_CACHE.set(db, map)
+  }
+  let stmt = map.get(sql)
+  if (!stmt) {
+    stmt = db.prepare(sql)
+    map.set(sql, stmt)
+  }
+  return stmt
+}
+
 export function findActiveTopicRecords(store, { workspaceKey, topicKey }) {
   if (!topicKey) return []
   const db = store.database()
-  const rows = db.prepare(`
+  const rows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
       AND status != 'superseded'
-      AND json_valid(provenance_json)
-      AND json_extract(provenance_json, '$.coordination.topicKey') = ?
+      AND (CASE WHEN json_valid(provenance_json) THEN json_extract(provenance_json, '$.coordination.topicKey') ELSE NULL END) = ?
     ORDER BY revision ASC
   `).all(workspaceKey, topicKey)
   return rows.map((row) => store.cardFromRow(row))
@@ -265,11 +282,105 @@ export function writeProjectSharedRecord(engine, {
     },
   })
 
+  // R7: Detect cross-topic overlapping modulePaths on active interface_contracts
+  const overlappingModuleContracts = []
+  if (validated.projectRole === 'interface_contract' && validated.modulePaths.length > 0) {
+    const myPathSet = new Set(validated.modulePaths)
+    const db = engine.store.database()
+    const otherContracts = cachedStmt(db, `
+      SELECT * FROM records
+      WHERE workspace_key = ?
+        AND scope = 'workspace'
+        AND status != 'superseded'
+        AND id != ?
+        AND json_valid(provenance_json)
+        AND json_extract(provenance_json, '$.coordination.projectRole') = 'interface_contract'
+      ORDER BY revision DESC
+      LIMIT 128
+    `).all(engine.workspaceKey, card.id)
+    for (const row of otherContracts) {
+      const otherCard = engine.store.cardFromRow(row)
+      const otherTopic = otherCard.provenance?.coordination?.topicKey
+      if (otherTopic && otherTopic === validated.topicKey) continue
+      const otherPaths = otherCard.provenance?.coordination?.modulePaths
+      if (!Array.isArray(otherPaths)) continue
+      const sharedPaths = otherPaths.filter((mp) => myPathSet.has(mp))
+      if (sharedPaths.length > 0) {
+        overlappingModuleContracts.push({
+          id: otherCard.id,
+          topicKey: otherTopic ?? null,
+          title: otherCard.title,
+          sharedPaths,
+        })
+      }
+    }
+  }
+
   return {
     record: card,
     supersededIds: actuallySuperseded,
     conflictDetected: conflictPeerIds.length > 0,
     conflictPeerIds,
+    overlappingModuleContracts,
+  }
+}
+
+/**
+ * Explicitly resolve a multi-branch L3 topic conflict (`v2a + v2b -> v3`).
+ * Verifies that `resolvesRecordIds` covers ALL currently active records on
+ * `topicKey` so no concurrent branch is silently left behind, marks all parent
+ * branches `superseded`, and publishes the reconciled specification cleanly.
+ */
+export function resolveProjectConflict(engine, {
+  topicKey,
+  resolvesRecordIds,
+  projectRole = 'interface_contract',
+  contractVersion,
+  modulePaths,
+  title,
+  summary,
+  useWhen,
+  body,
+  epistemicStatus,
+  receipt,
+} = {}) {
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
+  }
+  if (typeof topicKey !== 'string' || !topicKey.trim()) {
+    throw new TypeError('memory: resolveProjectConflict requires a non-empty topicKey')
+  }
+  const resolvedSet = new Set(Array.isArray(resolvesRecordIds) ? resolvesRecordIds.map(String).filter(Boolean) : [])
+  const activePeers = findActiveTopicRecords(engine.store, { workspaceKey: engine.workspaceKey, topicKey: topicKey.trim() })
+  if (activePeers.length === 0) {
+    throw new Error(`memory: no active L3 records found on topic "${topicKey}" to resolve`)
+  }
+  const missingPeers = activePeers.filter((p) => !resolvedSet.has(p.id)).map((p) => p.id)
+  if (missingPeers.length > 0) {
+    const err = new Error(`memory: incomplete conflict resolution on topic "${topicKey}"; missing active competing record(s): ${missingPeers.join(', ')}`)
+    err.code = 'MEMEX_INCOMPLETE_CONFLICT_RESOLUTION'
+    err.missingRecordIds = missingPeers
+    throw err
+  }
+  const maxPeerRevision = activePeers.reduce((m, r) => Math.max(m, Number(r.revision ?? 0)), 0)
+  const published = writeProjectSharedRecord(engine, {
+    projectRole,
+    topicKey: topicKey.trim(),
+    contractVersion,
+    modulePaths,
+    title,
+    summary,
+    useWhen,
+    body,
+    epistemicStatus,
+    receipt,
+    supersedes: activePeers.map((p) => p.id),
+    expectedTopicRevision: maxPeerRevision,
+    onConflict: 'reject',
+  })
+  return {
+    ...published,
+    resolvedRecordIds: activePeers.map((p) => p.id),
   }
 }
 
@@ -330,7 +441,7 @@ export function syncProjectDelta(store, {
     throw new TypeError('memory: sinceRevision must be a non-negative integer')
   }
   const db = store.database()
-  const maxRow = db.prepare(`
+  const maxRow = cachedStmt(db, `
     SELECT COALESCE(MAX(revision), 0) AS maxRev
     FROM records
     WHERE workspace_key = ? AND scope = 'workspace'
@@ -338,7 +449,7 @@ export function syncProjectDelta(store, {
   const cursorRevision = Number(maxRow?.maxRev ?? 0)
 
   const clampedLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)))
-  const rawRows = db.prepare(`
+  const rawRows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
@@ -386,7 +497,7 @@ export function syncProjectDelta(store, {
   }
 
   // Also scan any currently unresolved active conflicts across L3 even if one side preceded sinceRevision
-  const conflictRows = db.prepare(`
+  const conflictRows = cachedStmt(db, `
     SELECT * FROM records
     WHERE workspace_key = ?
       AND scope = 'workspace'
@@ -407,6 +518,10 @@ export function syncProjectDelta(store, {
     activeConflictsMap.set(tKey, entry)
   }
 
+  const unclaimedHandoffs = byRole.handoff_blocker.filter(
+    (card) => card.status === 'open' && !card.provenance?.coordination?.claimedBySession,
+  )
+
   return {
     workspaceKey,
     sinceRevision,
@@ -416,7 +531,106 @@ export function syncProjectDelta(store, {
     changesCount: changes.length,
     changes,
     byRole,
+    unclaimedHandoffs,
     supersededIds,
     activeConflicts: [...activeConflictsMap.values()],
   }
 }
+
+const CLAIM_SLEEP = new Int32Array(new SharedArrayBuffer(4))
+
+function withWorkspaceClaimLock(root, workspaceKey, fn) {
+  const dir = join(root, 'sessions', String(workspaceKey))
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const lockPath = join(dir, 'l3-handoff-claim.lock')
+  const deadline = Date.now() + 3000
+  let fd = null
+  while (fd === null) {
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+      writeFileSync(fd, `${process.pid}\n`)
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err
+      try {
+        if (Date.now() - statSync(lockPath).mtimeMs > 5000) {
+          rmSync(lockPath, { force: true })
+          continue
+        }
+      } catch {}
+      if (Date.now() >= deadline) {
+        rmSync(lockPath, { force: true })
+        continue
+      }
+      Atomics.wait(CLAIM_SLEEP, 0, 0, 4)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    try { closeSync(fd) } catch {}
+    rmSync(lockPath, { force: true })
+  }
+}
+
+/**
+ * Atomically claim an open `L3` `handoff_blocker` for `engine.sessionId` so
+ * parallel conversations never duplicate work on the same handoff task (R9).
+ */
+export function claimProjectHandoff(engine, {
+  handoffRecordId,
+  claimNote,
+} = {}) {
+  if (!engine?.scopes?.includes('workspace')) {
+    throw new Error('memory: L3 (workspace scope) is not enabled on this engine')
+  }
+  if (typeof handoffRecordId !== 'string' || !handoffRecordId.trim()) {
+    throw new TypeError('memory: claimProjectHandoff requires a non-empty handoffRecordId')
+  }
+  const claimer = typeof engine.sessionId === 'string' && engine.sessionId.trim()
+    ? engine.sessionId.trim()
+    : 'unknown-session'
+
+  return withWorkspaceClaimLock(engine.root, engine.workspaceKey, () => {
+    const rec = engine.store.get(handoffRecordId.trim(), { workspaceKey: engine.workspaceKey, scopes: ['workspace'] })
+    if (!rec) {
+      throw new Error(`memory: handoff record "${handoffRecordId}" not found in workspace L3`)
+    }
+    if (rec.provenance?.coordination?.projectRole !== 'handoff_blocker') {
+      throw new TypeError(`memory: record "${handoffRecordId}" is not a handoff_blocker`)
+    }
+    if (rec.status === 'superseded' || rec.status === 'resolved') {
+      const err = new Error(`memory: handoff "${handoffRecordId}" is already ${rec.status}`)
+      err.code = 'MEMEX_HANDOFF_INACTIVE'
+      throw err
+    }
+    const existingClaimer = rec.provenance?.coordination?.claimedBySession
+    if (existingClaimer && existingClaimer !== claimer) {
+      const err = new Error(`memory: handoff "${handoffRecordId}" is already claimed by session "${existingClaimer}"`)
+      err.code = 'MEMEX_HANDOFF_ALREADY_CLAIMED'
+      err.claimedBySession = existingClaimer
+      throw err
+    }
+
+    const updated = engine.store.write({
+      ...rec,
+      workspaceKey: engine.workspaceKey,
+      workspace: engine.cwd,
+      scope: 'workspace',
+      provenance: {
+        ...rec.provenance,
+        coordination: {
+          ...rec.provenance.coordination,
+          handoffState: 'claimed',
+          claimedBySession: claimer,
+          ...(typeof claimNote === 'string' && claimNote.trim() ? { claimNote: claimNote.trim().slice(0, 300) } : {}),
+        },
+      },
+    })
+    return {
+      record: updated,
+      claimedBySession: claimer,
+      alreadyOwnedByCaller: existingClaimer === claimer,
+    }
+  })
+}
+

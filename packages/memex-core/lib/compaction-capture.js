@@ -13,10 +13,11 @@
  * @module @qiuxu/memex-core/compaction-capture
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { MEMORY_TEXT_LIMITS, containsSensitive } from '../index.js'
 import { canonicalContextEvent, checksumContextEvent } from './context-events.js'
+import { resolveGitHeadCommitSync } from './epistemic-contract.js'
 
 const SESSION_LEASE_TTL_MS = 12 * 60 * 60 * 1000 // 12 hours
 
@@ -28,6 +29,58 @@ function leaseFilePath(root, workspaceKey) {
   return join(root, 'sessions', String(workspaceKey), 'active-client-sessions.json')
 }
 
+const LEASE_LOCK_STALE_MS = 5000
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4))
+
+function sleepSyncMs(ms) {
+  Atomics.wait(SLEEP_BUF, 0, 0, Math.max(1, ms))
+}
+
+function isPidAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return true
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    // EPERM means the process exists under another UID; ESRCH means dead.
+    return err?.code !== 'ESRCH'
+  }
+}
+
+function withLeaseLock(filePath, fn) {
+  const dir = join(filePath, '..')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const lockPath = `${filePath}.lock`
+  const deadline = Date.now() + 2500
+  let fd = null
+  while (fd === null) {
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+      writeFileSync(fd, `${process.pid}\n`)
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err
+      try {
+        const st = statSync(lockPath)
+        if (Date.now() - st.mtimeMs > LEASE_LOCK_STALE_MS) {
+          rmSync(lockPath, { force: true })
+          continue
+        }
+      } catch {}
+      if (Date.now() >= deadline) {
+        rmSync(lockPath, { force: true })
+        continue
+      }
+      sleepSyncMs(4)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    try { closeSync(fd) } catch {}
+    rmSync(lockPath, { force: true })
+  }
+}
+
 function readLeaseMap(filePath, nowMs = Date.now()) {
   if (!existsSync(filePath)) return {}
   try {
@@ -35,7 +88,13 @@ function readLeaseMap(filePath, nowMs = Date.now()) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const active = {}
     for (const [sid, entry] of Object.entries(parsed)) {
-      if (entry && typeof entry === 'object' && typeof entry.updatedAt === 'number' && (nowMs - entry.updatedAt) <= SESSION_LEASE_TTL_MS) {
+      if (
+        entry
+        && typeof entry === 'object'
+        && typeof entry.updatedAt === 'number'
+        && (nowMs - entry.updatedAt) <= SESSION_LEASE_TTL_MS
+        && (entry.ownerPid === undefined || isPidAlive(entry.ownerPid))
+      ) {
         active[sid] = entry
       }
     }
@@ -48,39 +107,44 @@ function readLeaseMap(filePath, nowMs = Date.now()) {
 function writeLeaseMapAtomic(filePath, map) {
   const dir = join(filePath, '..')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`, { mode: 0o600 })
   renameSync(tmp, filePath)
 }
 
 /**
  * Register or refresh an active client session for `(root, workspaceKey, agent)`
- * so a sibling MCP child process in the same single-session workspace can read
- * `L2` records captured by `PreCompact` without leaking across concurrent sessions.
+ * under a cross-process exclusive lockfile so concurrent hook invocations never
+ * clobber each other, and optional `ownerPid` auto-prunes crashed client sessions.
  */
-export function registerActiveClientSession({ root, workspaceKey, sessionId, agent = 'claude-code', nowMs = Date.now() }) {
+export function registerActiveClientSession({ root, workspaceKey, sessionId, agent = 'claude-code', ownerPid, nowMs = Date.now() }) {
   if (!root || !workspaceKey || typeof sessionId !== 'string' || !sessionId.trim()) return
   const filePath = leaseFilePath(root, workspaceKey)
-  const map = readLeaseMap(filePath, nowMs)
-  map[sessionId.trim()] = {
-    sessionId: sessionId.trim(),
-    agent,
-    updatedAt: nowMs,
-  }
-  writeLeaseMapAtomic(filePath, map)
+  withLeaseLock(filePath, () => {
+    const map = readLeaseMap(filePath, nowMs)
+    map[sessionId.trim()] = {
+      sessionId: sessionId.trim(),
+      agent,
+      ...(Number.isSafeInteger(ownerPid) && ownerPid > 0 ? { ownerPid } : {}),
+      updatedAt: nowMs,
+    }
+    writeLeaseMapAtomic(filePath, map)
+  })
 }
 
 export function unregisterActiveClientSession({ root, workspaceKey, sessionId, nowMs = Date.now() }) {
   if (!root || !workspaceKey || typeof sessionId !== 'string' || !sessionId.trim()) return
   const filePath = leaseFilePath(root, workspaceKey)
   if (!existsSync(filePath)) return
-  const map = readLeaseMap(filePath, nowMs)
-  delete map[sessionId.trim()]
-  if (Object.keys(map).length === 0) {
-    rmSync(filePath, { force: true })
-  } else {
-    writeLeaseMapAtomic(filePath, map)
-  }
+  withLeaseLock(filePath, () => {
+    const map = readLeaseMap(filePath, nowMs)
+    delete map[sessionId.trim()]
+    if (Object.keys(map).length === 0) {
+      rmSync(filePath, { force: true })
+    } else {
+      writeLeaseMapAtomic(filePath, map)
+    }
+  })
 }
 
 /**
@@ -136,7 +200,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
       toolName: fields.toolName,
       toolCallId: fields.toolCallId,
       toolArguments: fields.toolArguments,
-      attachments: rawObj !== undefined ? [{ rawEvent: rawObj }] : [],
+      attachments: [...(rawObj !== undefined ? [{ rawEvent: rawObj }] : []), ...(fields.isError ? [{ isError: true }] : [])],
       createdAt: fields.createdAt ?? seq,
     })
     events.push({ ...base, checksum: checksumContextEvent(base) })
@@ -196,6 +260,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
                 type: 'tool_result',
                 toolCallId: block.tool_use_id ?? block.id ?? block.call_id,
                 content: outContent,
+                isError: Boolean(block.is_error || obj.is_error),
                 blockIndex: bIdx,
                 createdAt,
               }, bIdx === 0 ? obj : undefined)
@@ -231,6 +296,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
           type: 'tool_result',
           toolCallId: obj.call_id ?? obj.id,
           content: typeof obj.output === 'string' ? obj.output : JSON.stringify(obj.output ?? ''),
+          isError: Boolean(obj.is_error),
           createdAt,
         }, obj)
         continue
@@ -271,6 +337,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
  */
 export function extractStructuredCompactionState(events) {
   const constraints = []
+  const retractedConstraints = []
   const rejectedOptions = []
   const verifiedReceipts = []
   const openThreads = []
@@ -290,7 +357,14 @@ export function extractStructuredCompactionState(events) {
       for (const rawLine of text.split('\n')) {
         const line = rawLine.trim()
         if (line.length < 6) continue
-        if (/(?:不要|严禁|禁止|否决|放弃|别用|\bdo\s+not\b|\bmust\s+not\b|\bnever\s+use\b|\breject(?:ed)?\b)/iu.test(line)) {
+        if (/(?:取消约束|解除约束|撤销约束|废除约束|\bretract\s+constraint\b|\blift\s+constraint\b|\bdrop\s+constraint\b)/iu.test(line)) {
+          const tokens = [...line.matchAll(/[A-Za-z][A-Za-z0-9_.:/-]{2,}/g)]
+            .map((m) => m[0])
+            .filter((tok) => !/^(?:retract|lift|drop|constraint)$/i.test(tok))
+          const tailMatch = line.match(/(?:取消约束|解除约束|撤销约束|废除约束|constraint)\s*[:：]?\s*(.+)$/iu)
+          const phrase = tailMatch ? tailMatch[1].replace(/[。.!！]+$/, '').trim() : ''
+          retractedConstraints.push({ sequence: ev.sequence, text: line.slice(0, 400), tokens, phrase })
+        } else if (/(?:不要|严禁|禁止|否决|放弃|别用|\bdo\s+not\b|\bmust\s+not\b|\bnever\s+use\b|\breject(?:ed)?\b)/iu.test(line)) {
           rejectedOptions.push({ sequence: ev.sequence, text: line.slice(0, 600) })
         } else if (/(?:必须|要求|约束|务必|保持|兼容|不能破坏|\bmust\b|\brequire(?:d|ment)?\b|\bconstraint\b|\bkeep\b)/iu.test(line)) {
           constraints.push({ sequence: ev.sequence, text: line.slice(0, 600) })
@@ -300,9 +374,14 @@ export function extractStructuredCompactionState(events) {
 
     if (ev.type === 'tool_result') {
       const pairedCall = ev.toolCallId ? callsById.get(ev.toolCallId) : undefined
+      const flaggedError = Array.isArray(ev.attachments) && ev.attachments.some((a) => a?.isError === true || a?.rawEvent?.is_error === true)
       const exitMatch = text.match(/\bexit(?:\s+code)?\s*[=:]\s*(-?\d+)/i)
-      const explicitExit = exitMatch ? Number(exitMatch[1]) : (/\b(?:0 fail|fail 0\b|all passed|\bOK\b|passed\b)/i.test(text) && !/\b(?:FAIL|Error:|AssertionError)\b/.test(text) ? 0 : undefined)
-      if (explicitExit === 0) {
+      const explicitExit = exitMatch
+        ? Number(exitMatch[1])
+        : (flaggedError
+            ? 1
+            : (/\b(?:0 fail|fail 0\b|all passed|\bOK\b|passed\b)/i.test(text) && !/\b(?:FAIL|Error:|AssertionError)\b/.test(text) ? 0 : undefined))
+      if (explicitExit === 0 && !flaggedError) {
         verifiedReceipts.push({
           sequence: ev.sequence,
           toolCallId: ev.toolCallId ?? `seq-${ev.sequence}`,
@@ -331,6 +410,7 @@ export function extractStructuredCompactionState(events) {
 
   return {
     constraints: constraints.slice(-12),
+    retractedConstraints: retractedConstraints.slice(-12),
     rejectedOptions: rejectedOptions.slice(-12),
     verifiedReceipts: verifiedReceipts.slice(-12),
     openThreads: openThreads.slice(-12),
@@ -373,9 +453,29 @@ export function captureCompactionBoundary(engine, {
   })
   const extracted = extractStructuredCompactionState(parsed.events)
 
+  let resolvedEpoch = epoch
+  if (!Number.isSafeInteger(resolvedEpoch) || resolvedEpoch < 1) {
+    const existingArchive = engine.store.get(archiveRecordId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+    if (existingArchive?.provenance?.compactionBoundary?.epoch) {
+      resolvedEpoch = existingArchive.provenance.compactionBoundary.epoch
+    } else if (typeof engine.store.database === 'function') {
+      const row = engine.store.database().prepare(`
+        SELECT COALESCE(MAX(CAST(json_extract(provenance_json, '$.compactionBoundary.epoch') AS INTEGER)), 0) AS maxEpoch
+        FROM records
+        WHERE workspace_key = ?
+          AND scope = 'session'
+          AND session_id = ?
+          AND json_valid(provenance_json)
+      `).get(engine.workspaceKey, effSession)
+      resolvedEpoch = Number(row?.maxEpoch ?? 0) + 1
+    } else {
+      resolvedEpoch = 1
+    }
+  }
+
   const boundaryMeta = {
     compactionId: effCompactionId,
-    epoch: Number.isSafeInteger(epoch) ? epoch : 1,
+    epoch: resolvedEpoch,
     trigger,
     format: parsed.format,
     sha256: digest,
@@ -388,6 +488,7 @@ export function captureCompactionBoundary(engine, {
     `Compaction epoch ${boundaryMeta.epoch} (${parsed.events.length} canonical events`,
     parsed.unarchivedItems.length > 0 ? `, ${parsed.unarchivedItems.length} unarchived spans flagged)` : ')',
     extracted.constraints.length > 0 ? ` · ${extracted.constraints.length} constraints` : '',
+    extracted.retractedConstraints.length > 0 ? ` · ${extracted.retractedConstraints.length} retractions` : '',
     extracted.rejectedOptions.length > 0 ? ` · ${extracted.rejectedOptions.length} rejected/failed paths` : '',
     extracted.verifiedReceipts.length > 0 ? ` · ${extracted.verifiedReceipts.length} verified receipts` : '',
   ]
@@ -427,58 +528,157 @@ export function captureCompactionBoundary(engine, {
   })
 
   const derivedIds = []
+  const normKey = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 
-  if (extracted.constraints.length > 0) {
-    const cid = `mem_${sha256(`${archiveRecordId}:constraints`).slice(0, 10)}`
-    engine.write({
-      id: cid,
-      scope: 'session',
-      kind: 'decision',
-      status: 'pinned',
-      trust: 'trusted',
-      title: `Active constraints (epoch #${boundaryMeta.epoch})`,
-      summary: extracted.constraints.map((c) => c.text).join(' | ').slice(0, 800),
-      useWhen: 'always check active user requirements and compatibility boundaries before continuing build work',
-      body: extracted.constraints.map((c) => `- [seq ${c.sequence}] ${c.text}`).join('\n'),
-      links: { derivedFrom: [archiveRecordId] },
-      provenance: {
-        source: sourceLabel,
-        sourceSession: effSession,
-        epistemicStatus: 'user_constraint',
-        constraintKind: 'requirement',
-      },
-    })
-    derivedIds.push(cid)
+  // R1: Rolling consolidated session constraint ledger (eliminates O(epochs) pinned card bloat & supports retraction)
+  const rollingConstraintId = `mem_${sha256(`rolling-constraints\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
+  const prevConstraintCard = engine.store.get(rollingConstraintId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+  if (extracted.constraints.length > 0 || (extracted.retractedConstraints.length > 0 && prevConstraintCard)) {
+    let items = Array.isArray(prevConstraintCard?.provenance?.rollingItems)
+      ? [...prevConstraintCard.provenance.rollingItems]
+      : []
+
+    if (extracted.retractedConstraints.length > 0) {
+      items = items.filter((item) => {
+        const hay = String(item.text ?? '')
+        for (const ret of extracted.retractedConstraints) {
+          if (ret.tokens.some((tok) => hay.includes(tok))) return false
+          if (ret.phrase && ret.phrase.length >= 4 && hay.includes(ret.phrase)) return false
+        }
+        return true
+      })
+    }
+
+    const seen = new Set(items.map((it) => normKey(it.text)))
+    for (const c of extracted.constraints) {
+      const k = normKey(c.text)
+      if (!seen.has(k)) {
+        seen.add(k)
+        items.push({ epoch: boundaryMeta.epoch, sequence: c.sequence, text: c.text })
+      }
+    }
+    const boundedItems = items.slice(-24)
+    const prevDerived = Array.isArray(prevConstraintCard?.links?.derivedFrom) ? prevConstraintCard.links.derivedFrom : []
+    const derivedFrom = [...new Set([...prevDerived, archiveRecordId])].slice(-32)
+
+    if (boundedItems.length === 0 && prevConstraintCard) {
+      engine.store.setStatus(rollingConstraintId, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+    } else if (boundedItems.length > 0) {
+      engine.store.write({
+        id: rollingConstraintId,
+        workspaceKey: engine.workspaceKey,
+        workspace: engine.cwd,
+        scope: 'session',
+        sessionId: effSession,
+        kind: 'decision',
+        status: 'pinned',
+        trust: 'trusted',
+        title: 'Active session constraints (rolling ledger)',
+        summary: boundedItems.map((c) => c.text).join(' | ').slice(0, 800),
+        useWhen: 'always check active user requirements and compatibility boundaries before continuing build work',
+        body: boundedItems.map((c) => `- [epoch #${c.epoch}, seq ${c.sequence}] ${c.text}`).join('\n'),
+        links: { derivedFrom },
+        provenance: {
+          source: sourceLabel,
+          sourceSession: effSession,
+          epistemicStatus: 'user_constraint',
+          constraintKind: 'requirement',
+          rollingLedger: 'constraints',
+          rollingItems: boundedItems,
+        },
+      })
+      derivedIds.push(rollingConstraintId)
+    }
   }
 
+  // R1: Rolling consolidated rejected-options & failed-paths ledger
+  const rollingRejectedId = `mem_${sha256(`rolling-rejected\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
+  const prevRejectedCard = engine.store.get(rollingRejectedId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
   if (extracted.rejectedOptions.length > 0) {
-    const rid = `mem_${sha256(`${archiveRecordId}:rejected`).slice(0, 10)}`
-    engine.write({
-      id: rid,
+    const items = Array.isArray(prevRejectedCard?.provenance?.rollingItems)
+      ? [...prevRejectedCard.provenance.rollingItems]
+      : []
+    const seen = new Set(items.map((it) => normKey(it.text)))
+    for (const r of extracted.rejectedOptions) {
+      const k = normKey(r.text)
+      if (!seen.has(k)) {
+        seen.add(k)
+        items.push({ epoch: boundaryMeta.epoch, sequence: r.sequence, text: r.text })
+      }
+    }
+    const boundedItems = items.slice(-24)
+    const prevDerived = Array.isArray(prevRejectedCard?.links?.derivedFrom) ? prevRejectedCard.links.derivedFrom : []
+    const derivedFrom = [...new Set([...prevDerived, archiveRecordId])].slice(-32)
+
+    engine.store.write({
+      id: rollingRejectedId,
+      workspaceKey: engine.workspaceKey,
+      workspace: engine.cwd,
       scope: 'session',
+      sessionId: effSession,
       kind: 'incident',
       status: 'pinned',
       trust: 'trusted',
-      title: `Rejected options & failed paths (epoch #${boundaryMeta.epoch})`,
-      summary: extracted.rejectedOptions.map((r) => r.text).join(' | ').slice(0, 800),
+      title: 'Rejected options & failed paths (rolling ledger)',
+      summary: boundedItems.map((r) => r.text).join(' | ').slice(0, 800),
       useWhen: 'avoid re-proposing rejected designs or repeating failed commands after compaction',
-      body: extracted.rejectedOptions.map((r) => `- [seq ${r.sequence}] ${r.text}`).join('\n'),
-      links: { derivedFrom: [archiveRecordId] },
+      body: boundedItems.map((r) => `- [epoch #${r.epoch}, seq ${r.sequence}] ${r.text}`).join('\n'),
+      links: { derivedFrom },
       provenance: {
         source: sourceLabel,
         sourceSession: effSession,
         epistemicStatus: 'user_constraint',
         constraintKind: 'rejected_option',
+        rollingLedger: 'rejected_options',
+        rollingItems: boundedItems,
       },
     })
-    derivedIds.push(rid)
+    derivedIds.push(rollingRejectedId)
   }
+
+  // R6: Auto-discover touched/tested worktree files (<= 8 files, <= 512 KiB) & Git HEAD to anchor verified receipts
+  const autoGitHead = engine.cwd ? resolveGitHeadCommitSync(engine.cwd) : null
+  const autoFileDigests = {}
+  if (typeof engine.cwd === 'string' && engine.cwd.trim()) {
+    const wsRoot = resolve(engine.cwd)
+    const candidateRelPaths = new Set()
+    for (const ev of parsed.events) {
+      if (ev.type !== 'tool_call') continue
+      const argsObj = ev.toolArguments && typeof ev.toolArguments === 'object' ? ev.toolArguments : {}
+      for (const key of ['file_path', 'path', 'TargetFile', 'filePath', 'target_file']) {
+        const val = argsObj[key]
+        if (typeof val === 'string' && val.trim()) candidateRelPaths.add(val.trim())
+      }
+      const cmdStr = String(argsObj.command ?? argsObj.cmd ?? ev.content ?? '')
+      for (const m of cmdStr.matchAll(/(?:^|[\s"'=])([A-Za-z0-9_./-]+\.(?:mjs|cjs|js|ts|tsx|jsx|py|rs|go|json|toml|yaml|yml))(?=$|[\s"'])/g)) {
+        candidateRelPaths.add(m[1])
+      }
+    }
+    for (const rawCandidate of candidateRelPaths) {
+      if (Object.keys(autoFileDigests).length >= 8) break
+      const absTarget = isAbsolute(rawCandidate) ? resolve(rawCandidate) : resolve(wsRoot, rawCandidate)
+      const rel = relative(wsRoot, absTarget)
+      if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue
+      try {
+        if (existsSync(absTarget)) {
+          const st = statSync(absTarget)
+          if (st.isFile() && st.size <= 512 * 1024) {
+            autoFileDigests[rel] = createHash('sha256').update(readFileSync(absTarget)).digest('hex')
+          }
+        }
+      } catch {}
+    }
+  }
+  const hasAutoDigests = Object.keys(autoFileDigests).length > 0
 
   for (const [idx, rec] of extracted.verifiedReceipts.slice(-4).entries()) {
     const vid = `mem_${sha256(`${archiveRecordId}:receipt:${idx}:${rec.toolCallId}`).slice(0, 10)}`
-    engine.write({
+    engine.store.write({
       id: vid,
+      workspaceKey: engine.workspaceKey,
+      workspace: engine.cwd,
       scope: 'session',
+      sessionId: effSession,
       kind: 'artifact',
       status: 'active',
       trust: 'trusted',
@@ -495,6 +695,8 @@ export function captureCompactionBoundary(engine, {
           toolName: rec.toolName,
           toolCallId: rec.toolCallId,
           exitCode: rec.exitCode,
+          ...(autoGitHead ? { gitCommit: autoGitHead } : {}),
+          ...(hasAutoDigests ? { fileDigests: autoFileDigests } : {}),
         },
       },
     })
@@ -503,9 +705,27 @@ export function captureCompactionBoundary(engine, {
 
   if (extracted.openThreads.length > 0) {
     const oid = `mem_${sha256(`${archiveRecordId}:open`).slice(0, 10)}`
-    engine.write({
+    if (typeof engine.store.database === 'function') {
+      const staleOpenRows = engine.store.database().prepare(`
+        SELECT id FROM records
+        WHERE workspace_key = ?
+          AND scope = 'session'
+          AND session_id = ?
+          AND status = 'open'
+          AND id != ?
+          AND json_valid(provenance_json)
+          AND json_extract(provenance_json, '$.rollingHypothesisCard') = 1
+      `).all(engine.workspaceKey, effSession, oid)
+      for (const r of staleOpenRows) {
+        engine.store.setStatus(r.id, 'superseded', { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+      }
+    }
+    engine.store.write({
       id: oid,
+      workspaceKey: engine.workspaceKey,
+      workspace: engine.cwd,
       scope: 'session',
+      sessionId: effSession,
       kind: 'open-thread',
       status: 'open',
       trust: 'untrusted',
@@ -518,6 +738,7 @@ export function captureCompactionBoundary(engine, {
         source: sourceLabel,
         sourceSession: effSession,
         epistemicStatus: 'hypothesis_or_plan',
+        rollingHypothesisCard: true,
       },
     })
     derivedIds.push(oid)
@@ -529,6 +750,7 @@ export function captureCompactionBoundary(engine, {
     boundary: boundaryMeta,
     extractedCounts: {
       constraints: extracted.constraints.length,
+      retractedConstraints: extracted.retractedConstraints.length,
       rejectedOptions: extracted.rejectedOptions.length,
       verifiedReceipts: extracted.verifiedReceipts.length,
       openThreads: extracted.openThreads.length,
