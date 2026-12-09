@@ -99,6 +99,7 @@ const REQUIRED_SCHEMA_TABLES = [
 const REQUIRED_SCHEMA_INDEXES = [
   'records_ws_index', 'records_scope_index', 'records_evidence_source_index',
   'record_terms_hash', 'context_events_record', 'records_cold_probe', 'records_unindexed_probe',
+  'records_ws_revision_index', 'records_coordination_topic_index',
 ]
 
 function isSqliteBusyError(error) {
@@ -454,6 +455,8 @@ export class LocalStoreCore {
         if (!recordColumns.includes('terms_indexed')) db.exec('ALTER TABLE records ADD COLUMN terms_indexed INTEGER NOT NULL DEFAULT 0')
         db.exec('CREATE INDEX IF NOT EXISTS records_unindexed_probe ON records(terms_indexed) WHERE terms_indexed = 0')
         if (!recordColumns.includes('revision')) db.exec('ALTER TABLE records ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        db.exec('CREATE INDEX IF NOT EXISTS records_ws_revision_index ON records(workspace_key, scope, revision)')
+        db.exec("CREATE INDEX IF NOT EXISTS records_coordination_topic_index ON records(workspace_key, (CASE WHEN json_valid(provenance_json) THEN json_extract(provenance_json, '$.coordination.topicKey') ELSE NULL END), revision) WHERE scope = 'workspace' AND status != 'superseded'")
         const eventColumns = db.prepare('PRAGMA table_info(context_events)').all().map((row) => row.name)
         if (!eventColumns.includes('block_index')) db.exec('ALTER TABLE context_events ADD COLUMN block_index INTEGER')
         const compressionColumns = db.prepare('PRAGMA table_info(compression_runs)').all().map((row) => row.name)
