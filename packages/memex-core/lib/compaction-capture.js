@@ -397,6 +397,7 @@ export function upsertRollingContinuityLedger(engine, {
   constraintKind,
   ledgerKey,
   newItems = [],
+  newRetractions = [],
   retractFilter = null,
   prevCard = UNSET_PREV_CARD,
 } = {}) {
@@ -454,13 +455,47 @@ export function upsertRollingContinuityLedger(engine, {
     }
   }
 
+  const prevRetractions = Array.isArray(existingCard?.provenance?.retractedSpecs)
+    ? existingCard.provenance.retractedSpecs
+    : []
+  const mergedRetractions = [
+    ...prevRetractions,
+    ...(Array.isArray(newRetractions)
+      ? newRetractions.map((r) => ({
+          epoch: r?.epoch ?? epoch,
+          tokens: Array.isArray(r?.tokens) ? r.tokens : [],
+          phrase: typeof r?.phrase === 'string' ? r.phrase : '',
+        }))
+      : []),
+  ].slice(-24)
+
   const boundedItems = items.slice(-24)
   const prevDerived = Array.isArray(existingCard?.links?.derivedFrom) ? existingCard.links.derivedFrom : []
   const derivedFrom = [...new Set([...prevDerived, ...(archiveRecordId ? [archiveRecordId] : [])])].slice(-32)
 
   if (boundedItems.length === 0) {
     if (existingCard && existingCard.status !== 'superseded') {
-      engine.store.setStatus(ledgerId, 'superseded', scopeFilter)
+      if (mergedRetractions.length > 0) {
+        engine.store.write({
+          ...existingCard,
+          id: ledgerId,
+          workspaceKey: engine.workspaceKey,
+          workspace: engine.cwd,
+          scope: 'session',
+          sessionId: effSession,
+          status: 'superseded',
+          body: '(all prior session constraints retracted)',
+          summary: '(all prior session constraints retracted)',
+          links: { derivedFrom },
+          provenance: {
+            ...existingCard.provenance,
+            rollingItems: [],
+            retractedSpecs: mergedRetractions,
+          },
+        })
+      } else {
+        engine.store.setStatus(ledgerId, 'superseded', scopeFilter)
+      }
     }
     return null
   }
@@ -486,6 +521,7 @@ export function upsertRollingContinuityLedger(engine, {
       constraintKind,
       rollingLedger: ledgerKey,
       rollingItems: boundedItems,
+      ...(mergedRetractions.length > 0 ? { retractedSpecs: mergedRetractions } : {}),
     },
   })
 }
@@ -637,6 +673,7 @@ export function captureCompactionBoundary(engine, {
     constraintKind: 'requirement',
     ledgerKey: 'constraints',
     newItems: extracted.constraints,
+    newRetractions: extracted.retractedConstraints,
     retractFilter,
   })
   if (constraintCard) derivedIds.push(rollingConstraintId)

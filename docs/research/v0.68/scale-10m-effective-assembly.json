@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "memex-extra-context-goals-v1.0",
+  "generatedAt": "2026-12-09T12:16:13.512Z",
+  "benchmarkId": "w4-2-extra-context-scale-assembly",
+  "status": "ok",
+  "passed": true,
+  "preset": "10m",
+  "requiredRamGiB": 6,
+  "detectedRamGiB": 7.76,
+  "requiredContextCoverageRate": 1,
+  "evaluationTier": "offline_mechanism_only",
+  "taskLevelImprovementClaimed": false,
+  "taskGoals": null,
+  "contextMechanisms": {
+    "eventFidelityRate": 1,
+    "requiredContextCoverageRate": 1,
+    "dependencyPairCompletenessRate": 1,
+    "conflictBothSidesPreservedRate": 1,
+    "epistemicTaggingAccuracyRate": 1,
+    "worktreeStaleDetectionRate": 1
+  },
+  "componentPerformance": {
+    "materializeP95Ms": 65.96,
+    "syncDeltaP95Ms": 0.409,
+    "peakRssMiB": 229.65,
+    "archiveIngestionMs": 3974.33
+  },
+  "mechanismMetrics": {
+    "activeConstraintRecallRate": 1,
+    "rejectedPathRetentionRate": 1,
+    "retractedConstraintZeroResidueRate": 1,
+    "staleWorktreeReceiptDetectionRate": 1,
+    "dualBranchConflictRetentionRate": 1,
+    "windowBudgetComplianceRate": 1,
+    "latestDeltaSyncRecallRate": 1
+  },
+  "componentMetrics": {
+    "targetArchiveTokens": 10000000,
+    "achievedArchiveTokens": 10017394,
+    "totalRecordsWritten": 501,
+    "distractorCardsWritten": 488,
+    "coldArchivedCount": 439,
+    "hotRecordCount": 62,
+    "budgetTokens": 1600,
+    "maxMaterializedTokens": 1539,
+    "meanMaterializedTokens": 1302.3,
+    "archiveIngestionMs": 3974.33,
+    "materializeLatencyMs": {
+      "samples": 20,
+      "min": 43.631,
+      "p50": 49.66,
+      "p95": 65.96,
+      "p99": 71.257,
+      "max": 71.257,
+      "mean": 53.434
+    },
+    "syncProjectDeltaLatencyMs": {
+      "samples": 20,
+      "min": 0.298,
+      "p50": 0.316,
+      "p95": 0.409,
+      "p99": 0.555,
+      "max": 0.555,
+      "mean": 0.336
+    },
+    "peakRssMiB": 229.65,
+    "detectedRamGiB": 7.76
+  },
+  "observedFailures": []
+}

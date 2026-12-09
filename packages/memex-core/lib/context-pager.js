@@ -30,6 +30,27 @@ const byId = (rows) => {
 }
 
 const ARCHIVE_CARD_TOKENS = 2000
+
+function scrubRetractedConstraintLines(text, boundaryEpoch, retractedSpecs) {
+  if (!text || !Array.isArray(retractedSpecs) || retractedSpecs.length === 0 || !Number.isFinite(boundaryEpoch)) {
+    return text
+  }
+  const applicable = retractedSpecs.filter((spec) => Number(spec?.epoch ?? 0) >= boundaryEpoch)
+  if (applicable.length === 0) return text
+  return String(text)
+    .split('\n')
+    .map((line) => {
+      for (const spec of applicable) {
+        const hitTok = Array.isArray(spec.tokens) && spec.tokens.some((tok) => tok && line.includes(tok))
+        const hitPhrase = typeof spec.phrase === 'string' && spec.phrase.length >= 4 && line.includes(spec.phrase)
+        if (hitTok || hitPhrase) {
+          return `[constraint retracted in epoch #${spec.epoch}]`
+        }
+      }
+      return line
+    })
+    .join('\n')
+}
 const CARD_HEADINGS = ['Primary Request and Intent', 'Key Technical Concepts', 'Files and Code', 'Errors and fixes', 'Pending Tasks', 'Current Work', 'Optional Next Step']
 
 /** Project an oversized archive row into a source-marked card; the record file stays intact. */
@@ -125,6 +146,26 @@ export function materializeStoreContext(input = {}) {
     ...queryHits,
     ...ledgerAndReceiptRows,
   ])
+  let sessionRetractedSpecs = []
+  const activeConstraintLedger = rows.find((r) => r.provenance?.rollingLedger === 'constraints')
+  if (Array.isArray(activeConstraintLedger?.provenance?.retractedSpecs)) {
+    sessionRetractedSpecs = activeConstraintLedger.provenance.retractedSpecs
+  } else if (!noVisibleScopes && typeof store.database === 'function' && input.workspaceKey !== undefined && typeof input.sessionId === 'string' && input.sessionId.length > 0) {
+    const supRow = prepareCachedStatement(store.database(), `
+      SELECT provenance_json FROM records
+      WHERE workspace_key = ? AND scope = 'session' AND session_id = ?
+        AND json_valid(provenance_json)
+        AND json_extract(provenance_json, '$.rollingLedger') = 'constraints'
+      LIMIT 1
+    `, 64).get(input.workspaceKey, input.sessionId)
+    if (supRow?.provenance_json) {
+      try {
+        const parsedProv = JSON.parse(supRow.provenance_json)
+        if (Array.isArray(parsedProv?.retractedSpecs)) sessionRetractedSpecs = parsedProv.retractedSpecs
+      } catch {}
+    }
+  }
+
   const pinnedIds = new Set(Array.isArray(input.pinnedIds) ? input.pinnedIds : rows.filter((row) => row.status === 'pinned').map((row) => row.id))
   const requiredPrefixSet = new Set(requiredIds.map((id) => String(id).split(':')[0]))
   const queryHitIdSet = new Set(queryHits.map((r) => r.id))
@@ -220,9 +261,14 @@ export function materializeStoreContext(input = {}) {
     const canonical = shouldExpandEvents ? store.listContextEvents(row.id) : []
     if (canonical.length > 0) {
       sources.push({ recordId: row.id, source: 'canonical', events: canonical.length })
+      const boundaryEpoch = Number(row.provenance?.compactionBoundary?.epoch ?? NaN)
       for (const page of eventsToMaterializerPages(canonical)) {
+        const cleanBody = Number.isFinite(boundaryEpoch) && sessionRetractedSpecs.length > 0
+          ? scrubRetractedConstraintLines(page.body, boundaryEpoch, sessionRetractedSpecs)
+          : page.body
         pages.push({
           ...page,
+          ...(cleanBody !== page.body ? { body: cleanBody } : {}),
           createdAt: page.createdAt || row.createdAt,
           id: `${row.id}:${page.id}`,
           recordId: row.id,

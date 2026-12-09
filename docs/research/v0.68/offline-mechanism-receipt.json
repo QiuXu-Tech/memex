@@ -201,37 +201,37 @@
     }
   },
   "componentPerformance": {
-    "materializeP95Ms": 17.618,
-    "syncDeltaP95Ms": 1.356,
+    "materializeP95Ms": 13.131,
+    "syncDeltaP95Ms": 1.142,
     "materializeAt10Compactions": {
       "count": 25,
-      "p50Ms": 8.754,
-      "p95Ms": 10.74,
-      "p99Ms": 10.818,
-      "maxMs": 10.818
+      "p50Ms": 8.106,
+      "p95Ms": 10.316,
+      "p99Ms": 10.837,
+      "maxMs": 10.837
     },
     "materializeAt20Compactions": {
       "count": 25,
-      "p50Ms": 12.319,
-      "p95Ms": 17.618,
-      "p99Ms": 17.736,
-      "maxMs": 17.736
+      "p50Ms": 11.373,
+      "p95Ms": 13.131,
+      "p99Ms": 14.128,
+      "maxMs": 14.128
     },
     "l3DeltaSyncRpc": {
       "count": 69,
-      "p50Ms": 0.79,
-      "p95Ms": 1.356,
-      "p99Ms": 2.368,
-      "maxMs": 2.368
+      "p50Ms": 0.606,
+      "p95Ms": 1.142,
+      "p99Ms": 1.65,
+      "maxMs": 1.65
     },
     "l3PublishRpc": {
       "count": 20,
-      "p50Ms": 2.967,
-      "p95Ms": 6.642,
-      "p99Ms": 8.244,
-      "maxMs": 8.244
+      "p50Ms": 2.055,
+      "p95Ms": 5.34,
+      "p99Ms": 5.392,
+      "maxMs": 5.392
     },
-    "peakRssMiB": 133.74
+    "peakRssMiB": 134.98
   },
   "observedFailures": []
 }
