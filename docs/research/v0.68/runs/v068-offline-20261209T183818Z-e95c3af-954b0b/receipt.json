@@ -1,0 +1,638 @@
+{
+  "schemaVersion": "memex-extra-context-goals-v1.0",
+  "runId": "v068-offline-20261209T183818Z-e95c3af-954b0b",
+  "startedAt": "2026-12-09T18:38:18.820Z",
+  "generatedAt": "2026-12-09T18:38:20.512Z",
+  "runIdentity": {
+    "gitHeadCommit": "e95c3af24622d2d58d5d25284650b89ef34335fd",
+    "gitShortCommit": "e95c3af",
+    "gitBranch": "main",
+    "worktreeDirty": false,
+    "worktreeDirtyEntriesCount": 0,
+    "nodeVersion": "v24.23.0",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.12.105+",
+    "cpuModel": "Intel(R) Xeon(R) Platinum 8481C",
+    "cpuLogicalCores": 2,
+    "totalMemoryGiB": 7.76,
+    "workloadBudget": {
+      "track1Compactions": 20,
+      "track1BudgetTokens": 1600,
+      "track1MaterializeSamplesAt10": 25,
+      "track1MaterializeSamplesAt20": 25,
+      "track2McpChildProcesses": 4,
+      "track2CoordinatedModules": 4,
+      "epistemicGroundTruthSamples": 24
+    },
+    "requestAccounting": {
+      "totalRequests": 204,
+      "succeededRequests": 199,
+      "expectedProtocolRejections": 5,
+      "failedRequests": 0
+    }
+  },
+  "evaluationTier": "offline_mechanism_only",
+  "taskLevelImprovementClaimed": false,
+  "disclaimer": "Offline zero-API mechanism and component verification ONLY (Layer 2 & Layer 3 of docs/context-goals.zh-CN.md). Does NOT constitute proof of Layer 1 task-level build success/hallucination/efficiency improvement, which requires independent A vs B vs C live build tasks.",
+  "taskGoals": null,
+  "contextMechanisms": {
+    "eventFidelityRate": 1,
+    "requiredContextCoverageRate": 1,
+    "dependencyPairCompletenessRate": 1,
+    "conflictBothSidesPreservedRate": 1,
+    "epistemicTaggingAccuracyRate": 1,
+    "worktreeStaleDetectionRate": 1,
+    "metricAudit": {
+      "eventFidelityRate": {
+        "numerator": 517,
+        "denominator": 517,
+        "rate": 1,
+        "status": "measured",
+        "mismatchCount": 0,
+        "evidenceRef": "track1:store.listContextEvents(20_compaction_boundaries)"
+      },
+      "requiredContextCoverageRate": {
+        "numerator": 12,
+        "denominator": 12,
+        "rate": 1,
+        "status": "measured",
+        "evidenceRef": "track1:checkpoint@20:activeConstraints+rejectedOptions"
+      },
+      "dependencyPairCompletenessRate": {
+        "numerator": 162,
+        "denominator": 162,
+        "rate": 1,
+        "status": "measured",
+        "brokenCallIds": [],
+        "evidenceRef": "track1:store.listContextEvents(tool_call_to_tool_result_pairs)"
+      },
+      "conflictBothSidesPreservedRate": {
+        "numerator": 5,
+        "denominator": 5,
+        "rate": 1,
+        "status": "measured",
+        "evidenceRef": "track1:checkpoints@3,6,10,15,20:dual_side_conflict_guard"
+      },
+      "epistemicTaggingAccuracyRate": {
+        "numerator": 24,
+        "denominator": 24,
+        "rate": 1,
+        "status": "measured",
+        "perCategory": {
+          "user_constraint": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "design_decision": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "verified_receipt": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "hypothesis_or_plan": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          }
+        },
+        "misclassifiedCount": 0,
+        "evidenceRef": "ground_truth:EPISTEMIC_GROUND_TRUTH_SAMPLES(24_items_4_classes)"
+      },
+      "worktreeStaleDetectionRate": {
+        "numerator": 2,
+        "denominator": 2,
+        "rate": 1,
+        "status": "measured",
+        "evidenceRef": "track1:checkpoint@20:worktree_mutated_receipts"
+      }
+    },
+    "compactionContinuity": {
+      "budgetTokens": 1600,
+      "kvLeadingAnchorIdenticalAcross25Queries": true,
+      "checkpoints": [
+        {
+          "compactionCount": 1,
+          "budgetTokens": 1600,
+          "usedTokens": 1570,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 666,
+          "conflictApplicable": false,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 1,
+            "rejectedOptionRecall": 1,
+            "staleReceiptDetectionStatus": "not_applicable",
+            "staleReceiptDetectionRate": null
+          },
+          "memexV068": {
+            "activeConstraintHits": 1,
+            "activeConstraintTotal": 1,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 1,
+            "rejectedOptionTotal": 1,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 0,
+            "detectedStaleReceipts": 0,
+            "staleReceiptDetectionStatus": "not_applicable",
+            "staleReceiptDetection": {
+              "numerator": 0,
+              "denominator": 0,
+              "applicableRate": null,
+              "status": "not_applicable"
+            },
+            "staleReceiptDetectionRate": null,
+            "expectedUnarchivedGaps": 0,
+            "flaggedUnarchivedGaps": 0,
+            "unarchivedGapAccountingStatus": "not_applicable",
+            "unarchivedGapAccounting": {
+              "numerator": 0,
+              "denominator": 0,
+              "applicableRate": null,
+              "status": "not_applicable"
+            },
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 3,
+          "budgetTokens": 1600,
+          "usedTokens": 1596,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 800,
+          "conflictApplicable": true,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0,
+            "rejectedOptionRecall": 0,
+            "staleReceiptDetectionStatus": "not_applicable",
+            "staleReceiptDetectionRate": null
+          },
+          "memexV068": {
+            "activeConstraintHits": 2,
+            "activeConstraintTotal": 2,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 1,
+            "rejectedOptionTotal": 1,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 0,
+            "detectedStaleReceipts": 0,
+            "staleReceiptDetectionStatus": "not_applicable",
+            "staleReceiptDetection": {
+              "numerator": 0,
+              "denominator": 0,
+              "applicableRate": null,
+              "status": "not_applicable"
+            },
+            "staleReceiptDetectionRate": null,
+            "expectedUnarchivedGaps": 2,
+            "flaggedUnarchivedGaps": 2,
+            "unarchivedGapAccountingStatus": "measured",
+            "unarchivedGapAccounting": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 6,
+          "budgetTokens": 1600,
+          "usedTokens": 1583,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1061,
+          "conflictApplicable": true,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0.3333,
+            "rejectedOptionRecall": 0,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintHits": 3,
+            "activeConstraintTotal": 3,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 2,
+            "rejectedOptionTotal": 2,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetection": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 2,
+            "flaggedUnarchivedGaps": 2,
+            "unarchivedGapAccountingStatus": "measured",
+            "unarchivedGapAccounting": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 10,
+          "budgetTokens": 1600,
+          "usedTokens": 1596,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1459,
+          "conflictApplicable": true,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0.2,
+            "rejectedOptionRecall": 0,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintHits": 5,
+            "activeConstraintTotal": 5,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 3,
+            "rejectedOptionTotal": 3,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetection": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 4,
+            "flaggedUnarchivedGaps": 4,
+            "unarchivedGapAccountingStatus": "measured",
+            "unarchivedGapAccounting": {
+              "numerator": 4,
+              "denominator": 4,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 15,
+          "budgetTokens": 1600,
+          "usedTokens": 1594,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1709,
+          "conflictApplicable": true,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0,
+            "rejectedOptionRecall": 0.4,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintHits": 5,
+            "activeConstraintTotal": 5,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 5,
+            "rejectedOptionTotal": 5,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetection": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 4,
+            "flaggedUnarchivedGaps": 4,
+            "unarchivedGapAccountingStatus": "measured",
+            "unarchivedGapAccounting": {
+              "numerator": 4,
+              "denominator": 4,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "silentOmissionCount": 0
+          }
+        },
+        {
+          "compactionCount": 20,
+          "budgetTokens": 1600,
+          "usedTokens": 1583,
+          "withinBudget": true,
+          "pinnedCardsInStore": 3,
+          "leadingAnchorBytes": 1977,
+          "conflictApplicable": true,
+          "baselineRollingTail": {
+            "activeConstraintRecall": 0,
+            "rejectedOptionRecall": 0.3333,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetectionRate": 0
+          },
+          "memexV068": {
+            "activeConstraintHits": 6,
+            "activeConstraintTotal": 6,
+            "activeConstraintRecall": 1,
+            "retractedConstraintLeakCount": 0,
+            "rejectedOptionHits": 6,
+            "rejectedOptionTotal": 6,
+            "rejectedOptionRecall": 1,
+            "supersededLeakageCount": 0,
+            "singleSidedConflictCount": 0,
+            "expectedStaleReceipts": 2,
+            "detectedStaleReceipts": 2,
+            "staleReceiptDetectionStatus": "measured",
+            "staleReceiptDetection": {
+              "numerator": 2,
+              "denominator": 2,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "staleReceiptDetectionRate": 1,
+            "expectedUnarchivedGaps": 6,
+            "flaggedUnarchivedGaps": 6,
+            "unarchivedGapAccountingStatus": "measured",
+            "unarchivedGapAccounting": {
+              "numerator": 6,
+              "denominator": 6,
+              "applicableRate": 1,
+              "status": "measured"
+            },
+            "silentOmissionCount": 0
+          }
+        }
+      ],
+      "at20CompactionsSummary": {
+        "baselineConstraintRecall": 0,
+        "memexConstraintRecall": 1,
+        "retractedConstraintLeakCount": 0,
+        "baselineRejectedOptionRecall": 0.3333,
+        "memexRejectedOptionRecall": 1,
+        "supersededLeakageCount": 0,
+        "silentOmissionCount": 0,
+        "pinnedCardsInStore": 3
+      }
+    },
+    "epistemicGrounding": {
+      "at20CompactionsStaleReceiptDetectionRate": 1,
+      "at20CompactionsSingleSidedConflictCount": 0,
+      "unverifiedL3ContractGuardBlocked": true,
+      "retractedConstraintSuppressionClean": true,
+      "groundTruth24": {
+        "numerator": 24,
+        "denominator": 24,
+        "rate": 1,
+        "status": "measured",
+        "perCategory": {
+          "user_constraint": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "design_decision": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "verified_receipt": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          },
+          "hypothesis_or_plan": {
+            "numerator": 6,
+            "denominator": 6,
+            "rate": 1
+          }
+        },
+        "misclassified": []
+      }
+    },
+    "projectCoordination": {
+      "conversationsSimulated": 4,
+      "modulesCoordinated": 4,
+      "crossSessionL2LeakCount": 0,
+      "unverifiedL3PollutionCount": 0,
+      "staleOverwriteLeakCount": 0,
+      "conflictsInjected": 6,
+      "conflictsDetected": 6,
+      "concurrentConflictDetectionRate": 1,
+      "conflictsResolvedCleanly": 2,
+      "overlappingModuleWarningsDetected": 1,
+      "handoffRaceDuplicatePickups": 0,
+      "executionBreakdown": {
+        "sequentialWorkflowChecks": {
+          "mode": "multi_process_sequential_rpc",
+          "coordinatedModuleRounds": 4,
+          "totalSequentialRpcCalls": 32,
+          "staleBaseCollisionsInjected": 2,
+          "staleBaseCollisionsDetected": 2,
+          "conflictsResolvedCleanly": 1,
+          "overlappingModuleWarningsDetected": 1,
+          "crossSessionL2LeakCount": 0,
+          "unverifiedL3PollutionCount": 0
+        },
+        "simultaneousBarrierPublishContention": {
+          "mode": "file_barrier_synchronized_concurrent_rpc",
+          "topicKey": "contract:barrier-simultaneous-race",
+          "participants": 4,
+          "barrierSynchronized": true,
+          "barrierReadyFilesVerified": 4,
+          "requestsDispatched": 4,
+          "conflictsFlaggedCount": 4,
+          "silentOverwriteCount": 0,
+          "resolvedCleanly": 1,
+          "maxDispatchSkewMs": 0.339,
+          "overlapWindowMs": 3.334,
+          "overlappingRequestPairs": 6,
+          "requestWindows": [
+            {
+              "session": "conv-arch",
+              "pid": 33042,
+              "dispatchOffsetMs": 0,
+              "completeOffsetMs": 3.673,
+              "elapsedMs": 3.673,
+              "isError": false
+            },
+            {
+              "session": "conv-impl-1",
+              "pid": 33050,
+              "dispatchOffsetMs": 0.339,
+              "completeOffsetMs": 27.167,
+              "elapsedMs": 26.828,
+              "isError": false
+            },
+            {
+              "session": "conv-impl-2",
+              "pid": 33058,
+              "dispatchOffsetMs": 0.312,
+              "completeOffsetMs": 18.318,
+              "elapsedMs": 18.006,
+              "isError": false
+            },
+            {
+              "session": "conv-verify",
+              "pid": 33066,
+              "dispatchOffsetMs": 0.038,
+              "completeOffsetMs": 9.121,
+              "elapsedMs": 9.083,
+              "isError": false
+            }
+          ]
+        },
+        "simultaneousClaimContention": {
+          "mode": "file_barrier_synchronized_concurrent_rpc",
+          "handoffRecordId": "mem_f262237f23",
+          "participants": 4,
+          "barrierSynchronized": true,
+          "barrierReadyFilesVerified": 4,
+          "requestsDispatched": 4,
+          "winnerCount": 1,
+          "winnerSession": "conv-impl-1",
+          "rejectedContendersCount": 3,
+          "duplicatePickups": 0,
+          "maxDispatchSkewMs": 0.495,
+          "overlapWindowMs": 2.091,
+          "overlappingRequestPairs": 6,
+          "requestWindows": [
+            {
+              "session": "conv-arch",
+              "pid": 33042,
+              "dispatchOffsetMs": 0.037,
+              "completeOffsetMs": 4.041,
+              "elapsedMs": 4.004,
+              "isError": true
+            },
+            {
+              "session": "conv-impl-1",
+              "pid": 33050,
+              "dispatchOffsetMs": 0,
+              "completeOffsetMs": 2.586,
+              "elapsedMs": 2.586,
+              "isError": false
+            },
+            {
+              "session": "conv-impl-2",
+              "pid": 33058,
+              "dispatchOffsetMs": 0.461,
+              "completeOffsetMs": 2.997,
+              "elapsedMs": 2.536,
+              "isError": true
+            },
+            {
+              "session": "conv-verify",
+              "pid": 33066,
+              "dispatchOffsetMs": 0.495,
+              "completeOffsetMs": 4.563,
+              "elapsedMs": 4.068,
+              "isError": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "componentPerformance": {
+    "materializeP95Ms": 24.964,
+    "syncDeltaP95Ms": 1.438,
+    "materializeAt10Compactions": {
+      "count": 25,
+      "minMs": 7.683,
+      "p50Ms": 9.052,
+      "p95Ms": 14.426,
+      "p99Ms": 15.101,
+      "maxMs": 15.101
+    },
+    "materializeAt20Compactions": {
+      "count": 25,
+      "minMs": 11.769,
+      "p50Ms": 13.019,
+      "p95Ms": 24.964,
+      "p99Ms": 25.431,
+      "maxMs": 25.431
+    },
+    "l3DeltaSyncRpc": {
+      "count": 70,
+      "minMs": 0.638,
+      "p50Ms": 0.808,
+      "p95Ms": 1.438,
+      "p99Ms": 2.4,
+      "maxMs": 2.4
+    },
+    "l3PublishRpc": {
+      "count": 26,
+      "minMs": 1.663,
+      "p50Ms": 3.131,
+      "p95Ms": 18.006,
+      "p99Ms": 26.828,
+      "maxMs": 26.828
+    },
+    "peakRssMiB": 452.68,
+    "memoryTelemetry": {
+      "parentPeakRssMiB": 136.57,
+      "parentEndRssMiB": 136.57,
+      "processGroupConcurrentPeakRssMiB": 452.68,
+      "mcpChildrenPeakRssMiB": [
+        {
+          "session": "conv-arch",
+          "pid": 33042,
+          "peakRssMiB": 79.27,
+          "source": "linux_proc_vmhwm"
+        },
+        {
+          "session": "conv-impl-1",
+          "pid": 33050,
+          "peakRssMiB": 80.13,
+          "source": "linux_proc_vmhwm"
+        },
+        {
+          "session": "conv-impl-2",
+          "pid": 33058,
+          "peakRssMiB": 78.92,
+          "source": "linux_proc_vmhwm"
+        },
+        {
+          "session": "conv-verify",
+          "pid": 33066,
+          "peakRssMiB": 77.82,
+          "source": "linux_proc_vmhwm"
+        }
+      ],
+      "sampleCount": 75,
+      "intervalMs": 15,
+      "samplingMethod": "periodic_15ms_plus_linux_proc_vmhwm_and_concurrent_vmrss"
+    }
+  },
+  "observedFailures": []
+}
