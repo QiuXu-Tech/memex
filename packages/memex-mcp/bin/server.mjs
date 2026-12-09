@@ -268,6 +268,25 @@ const CONTEXT_TOOLS_LIST = [
     properties: {
       mode: { type: 'string', enum: ['delta', 'publish', 'promote', 'resolve', 'claim'], description: 'Operation mode (default "delta").' },
       sinceRevision: { type: 'integer', minimum: 0, description: 'Monotonic L3 workspace revision cursor for mode="delta" (default 0).' },
+      afterId: { type: 'string', description: 'Optional tie-breaker record ID paired with sinceRevision for composite (revision, id) pagination in mode="delta".' },
+      cursor: {
+        anyOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              revision: { type: 'integer', minimum: 0 },
+              afterId: { type: 'string' },
+              filterSignature: { type: 'string' },
+            },
+            required: ['revision'],
+          },
+          { type: 'string' },
+          { type: 'null' },
+        ],
+        description: 'Composite pagination cursor ({ revision, afterId, filterSignature } or encoded string) returned as nextCursor by a previous mode="delta" call.',
+      },
+      includeLegacyZeroRevision: { type: 'boolean', description: 'Scan legacy revision=0 records when starting mode="delta" from revision 0.' },
       excludeSelf: { type: 'boolean', description: 'Exclude non-conflicting updates authored by this session in mode="delta".' },
       limit: { type: 'integer', minimum: 1, maximum: 500 },
       projectRole: { type: 'string', enum: PROJECT_COORDINATION_ROLES, description: 'Required for mode="publish" or "promote".' },
@@ -486,7 +505,10 @@ function callTool(name, input = {}) {
       const mode = input.mode ?? 'delta'
       if (mode === 'delta') {
         const delta = engine.syncProjectDelta({
-          sinceRevision: input.sinceRevision ?? 0,
+          ...(input.sinceRevision !== undefined ? { sinceRevision: input.sinceRevision } : {}),
+          ...(input.afterId !== undefined ? { afterId: input.afterId } : {}),
+          ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
+          ...(input.includeLegacyZeroRevision !== undefined ? { includeLegacyZeroRevision: input.includeLegacyZeroRevision } : {}),
           excludeAuthorSession: input.excludeSelf ? engine.sessionId : undefined,
           limit: input.limit,
         })

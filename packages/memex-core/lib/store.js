@@ -687,108 +687,208 @@ export class LocalStoreCore {
     }
   }
 
+  #decorateWriteError(error, recordId) {
+    if (error !== null && typeof error === 'object') {
+      try {
+        if (error.recordId === undefined) error.recordId = recordId
+        const suffix = ' (record id ' + recordId + '; inspect before retry)'
+        if (typeof error.message === 'string' && !error.message.includes('(record id ')) {
+          error.message += suffix
+        }
+      } catch {}
+    }
+  }
+
+  #rowByIdInTx(db, id, filter = {}) {
+    const { clauses, params } = this.workspaceClause(filter)
+    const where = clauses.length > 0 ? ` AND ${clauses.join(' AND ')}` : ''
+    return this.#prepareSearch(db, `SELECT * FROM records WHERE id = ?${where}`).get(id, ...params)
+  }
+
+  #getInTx(db, id, filter = {}) {
+    const row = this.#rowByIdInTx(db, id, filter)
+    if (row === undefined) return undefined
+    try {
+      return { ...this.cardFromRow(row), body: recordBodyFromFile(readFileSync(row.path, 'utf8')) }
+    } catch (error) {
+      throw new Error('memory: record file missing or unreadable; files were preserved: ' + row.path, { cause: error })
+    }
+  }
+
+  #writeRecordInTx(db, stage, record, options = {}) {
+    if (options.archive !== undefined) {
+      const archivedId = db.prepare('SELECT record_id FROM archived_compactions WHERE session_id = ? AND compaction_id = ?')
+        .get(options.archive.sessionId, options.archive.compactionId)?.record_id
+      if (archivedId !== undefined) {
+        const archived = this.#getInTx(db, archivedId)
+        if (archived === undefined) throw new Error('memory: archived compaction points to a missing record')
+        if (options.archive.events === undefined || record.provenance?.archiveIntegrityVersion !== 2 || this.wasArchived(options.archive.sessionId, options.archive.compactionId, { requireComplete: true }) !== undefined) return archived
+        if (archivedId !== record.id) throw new Error('memory: legacy archive id does not match the requested compaction')
+        db.prepare('DELETE FROM context_events WHERE record_id = ?').run(archivedId)
+      }
+    }
+    const existing = db.prepare('SELECT rowid, path, cold, created_at, provenance_json, revision FROM records WHERE id = ?').get(record.id)
+    if (options.expectedRevision !== undefined && existing?.revision !== options.expectedRevision) {
+      const error = new Error('memory: record changed during update; retry after re-reading it')
+      error.code = 'MEMEX_CONFLICT'
+      throw error
+    }
+    if (record.provenance.evidence !== undefined) {
+      try {
+        record.provenance.evidence = normalizeMemoryEvidence(record.provenance.evidence)
+      } catch (error) {
+        // Older releases accepted arbitrary provenance. Preserve unchanged
+        // legacy evidence on updates, but reject new invalid evidence.
+        const previous = existing === undefined ? undefined : parseJson(existing.provenance_json)?.evidence
+        if (previous === undefined || !isDeepStrictEqual(previous, record.provenance.evidence)) throw error
+      }
+    }
+    if (options.archive !== undefined && existing !== undefined) {
+      const prior = this.#getInTx(db, record.id)
+      if (prior?.provenance?.sessionId !== options.archive.sessionId || prior?.provenance?.compactionId !== options.archive.compactionId) {
+        throw new Error('memory: archive record id already belongs to a different record')
+      }
+    }
+    if (options.expectedPath !== undefined && existing?.path !== options.expectedPath) {
+      throw new Error('memory: record changed during update; retry after re-reading it')
+    }
+    if (existing !== undefined && !existsSync(existing.path)) {
+      throw new Error('memory: record file missing; original and candidate files were preserved: ' + existing.path)
+    }
+    if (existing !== undefined) record.createdAt = existing.created_at
+    const text = renderRecordFile(record)
+    const cold = Number(existing?.cold ?? 0) === 1
+    const abstract = cold ? abstractOfBody(record.body) : ''
+    const preferred = cold
+      ? join(this.root, 'cold', record.workspaceKey, record.id + '.md')
+      : this.recordPath(record.workspaceKey, record.id)
+    const file = stage('write', record.id, existing?.path ?? null, preferred, text).path
+    const bytes = Buffer.byteLength(text, 'utf8')
+    db.prepare(`
+      INSERT INTO records (
+        id, workspace_key, workspace, scope, session_id, kind, title, summary, use_when,
+        tags_json, links_json, provenance_json, path, tokens, bytes, trust, status,
+        created_at, updated_at, read_count, last_read_at, cold, abstract
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        workspace_key = excluded.workspace_key, workspace = excluded.workspace,
+        scope = excluded.scope, session_id = excluded.session_id, kind = excluded.kind,
+        title = excluded.title, summary = excluded.summary, use_when = excluded.use_when,
+        tags_json = excluded.tags_json, links_json = excluded.links_json,
+        provenance_json = excluded.provenance_json, path = excluded.path,
+        tokens = excluded.tokens, bytes = excluded.bytes, trust = excluded.trust,
+        status = excluded.status, updated_at = excluded.updated_at,
+        cold = excluded.cold, abstract = excluded.abstract
+    `).run(
+      record.id, record.workspaceKey, record.workspace, record.scope, record.sessionId,
+      record.kind, record.title, record.summary, record.useWhen,
+      safeJson(record.tags), safeJson(record.links), safeJson(record.provenance),
+      file, record.tokens, bytes, record.trust, record.status,
+      record.createdAt, record.updatedAt, cold ? 1 : 0, abstract,
+    )
+    const row = db.prepare('SELECT rowid FROM records WHERE id = ?').get(record.id)
+    if (existing !== undefined) db.prepare('DELETE FROM records_fts WHERE rowid = ?').run(row.rowid)
+    db.prepare('INSERT INTO records_fts (rowid, title, summary, use_when, tags, abstract) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(row.rowid, record.title, record.summary, record.useWhen, tagsText(record.tags), abstract)
+    db.prepare('DELETE FROM record_terms WHERE record_id = ?').run(record.id)
+    const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
+    const cardText = [record.title, record.summary, record.useWhen, tagsText(record.tags)].join(' ')
+    for (const hash of new Set([...bodyTermHashes(record.body), ...bodyTermHashes(cardText)])) insertTerm.run(record.id, hash)
+    record.revision = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
+    db.prepare('UPDATE records SET terms_indexed = 1, revision = ? WHERE id = ?').run(record.revision, record.id)
+    if (options.archive !== undefined) {
+      this.insertContextEvents(db, record.id, options.archive.events)
+      db.prepare('INSERT INTO archived_compactions (session_id, compaction_id, record_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(session_id, compaction_id) DO UPDATE SET record_id = excluded.record_id, created_at = excluded.created_at')
+        .run(options.archive.sessionId, options.archive.compactionId, record.id, Date.now())
+    }
+    return { ...record, path: file }
+  }
+
   /** Persist a record and its index without replacing the previously indexed file. */
   write(input, options = {}) {
     const record = this.normalize(input, { deferEvidenceValidation: true })
     try {
       const db = this.database()
-      return withFileTransaction(this.root, db, (stage) => {
-        if (options.archive !== undefined) {
-          const archivedId = db.prepare('SELECT record_id FROM archived_compactions WHERE session_id = ? AND compaction_id = ?')
-            .get(options.archive.sessionId, options.archive.compactionId)?.record_id
-          if (archivedId !== undefined) {
-            const archived = this.get(archivedId)
-            if (archived === undefined) throw new Error('memory: archived compaction points to a missing record')
-            if (options.archive.events === undefined || record.provenance?.archiveIntegrityVersion !== 2 || this.wasArchived(options.archive.sessionId, options.archive.compactionId, { requireComplete: true }) !== undefined) return archived
-            if (archivedId !== record.id) throw new Error('memory: legacy archive id does not match the requested compaction')
-            db.prepare('DELETE FROM context_events WHERE record_id = ?').run(archivedId)
-          }
-        }
-        const existing = db.prepare('SELECT rowid, path, cold, created_at, provenance_json, revision FROM records WHERE id = ?').get(record.id)
-        if (options.expectedRevision !== undefined && existing?.revision !== options.expectedRevision) {
-          const error = new Error('memory: record changed during update; retry after re-reading it')
-          error.code = 'MEMEX_CONFLICT'
-          throw error
-        }
-        if (record.provenance.evidence !== undefined) {
-          try {
-            record.provenance.evidence = normalizeMemoryEvidence(record.provenance.evidence)
-          } catch (error) {
-            // Older releases accepted arbitrary provenance. Preserve unchanged
-            // legacy evidence on updates, but reject new invalid evidence.
-            const previous = existing === undefined ? undefined : parseJson(existing.provenance_json)?.evidence
-            if (previous === undefined || !isDeepStrictEqual(previous, record.provenance.evidence)) throw error
-          }
-        }
-        if (options.archive !== undefined && existing !== undefined) {
-          const prior = this.get(record.id)
-          if (prior?.provenance?.sessionId !== options.archive.sessionId || prior?.provenance?.compactionId !== options.archive.compactionId) {
-            throw new Error('memory: archive record id already belongs to a different record')
-          }
-        }
-        if (options.expectedPath !== undefined && existing?.path !== options.expectedPath) {
-          throw new Error('memory: record changed during update; retry after re-reading it')
-        }
-        if (existing !== undefined && !existsSync(existing.path)) {
-          throw new Error('memory: record file missing; original and candidate files were preserved: ' + existing.path)
-        }
-        if (existing !== undefined) record.createdAt = existing.created_at
-        const text = renderRecordFile(record)
-        const cold = Number(existing?.cold ?? 0) === 1
-        const abstract = cold ? abstractOfBody(record.body) : ''
-        const preferred = cold
-          ? join(this.root, 'cold', record.workspaceKey, record.id + '.md')
-          : this.recordPath(record.workspaceKey, record.id)
-        const file = stage('write', record.id, existing?.path ?? null, preferred, text).path
-        const bytes = Buffer.byteLength(text, 'utf8')
-        db.prepare(`
-          INSERT INTO records (
-            id, workspace_key, workspace, scope, session_id, kind, title, summary, use_when,
-            tags_json, links_json, provenance_json, path, tokens, bytes, trust, status,
-            created_at, updated_at, read_count, last_read_at, cold, abstract
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
-          ON CONFLICT(id) DO UPDATE SET
-            workspace_key = excluded.workspace_key, workspace = excluded.workspace,
-            scope = excluded.scope, session_id = excluded.session_id, kind = excluded.kind,
-            title = excluded.title, summary = excluded.summary, use_when = excluded.use_when,
-            tags_json = excluded.tags_json, links_json = excluded.links_json,
-            provenance_json = excluded.provenance_json, path = excluded.path,
-            tokens = excluded.tokens, bytes = excluded.bytes, trust = excluded.trust,
-            status = excluded.status, updated_at = excluded.updated_at,
-            cold = excluded.cold, abstract = excluded.abstract
-        `).run(
-          record.id, record.workspaceKey, record.workspace, record.scope, record.sessionId,
-          record.kind, record.title, record.summary, record.useWhen,
-          safeJson(record.tags), safeJson(record.links), safeJson(record.provenance),
-          file, record.tokens, bytes, record.trust, record.status,
-          record.createdAt, record.updatedAt, cold ? 1 : 0, abstract,
-        )
-        const row = db.prepare('SELECT rowid FROM records WHERE id = ?').get(record.id)
-        if (existing !== undefined) db.prepare('DELETE FROM records_fts WHERE rowid = ?').run(row.rowid)
-        db.prepare('INSERT INTO records_fts (rowid, title, summary, use_when, tags, abstract) VALUES (?, ?, ?, ?, ?, ?)')
-          .run(row.rowid, record.title, record.summary, record.useWhen, tagsText(record.tags), abstract)
-        db.prepare('DELETE FROM record_terms WHERE record_id = ?').run(record.id)
-        const insertTerm = db.prepare('INSERT OR IGNORE INTO record_terms (record_id, term_hash) VALUES (?, ?)')
-        const cardText = [record.title, record.summary, record.useWhen, tagsText(record.tags)].join(' ')
-        for (const hash of new Set([...bodyTermHashes(record.body), ...bodyTermHashes(cardText)])) insertTerm.run(record.id, hash)
-        record.revision = db.prepare("INSERT INTO index_metadata (name, version) VALUES ('record_revision', 1) ON CONFLICT(name) DO UPDATE SET version = index_metadata.version + 1 RETURNING version").get().version
-        db.prepare('UPDATE records SET terms_indexed = 1, revision = ? WHERE id = ?').run(record.revision, record.id)
-        if (options.archive !== undefined) {
-          this.insertContextEvents(db, record.id, options.archive.events)
-          db.prepare('INSERT INTO archived_compactions (session_id, compaction_id, record_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(session_id, compaction_id) DO UPDATE SET record_id = excluded.record_id, created_at = excluded.created_at')
-            .run(options.archive.sessionId, options.archive.compactionId, record.id, Date.now())
-        }
-        return { ...record, path: file }
-      }, (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message))
+      return withFileTransaction(
+        this.root,
+        db,
+        (stage) => this.#writeRecordInTx(db, stage, record, options),
+        (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message),
+      )
     } catch (error) {
-      if (error !== null && typeof error === 'object') {
-        try {
-          error.recordId = record.id
-          error.message += ' (record id ' + record.id + '; inspect before retry)'
-        } catch {}
-      }
+      this.#decorateWriteError(error, record.id)
       throw error
     }
+  }
+
+  /**
+   * Run a multi-record operation atomically inside one `withFileTransaction`
+   * (`BEGIN IMMEDIATE` + coordinated copy-on-write file staging and rollback).
+   */
+  transactRecords(work, options = {}) {
+    if (typeof work !== 'function') {
+      throw new TypeError('memory: transactRecords requires a work(tx) callback')
+    }
+    const db = this.database()
+    const faultHook = typeof options?._faultHook === 'function' ? options._faultHook : undefined
+    return withFileTransaction(
+      this.root,
+      db,
+      (stage) => {
+        const stagedIds = new Set()
+        const tx = {
+          db,
+          rowById: (id, filter = {}) => this.#rowByIdInTx(db, id, filter),
+          get: (id, filter = {}) => this.#getInTx(db, id, filter),
+          write: (input, writeOptions = {}) => {
+            const record = this.normalize(input, { deferEvidenceValidation: true })
+            if (stagedIds.has(record.id)) {
+              const dupErr = new Error(`memory: record "${record.id}" cannot be staged more than once within the same transaction`)
+              dupErr.code = 'MEMEX_DUPLICATE_TX_WRITE'
+              throw dupErr
+            }
+            const guardedStage = (kind, id, oldPath, preferred, text) => {
+              if (stagedIds.has(id)) {
+                const dupErr = new Error(`memory: record "${id}" cannot be staged more than once within the same transaction`)
+                dupErr.code = 'MEMEX_DUPLICATE_TX_WRITE'
+                throw dupErr
+              }
+              stagedIds.add(id)
+              return stage(kind, id, oldPath, preferred, text)
+            }
+            try {
+              return this.#writeRecordInTx(db, guardedStage, record, writeOptions)
+            } catch (error) {
+              this.#decorateWriteError(error, record.id)
+              throw error
+            }
+          },
+          setStatus: (id, status, filter = {}) => {
+            if (!MEMORY_STATUSES.includes(status)) throw new Error(`memory: unknown status "${status}"`)
+            const record = tx.get(id, filter)
+            if (record === undefined) return undefined
+            return tx.write(
+              { ...record, id, status, createdAt: record.createdAt, body: record.body },
+              { expectedPath: record.path, expectedRevision: record.revision },
+            )
+          },
+          faultPoint: (stepName) => {
+            if (faultHook !== undefined) faultHook(stepName, tx)
+          },
+        }
+        const result = work(tx)
+        tx.faultPoint('before_commit')
+        if (typeof options?._faultBeforeCommit === 'function') {
+          options._faultBeforeCommit(tx)
+        } else if (options?._faultBeforeCommit === true) {
+          const faultErr = new Error('memory: injected fault before transaction commit')
+          faultErr.code = 'MEMEX_FAULT_BEFORE_COMMIT'
+          throw faultErr
+        }
+        return result
+      },
+      (error) => this.logger?.()?.warn?.('memory: file cleanup deferred: ' + error.message),
+    )
   }
 
   /** Read one stored row as a card, without the body. */

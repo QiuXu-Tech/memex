@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
@@ -168,28 +168,79 @@ test('writeAtomicFileSync preserves symlinks and target permissions without leav
   })
 })
 
-test('withExclusiveFileLockSync recovers stale locks and cleans up lockfile on throw', () => {
-  withTempDir('lock', (dir) => {
+test('withExclusiveFileLockSync writes owner JSON, reclaims dead-PID locks, refuses to steal live locks (ELOCKTIMEOUT), and guards release by ino + token', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'memex-rt-lock-'))
+  try {
     const lockPath = join(dir, 'nested', 'resource.lock')
     mkdirSync(join(dir, 'nested'), { recursive: true })
-    writeFileSync(lockPath, '999999\n')
+
+    // 1. Dead PID lock (obtained from an actually exited child process) is safely reclaimed
+    const deadChild = spawnSync(process.execPath, ['-e', 'process.exit(0)'])
+    assert.ok(Number.isSafeInteger(deadChild.pid) && deadChild.pid > 0)
+    writeFileSync(lockPath, `${JSON.stringify({ pid: deadChild.pid, token: 'dead-token-1', createdAt: Date.now() - 10_000 })}\n`)
     const past = new Date(Date.now() - 10_000)
     utimesSync(lockPath, past, past)
 
     const out = withExclusiveFileLockSync(lockPath, () => {
       assert.equal(existsSync(lockPath), true)
+      const owner = JSON.parse(readFileSync(lockPath, 'utf8').trim())
+      assert.equal(owner.pid, process.pid)
+      assert.equal(typeof owner.token, 'string')
+      assert.ok(owner.token.length >= 16)
+      assert.equal(typeof owner.createdAt, 'number')
       return 'acquired'
-    }, { staleMs: 1000, timeoutMs: 500 })
+    }, { staleMs: 100, timeoutMs: 500 })
     assert.equal(out, 'acquired')
     assert.equal(existsSync(lockPath), false)
 
+    // 2. Active live holder exceeding BOTH staleMs and timeoutMs MUST NOT be stolen -> throws ELOCKTIMEOUT
+    const liveHolder = spawn(process.execPath, [
+      '-e',
+      'process.stdout.write("ALIVE\\n"); process.stdin.once("data", () => process.exit(0))',
+    ], { stdio: ['pipe', 'pipe', 'pipe'] })
+    try {
+      await new Promise((resolveReady, rejectReady) => {
+        liveHolder.once('error', rejectReady)
+        liveHolder.stdout.once('data', () => resolveReady())
+      })
+      const livePayload = `${JSON.stringify({ pid: liveHolder.pid, token: 'live-holder-token', createdAt: Date.now() - 20_000 })}\n`
+      writeFileSync(lockPath, livePayload)
+      utimesSync(lockPath, past, past)
+      const beforeIno = statSync(lockPath).ino
+
+      assert.throws(
+        () => withExclusiveFileLockSync(lockPath, () => 'must-not-run', { timeoutMs: 60, staleMs: 20, pollMs: 4 }),
+        (err) => err?.code === 'ELOCKTIMEOUT' && err?.retryable === true && err?.holderPid === liveHolder.pid,
+      )
+      assert.equal(existsSync(lockPath), true, 'live holder lock file must remain untouched after waiter timeout')
+      assert.equal(statSync(lockPath).ino, beforeIno)
+      assert.equal(readFileSync(lockPath, 'utf8'), livePayload)
+      rmSync(lockPath, { force: true })
+    } finally {
+      liveHolder.stdin.end('bye')
+      await new Promise((r) => liveHolder.once('close', r))
+    }
+
+    // 3. Delayed release must verify both ino and token so a replaced lock file is never unlinked
+    withExclusiveFileLockSync(lockPath, () => {
+      // Simulate external replacement (even if inode were reused on tmpfs, token differs)
+      rmSync(lockPath, { force: true })
+      writeFileSync(lockPath, `${JSON.stringify({ pid: process.pid, token: 'new-owner-token', createdAt: Date.now() })}\n`)
+    })
+    assert.equal(existsSync(lockPath), true, 'delayed finally release must not delete lock with different token')
+    assert.equal(JSON.parse(readFileSync(lockPath, 'utf8').trim()).token, 'new-owner-token')
+    rmSync(lockPath, { force: true })
+
+    // 4. Clean release on callback exception
     assert.throws(() => {
       withExclusiveFileLockSync(lockPath, () => {
         throw new Error('boom')
       })
     }, /boom/)
     assert.equal(existsSync(lockPath), false)
-  })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('upsertRollingContinuityLedger deduplicates, marks superseded on empty retraction, and does not resurrect superseded items', () => {
