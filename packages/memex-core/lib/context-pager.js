@@ -9,6 +9,7 @@
  * events, falls back to the rendered record body, or emits an explicit conflict
  * guard summarizing all competing sides when budget cannot fit every full body.
  */
+import { createHash } from 'node:crypto'
 import { materializeContext, resolveContextVariant } from './context-materializer.js'
 import { eventsToMaterializerPages } from './context-events.js'
 import {
@@ -252,6 +253,13 @@ export function materializeStoreContext(input = {}) {
       const isArchive = estimated > ARCHIVE_CARD_TOKENS && (row.kind === 'episode' || rawBody.includes('<compacted-summary>') || /^L1 归档/.test(String(row.title ?? '')))
       sources.push({ recordId: row.id, source: isArchive ? 'record-card' : record.body === undefined ? 'record-summary' : 'record', events: 0 })
       const baseTitle = isArchive ? `[card] ${row.title ?? row.id}` : row.title
+      // R8: Pin invariant project goals & rolling session ledgers to deterministic leading KV-cache slots (1..3)
+      const coordRole = record.provenance?.coordination?.projectRole
+      const rollingKind = record.provenance?.rollingLedger
+      const kvAnchorSlot = coordRole === 'project_goal'
+        ? 0.1
+        : (rollingKind === 'constraints' ? 0.2 : (rollingKind === 'rejected_options' ? 0.3 : null))
+      const pageSeq = kvAnchorSlot ?? Number(row.createdAt ?? 0)
       pages.push({
         id: row.id,
         title: badge ? `${badge} ${baseTitle ?? row.id}` : baseTitle,
@@ -260,9 +268,10 @@ export function materializeStoreContext(input = {}) {
         body: isArchive ? archiveCard({ ...row, body: rawBody }, queries.join(' ')) : rawBody,
         card: isArchive,
         sourceId: isArchive ? row.id : undefined,
-        sequence: Number(row.createdAt ?? 0),
-        createdAt: Number(row.createdAt ?? 0),
+        sequence: pageSeq,
+        createdAt: pageSeq,
         pinned: pinnedIds.has(row.id),
+        ...(kvAnchorSlot !== null ? { kvAnchorSlot } : {}),
       })
     }
   }
@@ -319,15 +328,15 @@ export function materializeStoreContext(input = {}) {
           const snippet = String(row.summary || body || '').replace(/\s+/g, ' ').trim().slice(0, 140)
           return `- ${row.id} (${ver}): ${snippet}`
         })
-        const minSeq = Math.min(...conflict.records.map(({ row }) => Number(row.createdAt ?? 0)))
+        const tailEdgeSeq = 8_000_000_000_000_000 + activeConflicts.length
         workingPages.push({
           id: guardId,
           title: `[ACTIVE CONFLICT — DO NOT ASSUME SINGLE SIDE] ${conflict.groupKey}`,
           summary: `Unresolved conflict across ${recIds.join(', ')} (${conflict.reason})`,
           useWhen: 'reconcile conflicting records against live code/user before acting',
           body: `Unresolved conflict (${conflict.reason}) on ${conflict.groupKey}. Verify current source/tests before choosing:\n${lines.join('\n')}`,
-          sequence: minSeq,
-          createdAt: minSeq,
+          sequence: tailEdgeSeq,
+          createdAt: tailEdgeSeq,
           pinned: true,
         })
         guardCoreIds.push(guardId)
@@ -363,8 +372,41 @@ export function materializeStoreContext(input = {}) {
     }
   }
 
+  const anchorIds = pages.filter((p) => p.kvAnchorSlot !== undefined && materialized.includedIds.includes(p.id))
+    .sort((a, b) => a.kvAnchorSlot - b.kvAnchorSlot)
+    .map((p) => p.id)
+  let leadingAnchorChars = 0
+  let leadingAnchorHash = null
+  if (anchorIds.length > 0 && typeof materialized.text === 'string') {
+    const timelineMarker = '\n\n### context page '
+    const firstTimelineIdx = materialized.text.indexOf(timelineMarker)
+    if (firstTimelineIdx >= 0) {
+      const timelinePart = materialized.text.slice(firstTimelineIdx + 2)
+      // Extract contiguous leading anchor sections from timelinePart
+      const sections = timelinePart.split('\n\n### context page ')
+      const kept = []
+      for (let i = 0; i < sections.length; i += 1) {
+        const sec = i === 0 ? sections[0] : `### context page ${sections[i]}`
+        const matchId = anchorIds[i]
+        if (matchId && sec.startsWith(`### context page ${matchId}\n`)) {
+          kept.push(sec)
+        } else {
+          break
+        }
+      }
+      if (kept.length > 0) {
+        const anchorBlock = kept.join('\n\n')
+        leadingAnchorChars = Buffer.byteLength(anchorBlock, 'utf8')
+        leadingAnchorHash = createHash('sha256').update(anchorBlock, 'utf8').digest('hex').slice(0, 16)
+      }
+    }
+  }
+
   return {
     ...materialized,
+    kvAnchorIds: anchorIds,
+    leadingAnchorBytes: leadingAnchorChars,
+    leadingAnchorHash,
     unavailableIds: requiredIds.filter(id => !rows.some(row => row.id === id)),
     sources,
     pages: pages.length,
