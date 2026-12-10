@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s3-contextual-approval-validation",
+  "checked_date": "2026-11-29",
+  "timezone": "Asia/Taipei",
+  "purpose": "Accept the actual explicit contextual approval without replacing user words or changing experimental scope.",
+  "code": {
+    "ref": "scripts/paper1/batch_limits.py",
+    "sha256": "6ec3e2af1c34319dcf2ba8b84d44b34d0fe6284caed135c92085fcc90443ffcd"
+  },
+  "tests": {
+    "dedicated_s3": {
+      "passed": 16,
+      "failed": 0
+    },
+    "paper1_python": {
+      "discovered": 742,
+      "passed": 733,
+      "skipped": 9,
+      "failed": 0,
+      "errors": 0
+    },
+    "paper1_node": {
+      "passed": 123,
+      "skipped": 0,
+      "failed": 0
+    },
+    "project": {
+      "passed": 197,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "red_observed": "Prior code rejected the exact contextual user message with s3_user_approval_required; after repair the bound actual message activates the original single block.",
+  "negative_cases": [
+    "missing context",
+    "wrong proposal ref or sha256",
+    "unrelated context",
+    "scope expansion",
+    "record quote mismatch",
+    "bare ambiguous assent",
+    "refusal"
+  ],
+  "test_counts_are_not_scientific_samples": true,
+  "model_requests": 0,
+  "actual_ledger_writes": 0
+}

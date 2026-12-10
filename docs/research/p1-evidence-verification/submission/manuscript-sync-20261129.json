@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "status": "SOURCES_SYNCHRONIZED_DOCUMENTS_REBUILT_NOT_READY",
+  "checked_at_utc": "2026-11-29T07:24:33.362185+00:00",
+  "recovered_source_revision": "2bc3be3f",
+  "previous_canonical_source_sha256": "d1b46b6e2f105664ed3294e6ac10eb5e6fd785b8cffc52e0f57faf1df1e6fc22",
+  "canonical_source_sha256": "c92624f9eb039d588a8e4380c965d56762db4770aa531072dba116f41b6a85ab",
+  "changed_scope": [
+    "Draft date and concise author-information/final-review status",
+    "S1/S2 failed native preparations as development evidence only",
+    "Previously recorded programmatic/AI-assisted material preparation and bounded oracle qualification",
+    "Accurate substantive AI assistance; optional individual contribution section omitted",
+    "Appendix provenance for the added development records"
+  ],
+  "unchanged_scientific_regions": {
+    "abstract": true,
+    "main_method_and_related_work": true,
+    "planned_evaluation_and_formal_result_tables": true,
+    "limitations": true,
+    "conclusion": true
+  },
+  "pending_markers_before": 56,
+  "pending_markers_after": 56,
+  "evidence_file_sha256": {
+    "artifacts/native-supplement-01/observations.json": "95ba8d536338ef3aebc056031fc2afcb1007e90323102141154e9994c9b2e7c3",
+    "artifacts/native-supplement-02/execution-report.md": "d5adbe1b8d89d7d531335739e9d8e3e2520bace91ccc07c7fd982b817482c376",
+    "artifacts/native-supplement-02/execution-result.json": "71c639527674ccb2826db6a4cc8c6ca61696bdc2fbc6938637d0118fb9d221d9",
+    "artifacts/native-supplement-02/budget-trajectory.json": "f6ca8b21b27f04c6423fed3e516bed487ed2a3c203eb3a79eb3d4b8d7d68caf5",
+    "ANNOTATION_V2.md": "b77aad08f64652f9242a00ca6a7ac040be134dcee61682e47fd619091d601898",
+    "artifacts/remaining-completion-01/oracle-qualification-01/README.md": "cf22f49ff3522e31163fe41cacb4a4b4c1635eaa073dccf7a8585440d9442bd8"
+  },
+  "historical_evidence_files_unchanged": true,
+  "canonical_pdf_sha256": "03c27e30230755527b1eddfc444a630b5583156da09319f429ef5320e93cc95f",
+  "review_pdf_sha256": "e165db775c2bc3641216e9a20eab48a369ff199b96ba39cb01ff07fc94b4326a",
+  "document_source_zip_sha256": "813f6a8528239eba14faef73b42dc5a4f6a6bf8831c7b6ddcd1f968c11502a66",
+  "new_model_calls": 0,
+  "new_method_results": 0,
+  "author_final_review_and_approval": "PENDING",
+  "submission_performed": false
+}

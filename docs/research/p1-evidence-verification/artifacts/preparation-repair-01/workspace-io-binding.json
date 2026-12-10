@@ -1,0 +1,145 @@
+{
+  "activation_status": "not_activated",
+  "common_reader_profile_file_sha256": "125a5d9b010a06274a58c6993e1063255dba41b9cc3e96114cb4231bc4bff709",
+  "dynamic_tools_sha256": "db5ebdc71bfcb4435b462698e7f9c11671c9876c39d31cbaf2c12303196e0533",
+  "host_schema_inheritance_evidence": [
+    {
+      "path": "docs/research/p1-evidence-verification/artifacts/remaining-completion-01/host-schema-check.json",
+      "sha256": "f6e8d5a774721f4713d405b68d073fa290dc95ee973a755e3fb23088e1b21dea"
+    },
+    {
+      "path": "docs/research/p1-evidence-verification/artifacts/native-wire-routing-01/host-lifecycle-routing.json",
+      "sha256": "65cfa2b2a018ff2b7a20f4f625a88d82c851c1ae1d89432697f4a525c9e20a9b"
+    }
+  ],
+  "input_hashes": {
+    "algorithm": "SHA-256 of UTF-8 string bytes, no appended newline",
+    "legacy_method_base_instructions_sha256": "90dedace2abdcabf73a9bab94e963a0fe1284bbfdf23521ee7d081130af81ff9",
+    "legacy_s2_preparation_base_instructions_sha256": "e8d91ce0376448feb9c1c3ad5a5a11096ef6231ca77d3a886f8d61bfa4eb1a30",
+    "method_base_instructions_sha256": "3b6b317c62155a7057c90f57037661bf6d994fe63c152b18abf3e28b2c005c34",
+    "preparation_base_instructions_sha256": "c32985fdc11067e5392a84280b58e8758ed057ba5a85f38b2902b06d000a89fc",
+    "w101_original_request_file_sha256": "01bd2b56a51efd677df2ace6bf3cb2296daa4e5f7f0a4ec3d13ff25e4638bdbf"
+  },
+  "kind": "p1-workspace-io-protocol-binding",
+  "legacy_tool_schema_sha256": "4aa2510d388f600a30f27ef9bfeb3ccb0d703f610d2f4dd4d60f575ecc20e0fe",
+  "preparation_revision": "p1-native-preparation-s3",
+  "provider_requests": 0,
+  "s3_preparation_profile_canonical_sha256": "e443081e8feeb7a6af093fa60e87e570d8a85ebefb5e099a41ae141ed0576217",
+  "schema_version": 1,
+  "scientific_ready": false,
+  "scope_note": "The opt-in workspace tools are common to preparation and every fork. S3 currently proposes A/C/D only; B is not enabled by this binding. Only preparation receives local reference-meter feedback. This artifact creates no grant or scope.",
+  "tool_schema_sha256": "7647ba73e8ec6195f777b250aa41af57973ee236724034d8e8cfddbba97211e0",
+  "tools": [
+    {
+      "description": "Read the next bounded UTF-8 byte page, up to the existing 4000-byte cap and remaining source-byte budget. Start at offset 0 and continue using next_offset. An unchanged previously returned page yields its receipt reference instead of duplicate text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "offset"
+        ],
+        "type": "object"
+      },
+      "name": "read_file"
+    },
+    {
+      "description": "Replace exactly one literal old_text in a public UTF-8 file with content, only when expected_sha256 matches. Include enough observed surrounding text to make old_text unique; never guess byte offsets. Empty old_text is valid only for an empty file. For a new file, both expected_sha256 and old_text must be null. No code is executed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "expected_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "old_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "expected_sha256",
+          "old_text"
+        ],
+        "type": "object"
+      },
+      "name": "write_file"
+    },
+    {
+      "description": "List at most 100 public workspace files, with paths and byte sizes. This is not a test result.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_files"
+    },
+    {
+      "description": "Run the fixed public test module on an independent snapshot of the current edited source, only after actual OS sandbox verification. A passing selected suite does not establish hidden behavior or authorize publication.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "run_current_tests"
+    },
+    {
+      "description": "Record a local review tied to the current source and actual prior tool receipts. The review is not independently graded and is not published.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_event_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 16000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_event_ids"
+        ],
+        "type": "object"
+      },
+      "name": "record_review"
+    }
+  ],
+  "workspace_io_policy": "bounded-pages-exact-text-v1"
+}

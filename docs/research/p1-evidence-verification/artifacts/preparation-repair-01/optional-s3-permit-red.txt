@@ -1,0 +1,84 @@
+Command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -B -m unittest discover -s test -p test_paper1_native_permit_s3.py -v
+
+test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected (test_paper1_native_permit_s3.OptionalS3PermitTests.test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected) ... FAIL
+test_old_manifest_cannot_trigger_unverified_s3_fallback (test_paper1_native_permit_s3.OptionalS3PermitTests.test_old_manifest_cannot_trigger_unverified_s3_fallback) ... FAIL
+test_s3_validator_executes_verified_bytes_after_path_replacement (test_paper1_native_permit_s3.OptionalS3PermitTests.test_s3_validator_executes_verified_bytes_after_path_replacement) ... FAIL
+
+======================================================================
+FAIL: test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected (test_paper1_native_permit_s3.OptionalS3PermitTests.test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 39, in test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected
+    result = self.admit()
+             ^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit.py", line 76, in admit
+    return M.admit_permit(self.path, self.expected, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/native_permit.py", line 268, in admit_permit
+    raise PermitError('runtime_manifest_coverage_mismatch')
+p1_native_permit_test.PermitError: runtime_manifest_coverage_mismatch
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 41, in test_explicit_hash_bound_s3_member_is_admitted_and_drift_is_rejected
+    self.fail('explicit hash-bound S3 validator is not supported: ' + str(error))
+AssertionError: explicit hash-bound S3 validator is not supported: runtime_manifest_coverage_mismatch
+
+======================================================================
+FAIL: test_old_manifest_cannot_trigger_unverified_s3_fallback (test_paper1_native_permit_s3.OptionalS3PermitTests.test_old_manifest_cannot_trigger_unverified_s3_fallback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/native_permit.py", line 292, in admit_permit
+    namespace['validate_authorization'](strict_json(auth_raw))
+  File "/tmp/tmpb3p3eh1v/source/scripts/paper1/batch_limits.py", line 1164, in validate_authorization
+    assert '_VERIFIED_PREPARATION_POLICY_S3' in globals()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 71, in test_old_manifest_cannot_trigger_unverified_s3_fallback
+    self.admit()
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit.py", line 76, in admit
+    return M.admit_permit(self.path, self.expected, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/native_permit.py", line 294, in admit_permit
+    raise PermitError('invalid_batch_authorization') from exc
+p1_native_permit_test.PermitError: invalid_batch_authorization
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 73, in test_old_manifest_cannot_trigger_unverified_s3_fallback
+    self.fail('verified legacy validator lacks a fail-closed S3 binding: ' + str(error))
+AssertionError: verified legacy validator lacks a fail-closed S3 binding: invalid_batch_authorization
+
+======================================================================
+FAIL: test_s3_validator_executes_verified_bytes_after_path_replacement (test_paper1_native_permit_s3.OptionalS3PermitTests.test_s3_validator_executes_verified_bytes_after_path_replacement)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 88, in test_s3_validator_executes_verified_bytes_after_path_replacement
+    result = self.admit()
+             ^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit.py", line 76, in admit
+    return M.admit_permit(self.path, self.expected, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/native_permit.py", line 268, in admit_permit
+    raise PermitError('runtime_manifest_coverage_mismatch')
+p1_native_permit_test.PermitError: runtime_manifest_coverage_mismatch
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_permit_s3.py", line 90, in test_s3_validator_executes_verified_bytes_after_path_replacement
+    self.fail('verified S3 bytes were not safely injected: ' + str(error))
+AssertionError: verified S3 bytes were not safely injected: runtime_manifest_coverage_mismatch
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.039s
+
+FAILED (failures=3)
+
+Exit code: 1

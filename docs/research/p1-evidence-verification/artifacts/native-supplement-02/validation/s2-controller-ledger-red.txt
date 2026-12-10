@@ -1,0 +1,89 @@
+EEEEEEE
+======================================================================
+ERROR: test_activation_preserves_history_cash_and_method_allowance (test_paper1_native_supplement2.NativeSupplement2Tests.test_activation_preserves_history_cash_and_method_allowance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_code_binding_is_checked_at_admission_without_breaking_historical_replay (test_paper1_native_supplement2.NativeSupplement2Tests.test_code_binding_is_checked_at_admission_without_breaking_historical_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_completed_status_alone_and_out_of_order_scope_do_not_open_gate (test_paper1_native_supplement2.NativeSupplement2Tests.test_completed_status_alone_and_out_of_order_scope_do_not_open_gate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_first_failure_blocks_unconsumed_followups_and_cannot_be_replayed (test_paper1_native_supplement2.NativeSupplement2Tests.test_first_failure_blocks_unconsumed_followups_and_cannot_be_replayed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_four_new_bounds_do_not_change_old_native_limits_or_cash (test_paper1_native_supplement2.NativeSupplement2Tests.test_four_new_bounds_do_not_change_old_native_limits_or_cash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_new_approval_has_exact_quote_limits_order_and_identity (test_paper1_native_supplement2.NativeSupplement2Tests.test_new_approval_has_exact_quote_limits_order_and_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+======================================================================
+ERROR: test_s2_presence_dryrun_and_old_grants_never_activate_new_authority (test_paper1_native_supplement2.NativeSupplement2Tests.test_s2_presence_dryrun_and_old_grants_never_activate_new_authority)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 41, in setUp
+    self.implementation = self.make_implementation()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_supplement2.py", line 62, in make_implementation
+    names = M.S2_REQUIRED_IMPLEMENTATION_FILES
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'p1_batch_limits_test' has no attribute 'S2_REQUIRED_IMPLEMENTATION_FILES'
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.971s
+
+FAILED (errors=7)

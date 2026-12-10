@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "kind": "p1-preparation-repair-integrated-validation",
+  "checked_date": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "source_base_commit": "2bc3be3f51dace9bc3fab7adacc365f41eead05c",
+  "execution_scope": "offline engineering verification, synthetic transports and read-only existing-device diagnostics",
+  "scientific_results_created": 0,
+  "live_model_requests": 0,
+  "canonical_ledger_writes": 0,
+  "s3_approval_created": false,
+  "s3_activation_performed": false,
+  "environment": {
+    "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "node": "v24.22.3",
+    "packages": {
+      "openai": "3.60.0",
+      "requests": "2.34.2",
+      "tiktoken": "0.14.0",
+      "tokenizers": "0.22.2",
+      "numpy": "2.3.5",
+      "PyYAML": "6.0.4"
+    },
+    "pip_check": "No broken requirements found.",
+    "tokenizer_cache": {
+      "name": "cl100k_base",
+      "bytes": 1681126,
+      "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7",
+      "fetched_before_tests": true
+    }
+  },
+  "suites": [
+    {
+      "name": "P1 Python",
+      "command": "python -B -m unittest discover -s test -p test_paper1_*.py -v",
+      "discovered": 734,
+      "passed": 725,
+      "skipped": 9,
+      "failed": 0,
+      "errors": 0,
+      "exit_code": 0,
+      "seconds": 50.85,
+      "log": "paper1-python-final.log",
+      "source_and_tests_unchanged_during_run": true
+    },
+    {
+      "name": "P1 JavaScript",
+      "command": "node --test test/paper1-*.mjs",
+      "passed": 123,
+      "skipped": 0,
+      "failed": 0,
+      "exit_code": 0,
+      "log": "paper1-node.log"
+    },
+    {
+      "name": "Main project after bundle build",
+      "command": "node --import ./test/register.mjs ./test/run.mjs",
+      "passed": 197,
+      "skipped": 0,
+      "failed": 0,
+      "exit_code": 0,
+      "log": "project-built-test.log",
+      "bundle_build_and_check_passed": true
+    }
+  ],
+  "skipped_tests": [
+    "test_controller_exception_retains_numbered_attempt_without_claiming_source_success (test_paper1_python_workflow.PythonWorkflowTests.test_controller_exception_retains_numbered_attempt_without_claiming_source_success) ... skipped 'pinned local environment unavailable'",
+    "test_execute_preflight_creates_no_attempt_and_never_spawns (test_paper1_python_workflow.PythonWorkflowTests.test_execute_preflight_creates_no_attempt_and_never_spawns) ... skipped 'pinned local environment unavailable'",
+    "test_real_fixture_all_xfail_is_not_a_passing_test (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_all_xfail_is_not_a_passing_test) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_collection_error_and_all_xfail_never_count_as_success (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_collection_error_and_all_xfail_never_count_as_success) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_import_outside_workspace_is_rejected (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_import_outside_workspace_is_rejected) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_network_guard_retains_failed_attempt (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_network_guard_retains_failed_attempt) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'",
+    "test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest) ... skipped 'existing pinned local Python fixture runtime unavailable; no installation attempted'"
+  ],
+  "skip_explanation": "Nine existing Python-workflow fixture tests require an unavailable separate pinned local interpreter/project fixture. These tests were not executed, and no successful macOS or Linux fixture run is inferred.",
+  "counts_must_not_be_added_to_component_runs": true,
+  "component_evidence": {
+    "workspace_and_permit": "workspace-validation-summary.json",
+    "blocked_completion_receipts": "blocked-receipt-export-validation.json",
+    "component_cycles_precede_final_integrated_run": true
+  },
+  "runtime_code_binding": "../native-supplement-03/implementation-manifest.json",
+  "source_and_test_hashes": {
+    "scripts/paper1/analyze.py": "0ff22e7b734e9cc8dd46894a11b14751774924207551229c0a2cd2396de4f0d2",
+    "scripts/paper1/annotation.py": "eef52ad66fd862022e6272e3b3d91e7d651bdf766d0b4d0d194e1c30eb80b016",
+    "scripts/paper1/approvals.py": "1f63d0aedd024172f91e455ef4c64326aa6602ab3e754bebc693fab1590706c6",
+    "scripts/paper1/batch_limits.py": "a7f41d1ba5ef44e170850a8eb7ca1d262761059721b86e14fae9be15dc66043c",
+    "scripts/paper1/check_rawrag_runtime.py": "cbbfa7cbe07e9a725077739efbf5096d7e7a7811378f600f543fcddc6349e582",
+    "scripts/paper1/deepseek-config.json": "0d168db6ab3aa28d23fbb66acfc969c268748bde8ab76bc628f56091f00371ca",
+    "scripts/paper1/deepseek-diagnostic-config.json": "7b361c3808dbb99b965818eb27fbea12f1aac2550e1e9537796769d0e430b0c0",
+    "scripts/paper1/deepseek-native-preparation-s2-profile.json": "5cb8c2a51315fc1798a9b6c3352c5fd1b672b5f68511c5ddb56a0697c7d87e33",
+    "scripts/paper1/deepseek-native-preparation-s3-profile.json": "e6f48d14513ce6b1e03b8cd088d027ad4e606e3ba64c48f6db92bd63e1f65fbd",
+    "scripts/paper1/deepseek-reader-profile.json": "125a5d9b010a06274a58c6993e1063255dba41b9cc3e96114cb4231bc4bff709",
+    "scripts/paper1/deepseek_native_relay.py": "ef2ac62c9c662ec3cb0f822407af128c57dd323b927fda30b038d7ddb517d422",
+    "scripts/paper1/design_analysis.py": "3d802750686da69ab69c2b9e366c1f9f921b18469693cc39c40bc02f845f6b2c",
+    "scripts/paper1/development_driver.py": "eda4a53f25dfef20fb45558f5339759e8e49d95634475de104bd1640f5286d5b",
+    "scripts/paper1/development_oracle.py": "c0813faeb30ca5dff1fa321ea42c14e36a0bc92146f1ab655a835b67dcdcf0a6",
+    "scripts/paper1/experiment.py": "6d046f6b53cd2b287d3a2d3c628bfb79dae3789121a9675c41a1a6ccaa1bc6ea",
+    "scripts/paper1/live_mcp.py": "506495a05a5dc4107f8461c23bdaac2f5df5256bb62a83067028e81f66cfa22a",
+    "scripts/paper1/native_backend.py": "6d645c0df41ebffc6e3c93e1ca6af8df2252ea9a45beb1ed943788d9f20959b8",
+    "scripts/paper1/native_driver.py": "8054dee7aef292e540c03089cce0b5bcf947036a79c6e5b9be8a038a66495682",
+    "scripts/paper1/native_live.py": "03478e962bf5f7a9757762b17d42afbd7f4a92cad0c9477fb246eb4f7c80a544",
+    "scripts/paper1/native_permit.py": "28269a8e0331979a97899d5decb78b98a5482ebb2c401fd875e8e25170986773",
+    "scripts/paper1/native_readonly.py": "244de8991ba61ed3cdad031a126656d2f85fdbe6b9babefa6f8c1eb7347a4b7d",
+    "scripts/paper1/native_smoke.py": "b01e9e2b651594d17dfcec7c9f7e1e37b9569a06c3848db9e563edc61abeb56b",
+    "scripts/paper1/native_usage.py": "3a5f5a1d83176e64b4e17afb0a6fa2ff94bb543804bc5a9965bed5aa26de1ae4",
+    "scripts/paper1/paired_dispatch.py": "b6fa84f6f1896a8d0818bdb67d47d3df9d4f0d923800dd7f93375544d79c8364",
+    "scripts/paper1/paired_runner.py": "3e23f6cee365223753a48c8d7da2846413884daf19f67839ba06703149d611fd",
+    "scripts/paper1/paired_runtime.py": "3908cec7b0ed04d2990795aee8db0cbda1a6abb45d61f05ff31291f24bb9a5c0",
+    "scripts/paper1/preparation_policy.py": "86a29e4f05da1f600c41904cc22c2b4cb1a76921b5bfb72b9d7f6040b7ee9bef",
+    "scripts/paper1/preparation_policy_s3.py": "cbd3be727f6d2e8ba027ae67f5f0681e59940ea3ac44dbd2b0d04e45e5b0a07d",
+    "scripts/paper1/public_workspace.py": "1648767ef59334ba3a58d364e014045bf66e57268475a2937fd514420e81381a",
+    "scripts/paper1/python_workflow.py": "c6126c050fad8a8023b9bdefb9e36f4f5a9b3307fb17dc9f5f6f41bf54c4152b",
+    "scripts/paper1/python_workflow_child.py": "d172977aa63a5e79f3a97e84b775189e2f3ffeaf9d8b875b109c8ce73639e8cc",
+    "scripts/paper1/rawrag-config.json": "008c4c92181141a1c8de42931c906aad23e959da4fd5db1e300c64ba2e664b27",
+    "scripts/paper1/rawrag_adapter.py": "cff65315547b43f84d834a931a24cc460a68c7e6110928b5b67d74db624cf242",
+    "scripts/paper1/rawrag_controller.py": "8b2df3b06b23ac77b7a1a2d9bf45c2d04257606ca7ccffe76af6b3c1a19819dc",
+    "scripts/paper1/reader_profile.py": "1101971d15e7f4cdac7b90370b7d85993684350296b75a4c8728d0d3bb307476",
+    "scripts/paper1/report.py": "3a8d9fc7cabe2aae51d3f978e326f5bb410b51d4c950905e7b1271e9dcd4de08",
+    "scripts/paper1/reproduce_sources.py": "f6d0f9e93ebac952d9d16852f3158f494793bbcc326736b1abd349e065e3ca00",
+    "scripts/paper1/run_native_supplement2.py": "f641eeec742fb80a3ae4a1c7c32426f3c7ebea040212eb281cd2be664d71d66c",
+    "scripts/paper1/run_native_supplement3.py": "bc4b578650ef4d7e47a46d3dd8924b7e811fc354d09f6e34a6163acb9aac3f78",
+    "scripts/paper1/runtime_controller.py": "06521688e8fdee5ed0604af10bee6a9aea15d0ff4b129702216591e3a659faf8",
+    "scripts/paper1/score.py": "bb6adb407e34df51f9dda8abf632975355cc2c36802fb425beb790786c68c9b0",
+    "scripts/paper1/taskpack.py": "d44903d914a88f40a55d9f86623fa10a8fd07710e888ad842b0c2f1105208570",
+    "scripts/paper1/taskpack_review.py": "39ac7d1b63ce76d0c3335b41965d2a3725b452f5333c036514c10b7db79d7c95",
+    "test/test_paper1_analysis.py": "490bc3edabc1e8361499a47f4ce6701cf87ceb514eba19de6036edd933c7cd6e",
+    "test/test_paper1_annotation.py": "d2108421c629d857d18269fb826bd5b32389edab9c6b85b52fece03fd5118f54",
+    "test/test_paper1_approvals.py": "4be562b0831ebed396dc3dacfa76aa0373e196966fb68aa53bef69eab848ba70",
+    "test/test_paper1_batch_limits.py": "f2eebea076c635eda9e6b3b339569c77eae0849d6a3e3dac0c7ab3c4d19debaf",
+    "test/test_paper1_deepseek_native_relay.py": "c565bcf05b7d41f127b170b6a4b9bc37ed884d17e7289761722c2fc633e56507",
+    "test/test_paper1_design_analysis.py": "6d759630cecc5172266f16285c069d9362d81a608daed3b6150507fada90af06",
+    "test/test_paper1_development_driver.py": "8f405b2436d8efe77d3d2e60d3a46e0d3332e5948887c560c86427cc38c6c895",
+    "test/test_paper1_development_oracle.py": "804657d706a94d05e69d96827c9e6324f9b0233c6a35fd5389516118a8abf46d",
+    "test/test_paper1_diagnostic_limits.py": "60d073056596fd9e5e8feb01e67ed77bfd23f9d78f55add5a936c0c7d4f45878",
+    "test/test_paper1_experiment.py": "1d9dab5dbd1b3bec24546dc4a0299cc897aaf725f6e24edc9f9d99a0eb9e9144",
+    "test/test_paper1_live_host.py": "74c747b108a090bcc6bda8028731f826cf41cc17931f72decdcc9ede649afe6e",
+    "test/test_paper1_native.py": "e4e84c80663b3c02d63b5b791ffb1b2b247bc8fd59df4a451ea40edc576dbcc1",
+    "test/test_paper1_native_backend.py": "8399eaea4061db3e1d487f7152d23272715c12e31561177b6aca6923b040e972",
+    "test/test_paper1_native_driver.py": "a99d1677e3202ba6aa0e2a0a822dc2347e881810d0315da4704bc228a5a78569",
+    "test/test_paper1_native_permit.py": "0090756261d03b738728024aee6ad96e100b38f2ce60baea877366603861f6b5",
+    "test/test_paper1_native_permit_s3.py": "9fe0b65cf5ee41136738c3f2217ec30ee03303a3ed9b50be3590d101b4ab963c",
+    "test/test_paper1_native_supplement.py": "8431d0a4dd9d84aa3ed679adac3766523a9db817ad6b52a7b340cde5d3219fa5",
+    "test/test_paper1_native_supplement2.py": "ff425e53266e703d5cef6e55789d5f4cb7abc104755b23e621f687cdb84a0d9f",
+    "test/test_paper1_native_supplement3.py": "83a84de9cc27cd67183356cf48715e8fc04dd4f33fa6fc5c911a6e2e2b5ab0da",
+    "test/test_paper1_native_usage.py": "bdb79315d0a57b4ea2709af678ed87cb72eca645e326dc76e78ccd61d64d3745",
+    "test/test_paper1_paired_dispatch.py": "eb97cc0daa894cd00cdeb1e8168e5d81cee54945409dfec7ff323dc443ba3d74",
+    "test/test_paper1_paired_runner.py": "657c9aaa7c7a60f755bd0f07063f33065324f1e09397017ed28666e04b43a27b",
+    "test/test_paper1_paired_runtime.py": "832093eeb0fade77648e6a51438a182ecdf647d5ac5319c927364b8de02fed3d",
+    "test/test_paper1_preparation_policy.py": "af0fb7ebe6413af1db11526ed31fd4cf782d3013efd81aed0575aef5503dc6be",
+    "test/test_paper1_public_workspace.py": "4a1b868a45061c85b59336137650efc292e97078050046f29d70478c7c184868",
+    "test/test_paper1_python_workflow.py": "dc5bb96caed7ee06a4a58303d21b5b159fd6ad403c3a8312b6ed3ae62c5d0beb",
+    "test/test_paper1_rawrag.py": "de1ec45b1183473f1e13645292e8911cdba397fc2713843714dd016c299f44f5",
+    "test/test_paper1_rawrag_controller.py": "2c27156400e8b72a61cf6b5e0fa4f1118b460bbfd204def4d6d65593ac10a94f",
+    "test/test_paper1_rawrag_runtime.py": "be2563d6b2a494111e62d130ea764ff218b9b3f1fd9d956b2c1accd94f27f21b",
+    "test/test_paper1_reader_profile.py": "e48b0ab553d8b0ed69ed6922305491d141a15fe18fa841b47b9d7e297f3376e9",
+    "test/test_paper1_report.py": "c01418aa0206003f87cc8ed7325a2c247f18c03e19f365eedf61c38c1a665f7c",
+    "test/test_paper1_reproduce_sources.py": "b6078bebe8fe1bfad036e8cce8e5fd29d6ba3a587c97d1544405c9bbd332e2bf",
+    "test/test_paper1_runtime_controller.py": "6818befbab68a501eded478e673fef38443796ce1f8521efef0d3f44f950ee73",
+    "test/test_paper1_s2_controller.py": "0699d23eff64c9b8d02e628da2494b453ca5e5aaf30076e97288c8ab79054532",
+    "test/test_paper1_s2_native_runtime.py": "21482ea5e7ff29935c2a11ba9f6e14b0756c65c2d82e5dfc04622f1c2293c80e",
+    "test/test_paper1_s2_orchestration.py": "978086372bb812ff0b27876b417e6e9e5d8897965615265a2785ccaaca441caf",
+    "test/test_paper1_s2_wrapper.py": "d9601aac562d7aad9f095f85fa244e03088599156c22872ac445ae9cde04f013",
+    "test/test_paper1_s3_controller.py": "4b3772d8a9db3f243661e16a4ac7e390ca7ad62cb201a53bf8b2c386ecc98ec3",
+    "test/test_paper1_s3_runtime.py": "b47790dd33372d6933ac1a7468f3c8ad11ea8c48a1c4e763d4159e46fd23b25b",
+    "test/test_paper1_s3_wrapper.py": "2957c2379fa4b90d1bc5594b4b837e0f66d28a12fdba85941a3956451ed17f6b",
+    "test/test_paper1_score.py": "75d4b33e0ef833491faf6eb846a43894086a06b55bee6c0745086e37694aa84b",
+    "test/test_paper1_taskpack.py": "4db407c1d30a78dbe81b350f18de4831e7c0b6bfd6595e2eac4f683fb87f8d39",
+    "test/test_paper1_taskpack_review.py": "c21599b193e336f8aed7323eb641eacc4940a7ed279710edfc7ce3426ee98c27",
+    "test/test_paper1_workspace_io_policy.py": "7a9ac9cef6f6f966b736192b6a83f7cad9084267297a2f7adc59b46668206888"
+  },
+  "evidence_files": [
+    {
+      "ref": "paper1-python-final.log",
+      "sha256": "e5b7ba1ae9bfcabebb2b66329af032ed437f2e9d8f5a7ef8f670d1e33b2ec6b3",
+      "bytes": 131367
+    },
+    {
+      "ref": "paper1-node.log",
+      "sha256": "640105f047a5b222a3872550e543600ad6b4bab1d78e5957b540b2530712bffd",
+      "bytes": 11873
+    },
+    {
+      "ref": "project-built-test.log",
+      "sha256": "ec6bc0220f529f29372ab723fd814429a43b31abd024d94784c049346ddbd566",
+      "bytes": 14155
+    },
+    {
+      "ref": "s3-wrapper-final-method-red.txt",
+      "sha256": "e5f83c2cdcda42f8f1161b93f2a328632a994ebe318cf58d8b00b09453e26b30",
+      "bytes": 2746
+    },
+    {
+      "ref": "s3-wrapper-green.txt",
+      "sha256": "5c1ba16af4a5df6bea2a2001615395363b23af40f642f849e033e4c0029089a1",
+      "bytes": 2033
+    },
+    {
+      "ref": "export-classification-red.txt",
+      "sha256": "9840884d5ecfba4fcb85fb6f53d2aa0d4c5bb30863cdb84b877d75f7677e40d9",
+      "bytes": 9483
+    },
+    {
+      "ref": "export-classification-green.txt",
+      "sha256": "fd035aa3666644da0e7f59e8b9d6e915d7f3a1092df8aedbb6f6411dcc08ee16",
+      "bytes": 4867
+    },
+    {
+      "ref": "blocked-receipt-export-red.txt",
+      "sha256": "9acf3e2a97d91bc0b73aef0bf65c6294b33ed7c73845bd8c5960652389ce7302",
+      "bytes": 11830
+    },
+    {
+      "ref": "blocked-receipt-export-green.txt",
+      "sha256": "add0f47b5a8098ceeae5f2aec47063d5884be38663611ef975757d024e29c738",
+      "bytes": 7975
+    },
+    {
+      "ref": "blocked-receipt-export-validation.json",
+      "sha256": "c6cb35f445483dd5e741229c6bc3e090f9805e6bcdcc350b5f44b8cf79980129",
+      "bytes": 2957
+    },
+    {
+      "ref": "s3-shared-export-binding-red.txt",
+      "sha256": "6a1fd2c1ecbfdcefd85d955f490e7382fa19cc2ebd113eb8dda635441dac3ad2",
+      "bytes": 3155
+    },
+    {
+      "ref": "s3-shared-export-binding-green.txt",
+      "sha256": "c80921309fcbbe2cdcb0a5045c5200e8b95159088141ea500fabc19f5cfcd079",
+      "bytes": 2389
+    },
+    {
+      "ref": "s3-authority-red.txt",
+      "sha256": "4a107ccc7a4de463f80b60ae083267e011bb0b4ec17cbb479ca1f6a4421be8d5",
+      "bytes": 15321
+    },
+    {
+      "ref": "s3-authority-green.txt",
+      "sha256": "f624b93b43f0366972a724deb48158b213784c9dd95995687321e52217927060",
+      "bytes": 2067
+    },
+    {
+      "ref": "s3-controller-red.txt",
+      "sha256": "e9957542a0f3280d41a60ef7d6601cc8ae8ade892986d56c25227bd9e16a0c07",
+      "bytes": 10069
+    },
+    {
+      "ref": "s3-controller-green.txt",
+      "sha256": "330e7c3d1a5e34f4f2630cdc7927270b5c1fa409708a78be966048cf2b6468ac",
+      "bytes": 3398
+    },
+    {
+      "ref": "s3-s2-controller-regression.txt",
+      "sha256": "c1219d84ef93547b94f4829f5eb7c2e0d9368b518afdf7b24a516a3dad9f9051",
+      "bytes": 4334
+    },
+    {
+      "ref": "s3-common-controller-regression.txt",
+      "sha256": "1c01d75e2f9c13c74c19415920a9bc963b0f724aae655b9c4ced392110d23874",
+      "bytes": 7685
+    },
+    {
+      "ref": "validation-requirements-resolved.txt",
+      "sha256": "320afd573c136cd4a0b4a81506324fe515556f4906e1537cdead761aba1af6b0",
+      "bytes": 628
+    },
+    {
+      "ref": "pip-check.txt",
+      "sha256": "9261363b733079a641c2e4cc9bc46ffa1d8336945a87f807b6cf68847dbc9b09",
+      "bytes": 30
+    }
+  ]
+}

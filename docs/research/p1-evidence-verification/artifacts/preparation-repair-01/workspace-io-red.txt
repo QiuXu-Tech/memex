@@ -1,0 +1,204 @@
+Command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -B -m unittest discover -s test -p test_paper1_workspace_io_policy.py -v
+
+test_feedback_uses_local_reference_meter_and_does_not_mutate_accounting (test_paper1_workspace_io_policy.ReferenceFeedbackTests.test_feedback_uses_local_reference_meter_and_does_not_mutate_accounting) ... FAIL
+test_host_records_and_sends_feedback_with_the_actual_tool_receipt (test_paper1_workspace_io_policy.ReferenceFeedbackTests.test_host_records_and_sends_feedback_with_the_actual_tool_receipt) ... FAIL
+test_exact_text_prevents_the_observed_mid_identifier_byte_edit (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_exact_text_prevents_the_observed_mid_identifier_byte_edit) ... FAIL
+test_fixed_pages_refer_to_observed_overlap_and_still_charge_calls (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_fixed_pages_refer_to_observed_overlap_and_still_charge_calls) ... FAIL
+test_literal_match_rejects_stale_absent_empty_and_overlapping_anchors (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_literal_match_rejects_stale_absent_empty_and_overlapping_anchors) ... FAIL
+test_new_and_empty_files_have_explicit_null_or_empty_anchors (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_new_and_empty_files_have_explicit_null_or_empty_anchors) ... FAIL
+test_old_and_s2_default_interfaces_stay_identical_and_opt_in_is_recorded (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_old_and_s2_default_interfaces_stay_identical_and_opt_in_is_recorded) ... FAIL
+test_opt_in_keeps_path_write_and_execution_limits (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_opt_in_keeps_path_write_and_execution_limits) ... FAIL
+test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema) ... FAIL
+test_utf8_page_cannot_loop_at_an_unrepresentable_remaining_byte (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_utf8_page_cannot_loop_at_an_unrepresentable_remaining_byte) ... FAIL
+test_written_hash_invalidates_old_page_reference (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_written_hash_invalidates_old_page_reference) ... FAIL
+
+======================================================================
+FAIL: test_feedback_uses_local_reference_meter_and_does_not_mutate_accounting (test_paper1_workspace_io_policy.ReferenceFeedbackTests.test_feedback_uses_local_reference_meter_and_does_not_mutate_accounting)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 244, in test_feedback_uses_local_reference_meter_and_does_not_mutate_accounting
+    self.assertTrue(callable(callback), 'preparation reference feedback is missing')
+AssertionError: False is not true : preparation reference feedback is missing
+
+======================================================================
+FAIL: test_host_records_and_sends_feedback_with_the_actual_tool_receipt (test_paper1_workspace_io_policy.ReferenceFeedbackTests.test_host_records_and_sends_feedback_with_the_actual_tool_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 284, in test_host_records_and_sends_feedback_with_the_actual_tool_receipt
+    self.assertIn('preparation_budget', envelope)
+AssertionError: 'preparation_budget' not found in {'ok': True, 'receipt': {'authorizesExecution': False, 'event_id': 'tool-a62937cbe9b24f39b9e48bae8615d23c', 'kind': 'public_workspace_operation', 'ok': True, 'result_sha256': 'bde7505b340ce96fd8b2f877dc4cc82395f3024a4e924908bf30fd238560f4a5', 'schema_version': 1, 'tool': 'list_files', 'workspace_after_sha256': 'f96e76759f894a937620452adb4104b17b2874bdf48c8ad71c7e5e7fabfe4af1', 'workspace_before_sha256': 'f96e76759f894a937620452adb4104b17b2874bdf48c8ad71c7e5e7fabfe4af1'}, 'result': {'files': [{'bytes': 1475, 'path': 'LICENSE.rst'}], 'next_offset': 1}}
+
+======================================================================
+FAIL: test_exact_text_prevents_the_observed_mid_identifier_byte_edit (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_exact_text_prevents_the_observed_mid_identifier_byte_edit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 75, in test_exact_text_prevents_the_observed_mid_identifier_byte_edit
+    current = self.broker()
+              ^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_fixed_pages_refer_to_observed_overlap_and_still_charge_calls (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_fixed_pages_refer_to_observed_overlap_and_still_charge_calls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 120, in test_fixed_pages_refer_to_observed_overlap_and_still_charge_calls
+    broker = self.broker(limits={'max_source_open_bytes_per_call': 8,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_literal_match_rejects_stale_absent_empty_and_overlapping_anchors (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_literal_match_rejects_stale_absent_empty_and_overlapping_anchors)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 88, in test_literal_match_rejects_stale_absent_empty_and_overlapping_anchors
+    broker = self.broker()
+             ^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_new_and_empty_files_have_explicit_null_or_empty_anchors (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_new_and_empty_files_have_explicit_null_or_empty_anchors)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 108, in test_new_and_empty_files_have_explicit_null_or_empty_anchors
+    broker = self.broker()
+             ^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_old_and_s2_default_interfaces_stay_identical_and_opt_in_is_recorded (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_old_and_s2_default_interfaces_stay_identical_and_opt_in_is_recorded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 192, in test_old_and_s2_default_interfaces_stay_identical_and_opt_in_is_recorded
+    current = self.broker()
+              ^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_opt_in_keeps_path_write_and_execution_limits (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_opt_in_keeps_path_write_and_execution_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 173, in test_opt_in_keeps_path_write_and_execution_limits
+    broker = self.broker(limits={'max_write_bytes_per_call': 4})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 210, in test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema
+    instance = backend.NativeBackend(controller=mock.Mock(), settings={'tasks': {'w-101': config}},
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: NativeBackend.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 214, in test_prelude_and_all_fork_brokers_match_the_inherited_tool_schema
+    self.fail('native backend has no common workspace protocol opt-in: ' + str(error))
+AssertionError: native backend has no common workspace protocol opt-in: NativeBackend.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_utf8_page_cannot_loop_at_an_unrepresentable_remaining_byte (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_utf8_page_cannot_loop_at_an_unrepresentable_remaining_byte)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 160, in test_utf8_page_cannot_loop_at_an_unrepresentable_remaining_byte
+    broker = self.broker(limits={'max_source_open_bytes_per_call': 4,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+======================================================================
+FAIL: test_written_hash_invalidates_old_page_reference (test_paper1_workspace_io_policy.WorkspacePolicyTests.test_written_hash_invalidates_old_page_reference)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 49, in broker
+    return workspace.PublicWorkspace(PUBLIC, self.root / f'w{self.index}',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 146, in test_written_hash_invalidates_old_page_reference
+    broker = self.broker(limits={'max_source_open_bytes_per_call': 8})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_workspace_io_policy.py", line 52, in broker
+    self.fail('explicit opt-in workspace protocol is missing: ' + str(error))
+AssertionError: explicit opt-in workspace protocol is missing: PublicWorkspace.__init__() got an unexpected keyword argument 'workspace_io_policy'
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.207s
+
+FAILED (failures=11)
+
+Exit code: 1
