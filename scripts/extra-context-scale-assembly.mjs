@@ -504,7 +504,7 @@ export async function runScaleEffectiveAssembly(options = {}) {
     }
 
     const preSync = mem.syncProjectDelta({ sinceRevision: 0 })
-    const sinceRevision = preSync.cursorRevision
+    const sinceRevision = preSync.highWatermarkRevision ?? preSync.cursorRevision
 
     mem.writeProjectShared({
       projectRole: 'interface_contract',

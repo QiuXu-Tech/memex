@@ -10,6 +10,7 @@ import {
   CONTEXT_GOAL_SCHEMA_VERSION,
   validateThreeLayerGoalReceipt,
 } from '@qiuxu/memex-core/context-goal-schema'
+import { AgentMemory } from '@qiuxu/memex-core/engine'
 import {
   GIB_BYTES,
   SCALE_PRESETS,
@@ -106,4 +107,24 @@ test('100m and 200m presets fail-closed with ENVIRONMENT_INSUFFICIENT_RAM_FOR_10
     }
     assert.equal(code, 2)
   }
+})
+
+test('preserves latestDeltaSyncRecallRate when preSync hits syncProjectDelta pagination limit', async () => {
+  class PaginatedSyncMemory extends AgentMemory {
+    syncProjectDelta(options = {}) {
+      return super.syncProjectDelta({ ...options, limit: 2 })
+    }
+  }
+
+  const receipt = await runScaleEffectiveAssembly({
+    preset: 'smoke',
+    budgetTokens: 1600,
+    totalMemBytesOverride: 8 * GIB_BYTES,
+    AgentMemoryClass: PaginatedSyncMemory,
+  })
+
+  assert.equal(receipt.status, 'ok')
+  assert.equal(receipt.passed, true)
+  assert.equal(receipt.mechanismMetrics.latestDeltaSyncRecallRate, 1)
+  assert.equal(receipt.requiredContextCoverageRate, 1)
 })
