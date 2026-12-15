@@ -1,0 +1,30 @@
+{
+  "completed_at_utc": "2026-11-29T04:11:28.655263+00:00",
+  "created_at_utc": "2026-11-29T04:09:27.723604+00:00",
+  "credential_contents_read": false,
+  "grant_activated": false,
+  "kind": "p1-s2-remote-predeployment-check",
+  "last_verified_canonical_ledger": {
+    "actual_added_cash_total": null,
+    "committed_cash_upper_bound_cny": "15.80",
+    "journal_events": 50,
+    "journal_file_sha256": "9665b7579605fdf04a1cccc7a886ed8650b2afeebd3f13c862d65b23b8219b41",
+    "journal_head_sha256": "9daabc2b62eff8efd17bd5783decc619f25094c2748fd4e838f2735150a25ed0",
+    "method_units_reserved": 0,
+    "original_native_reserved": 2,
+    "remaining_cash_capacity_cny": "84.20",
+    "s1_native_reserved": 4,
+    "s2_native_reserved": 0
+  },
+  "model_requests": 0,
+  "new_actual_cash_observation": null,
+  "new_method_units_reserved": 0,
+  "new_native_attempts_reserved": 0,
+  "observed_error": "Timeout - no response from device",
+  "operation": "read_only_static_file_and_existing_ledger_hash_inventory",
+  "remote_execution_result_received": false,
+  "remote_static_files_changed": false,
+  "schema_version": 1,
+  "scientific_ready": false,
+  "status": "device_no_response"
+}

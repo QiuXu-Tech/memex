@@ -1,0 +1,164 @@
+...EE..E.EEE.EEEE
+======================================================================
+ERROR: test_completed_without_confirmation_cannot_admit_method (test_paper1_s2_controller.S2ControllerTests.test_completed_without_confirmation_cannot_admit_method)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 136, in test_completed_without_confirmation_cannot_admit_method
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_extraction_opens_preserve_two_provider_slots_and_cannot_reset_phase (test_paper1_s2_controller.S2ControllerTests.test_extraction_opens_preserve_two_provider_slots_and_cannot_reset_phase)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 97, in test_extraction_opens_preserve_two_provider_slots_and_cannot_reset_phase
+    controller = self.admitted_s2(); self.call(controller, 'capture')
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_known_actual_phase_overshoot_blocks_extraction_even_if_global_room_remains (test_paper1_s2_controller.S2ControllerTests.test_known_actual_phase_overshoot_blocks_extraction_even_if_global_room_remains)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 113, in test_known_actual_phase_overshoot_blocks_extraction_even_if_global_room_remains
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_phase_clock_starts_at_operation_before_any_http_and_cannot_reset (test_paper1_s2_controller.S2ControllerTests.test_phase_clock_starts_at_operation_before_any_http_and_cannot_reset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 127, in test_phase_clock_starts_at_operation_before_any_http_and_cannot_reset
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_phase_http_slots_cannot_be_borrowed_and_limit_denial_blocks_scope (test_paper1_s2_controller.S2ControllerTests.test_phase_http_slots_cannot_be_borrowed_and_limit_denial_blocks_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 88, in test_phase_http_slots_cannot_be_borrowed_and_limit_denial_blocks_scope
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_phase_reference_input_and_remaining_output_are_independent (test_paper1_s2_controller.S2ControllerTests.test_phase_reference_input_and_remaining_output_are_independent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 120, in test_phase_reference_input_and_remaining_output_are_independent
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_s2_profile_is_native_only_and_historical_reader_bytes_are_unchanged (test_paper1_s2_controller.S2ControllerTests.test_s2_profile_is_native_only_and_historical_reader_bytes_are_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 75, in test_s2_profile_is_native_only_and_historical_reader_bytes_are_unchanged
+    self.admitted_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_three_real_phase_completions_required_before_sealing (test_paper1_s2_controller.S2ControllerTests.test_three_real_phase_completions_required_before_sealing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 144, in test_three_real_phase_completions_required_before_sealing
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_unregistered_or_common_transport_cannot_dispatch_s2_profile (test_paper1_s2_controller.S2ControllerTests.test_unregistered_or_common_transport_cannot_dispatch_s2_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 82, in test_unregistered_or_common_transport_cannot_dispatch_s2_profile
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+======================================================================
+ERROR: test_unused_http_slots_do_not_increase_prelude_tool_budget (test_paper1_s2_controller.S2ControllerTests.test_unused_http_slots_do_not_increase_prelude_tool_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 107, in test_unused_http_slots_do_not_increase_prelude_tool_budget
+    controller = self.admitted_s2()
+                 ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_controller.py", line 48, in admitted_s2
+    controller = M.CanonicalPairedController({self.scope: self.s2_spec()}, repo_root=self.root, run=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 241, in __init__
+    self._validate_spec(name, spec)
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/runtime_controller.py", line 292, in _validate_spec
+    raise ControllerError('invalid_deepseek_scope_usage_envelope')
+p1_runtime_controller_test.ControllerError: invalid_deepseek_scope_usage_envelope
+
+----------------------------------------------------------------------
+Ran 17 tests in 1.539s
+
+FAILED (errors=10)

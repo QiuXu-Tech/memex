@@ -1,0 +1,28 @@
+............F.......F.
+======================================================================
+FAIL: test_preparation_policy_is_a_required_verified_validator_dependency (test_paper1_native_permit.NativePermitTests.test_preparation_policy_is_a_required_verified_validator_dependency)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 191, in test_preparation_policy_is_a_required_verified_validator_dependency
+    self.assertIn('scripts/paper1/preparation_policy.py', M.MANDATORY)
+AssertionError: 'scripts/paper1/preparation_policy.py' not found in frozenset({'packages/memex-core/package.json', 'scripts/codex-retention-host.py', 'scripts/paper1/batch_limits.py', 'scripts/paper1/native_smoke.py', 'scripts/paper1/native_live.py', 'scripts/paper1/live_mcp.py', 'scripts/paper1/archive.mjs', 'scripts/paper1/claims.mjs', 'scripts/paper1/native_permit.py', 'scripts/paper1/live-state.mjs', 'scripts/paper1/approvals.py', 'packages/memex-core/index.js', 'scripts/paper1/live-broker.mjs', 'scripts/paper1/normalize-node.mjs', 'scripts/paper1/verification.mjs', 'package.json'})
+
+======================================================================
+FAIL: test_validator_executes_verified_policy_bytes_not_a_later_path_read (test_paper1_native_permit.NativePermitTests.test_validator_executes_verified_policy_bytes_not_a_later_path_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_native_permit.py", line 207, in test_validator_executes_verified_policy_bytes_not_a_later_path_read
+    self.assertEqual(observed, [True])
+AssertionError: Lists differ: [] != [True]
+
+Second list contains 1 additional elements.
+First extra element 0:
+True
+
+- []
++ [True]
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.256s
+
+FAILED (failures=2)

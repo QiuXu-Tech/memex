@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s3-independent-export-verification",
+  "checked_date": "2026-11-29",
+  "timezone": "Asia/Taipei",
+  "checked_private_archive_sha256": "b3d470c2aa29c9412aefe6d022d02396df07e98eeec61c0a16d630ef42247182",
+  "private_archive_bytes": 325284,
+  "export_manifest_sha256": "25eb4e991923939c8f9bb0a00d8a2b581742f3b975209a6643b8c067ce73e3ec",
+  "checked_file_count": 1504,
+  "checked_uncompressed_bytes": 14842951,
+  "all_file_hashes_and_sizes_match": true,
+  "missing_files": 0,
+  "hash_mismatches": 0,
+  "provider_requests_created": 0,
+  "ledger_writes": 0,
+  "private_archive_is_not_anonymous_submission_material": true
+}

@@ -1,0 +1,149 @@
+{
+  "scope": "w-101-r1",
+  "phase": "prelude",
+  "phase_reference_input_limit": 262144,
+  "records": [
+    {
+      "request": 1,
+      "reference_input_tokens": 8902,
+      "cumulative_reference_input_tokens": 8902,
+      "provider_input_tokens": 8674,
+      "cached_input_tokens": 0,
+      "output_tokens": 35,
+      "started_at_utc": "2026-11-29T05:08:02.514844+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 2,
+      "reference_input_tokens": 11267,
+      "cumulative_reference_input_tokens": 20169,
+      "provider_input_tokens": 10523,
+      "cached_input_tokens": 8704,
+      "output_tokens": 87,
+      "started_at_utc": "2026-11-29T05:08:03.121582+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 3,
+      "reference_input_tokens": 12941,
+      "cumulative_reference_input_tokens": 33110,
+      "provider_input_tokens": 11966,
+      "cached_input_tokens": 10496,
+      "output_tokens": 77,
+      "started_at_utc": "2026-11-29T05:08:03.952621+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 4,
+      "reference_input_tokens": 14487,
+      "cumulative_reference_input_tokens": 47597,
+      "provider_input_tokens": 13337,
+      "cached_input_tokens": 12032,
+      "output_tokens": 166,
+      "started_at_utc": "2026-11-29T05:08:04.675435+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 5,
+      "reference_input_tokens": 17449,
+      "cumulative_reference_input_tokens": 65046,
+      "provider_input_tokens": 15821,
+      "cached_input_tokens": 13440,
+      "output_tokens": 84,
+      "started_at_utc": "2026-11-29T05:08:05.706234+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 6,
+      "reference_input_tokens": 19328,
+      "cumulative_reference_input_tokens": 84374,
+      "provider_input_tokens": 17430,
+      "cached_input_tokens": 15872,
+      "output_tokens": 226,
+      "started_at_utc": "2026-11-29T05:08:06.534285+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 7,
+      "reference_input_tokens": 19931,
+      "cumulative_reference_input_tokens": 104305,
+      "provider_input_tokens": 17925,
+      "cached_input_tokens": 17536,
+      "output_tokens": 83,
+      "started_at_utc": "2026-11-29T05:08:08.629678+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 8,
+      "reference_input_tokens": 20484,
+      "cumulative_reference_input_tokens": 124789,
+      "provider_input_tokens": 18367,
+      "cached_input_tokens": 17920,
+      "output_tokens": 103,
+      "started_at_utc": "2026-11-29T05:08:09.357461+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 9,
+      "reference_input_tokens": 21112,
+      "cumulative_reference_input_tokens": 145901,
+      "provider_input_tokens": 18876,
+      "cached_input_tokens": 18432,
+      "output_tokens": 101,
+      "started_at_utc": "2026-11-29T05:08:10.498188+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 10,
+      "reference_input_tokens": 21714,
+      "cumulative_reference_input_tokens": 167615,
+      "provider_input_tokens": 19363,
+      "cached_input_tokens": 18944,
+      "output_tokens": 97,
+      "started_at_utc": "2026-11-29T05:08:11.417861+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 11,
+      "reference_input_tokens": 22248,
+      "cumulative_reference_input_tokens": 189863,
+      "provider_input_tokens": 19794,
+      "cached_input_tokens": 19456,
+      "output_tokens": 96,
+      "started_at_utc": "2026-11-29T05:08:12.290302+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 12,
+      "reference_input_tokens": 22742,
+      "cumulative_reference_input_tokens": 212605,
+      "provider_input_tokens": 20185,
+      "cached_input_tokens": 19840,
+      "output_tokens": 97,
+      "started_at_utc": "2026-11-29T05:08:13.178632+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 13,
+      "reference_input_tokens": 23226,
+      "cumulative_reference_input_tokens": 235831,
+      "provider_input_tokens": 20567,
+      "cached_input_tokens": 20224,
+      "output_tokens": 97,
+      "started_at_utc": "2026-11-29T05:08:14.156445+00:00",
+      "status": "completed"
+    },
+    {
+      "request": 14,
+      "reference_input_tokens": 23705,
+      "cumulative_reference_input_tokens": 259536,
+      "provider_input_tokens": 20943,
+      "cached_input_tokens": 20608,
+      "output_tokens": 97,
+      "started_at_utc": "2026-11-29T05:08:14.921394+00:00",
+      "status": "completed"
+    }
+  ],
+  "rejection_error": "phase_reference_input_budget_exhausted",
+  "rejected_provider_dispatched": false
+}

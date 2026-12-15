@@ -1,0 +1,262 @@
+test_constructor_keeps_common_profile_and_separate_preparation_profile (test_paper1_s2_native_runtime.S2BackendTests.test_constructor_keeps_common_profile_and_separate_preparation_profile) ... ERROR
+test_native_scope_changes_without_mutating_method_task (test_paper1_s2_native_runtime.S2BackendTests.test_native_scope_changes_without_mutating_method_task) ... ERROR
+test_preparation_profile_is_separate_and_original_bytes_unchanged (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_is_separate_and_original_bytes_unchanged) ... ERROR
+test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) ... 
+  test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 21, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}}) ... ERROR
+  test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 17, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}}) ... ERROR
+  test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'other', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}}) ... ERROR
+  test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}}) ... ERROR
+test_actual_input_overrun_blocks_entire_scope_even_below_global_limit (test_paper1_s2_native_runtime.S2RelayTests.test_actual_input_overrun_blocks_entire_scope_even_below_global_limit) ... ERROR
+test_extraction_does_not_borrow_unused_prelude_reference (test_paper1_s2_native_runtime.S2RelayTests.test_extraction_does_not_borrow_unused_prelude_reference) ... ERROR
+test_phase_order_and_reader_use_are_rejected (test_paper1_s2_native_runtime.S2RelayTests.test_phase_order_and_reader_use_are_rejected) ... ERROR
+test_phase_reserves_output_and_preserves_full_history (test_paper1_s2_native_runtime.S2RelayTests.test_phase_reserves_output_and_preserves_full_history) ... ERROR
+test_same_phase_reactivation_does_not_reset_tokens_or_deadline (test_paper1_s2_native_runtime.S2RelayTests.test_same_phase_reactivation_does_not_reset_tokens_or_deadline) ... ERROR
+test_sixteen_prelude_requests_cannot_borrow_extraction_slots (test_paper1_s2_native_runtime.S2RelayTests.test_sixteen_prelude_requests_cannot_borrow_extraction_slots) ... ERROR
+test_unknown_usage_stops_following_phase (test_paper1_s2_native_runtime.S2RelayTests.test_unknown_usage_stops_following_phase) ... ERROR
+test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) ... 
+  test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision=None, limits={'max_wall_seconds': 900}) ... ERROR
+  test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='unknown', limits={'max_wall_seconds': 900}) ... ERROR
+  test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='p1-native-preparation-s2', limits={'max_wall_seconds': 901}) ... ERROR
+  test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='p1-native-preparation-s2', limits={'max_source_open_bytes_per_call': 4001}) ... ERROR
+test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) ... ERROR
+
+======================================================================
+ERROR: test_constructor_keeps_common_profile_and_separate_preparation_profile (test_paper1_s2_native_runtime.S2BackendTests.test_constructor_keeps_common_profile_and_separate_preparation_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 192, in test_constructor_keeps_common_profile_and_separate_preparation_profile
+    instance=backend.NativeBackend(controller=mock.Mock(),settings={},state_root=root/'state',
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: NativeBackend.__init__() got an unexpected keyword argument 'preparation_profile'
+
+======================================================================
+ERROR: test_native_scope_changes_without_mutating_method_task (test_paper1_s2_native_runtime.S2BackendTests.test_native_scope_changes_without_mutating_method_task)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 200, in test_native_scope_changes_without_mutating_method_task
+    import preparation_policy
+ModuleNotFoundError: No module named 'preparation_policy'
+
+======================================================================
+ERROR: test_preparation_profile_is_separate_and_original_bytes_unchanged (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_is_separate_and_original_bytes_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 49, in test_preparation_profile_is_separate_and_original_bytes_unchanged
+    profile = reader.load_preparation_profile(path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'reader_profile' has no attribute 'load_preparation_profile'
+
+======================================================================
+ERROR: test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 21, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 66, in test_preparation_profile_rejects_changed_identity_and_stage_envelopes
+    reader.load_preparation_profile(path)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'reader_profile' has no attribute 'load_preparation_profile'
+
+======================================================================
+ERROR: test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 17, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 66, in test_preparation_profile_rejects_changed_identity_and_stage_envelopes
+    reader.load_preparation_profile(path)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'reader_profile' has no attribute 'load_preparation_profile'
+
+======================================================================
+ERROR: test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'other', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': '64e80f7015daa54fe6788d0fc085d10323c6965e0237529dd2afebc5a11b4bd2', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 66, in test_preparation_profile_rejects_changed_identity_and_stage_envelopes
+    reader.load_preparation_profile(path)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'reader_profile' has no attribute 'load_preparation_profile'
+
+======================================================================
+ERROR: test_preparation_profile_rejects_changed_identity_and_stage_envelopes (test_paper1_s2_native_runtime.S2ProfileTests.test_preparation_profile_rejects_changed_identity_and_stage_envelopes) (profile={'schema_version': 1, 'kind': 'p1-deepseek-native-reader-profile', 'provider': 'deepseek', 'model': 'deepseek-flash', 'endpoint': 'https://api.deepseek.com/responses', 'reasoning_effort': 'none', 'temperature': 0, 'retries': 0, 'max_request_bytes': 262144, 'max_response_bytes': 4194304, 'timeout_seconds': 30, 'max_output_tokens': 8192, 'max_model_input_tokens': 393216, 'max_model_output_tokens': 16384, 'max_http_dispatches': 20, 'reference_input_token_limit': 393216, 'tokenizer': {'source': 'https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip', 'archive_sha256': 'e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495', 'tokenizer_json_sha256': '89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614', 'tokenizer_config_sha256': '841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb', 'runtime': 'tokenizers==0.22.2', 'add_special_tokens': False, 'measurement': 'canonical_request_JSON_reference_count', 'provider_billable_input_exact': False}, 'host': {'implementation': 'codex-cli', 'version': '0.153.0', 'source_commit': '41e22fee981a63b3698df7ed36bad393cda24715', 'provider_id': 'memex_deepseek_p1', 'wire_api': 'responses', 'request_max_retries': 0, 'stream_max_retries': 0, 'native_state_transport': 'thread/resume and thread/fork of actual persisted host state'}, 'shared_budget_sha256': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'formal_study_frozen': False, 'checked_date': '2026-11-28', 'scope': 'versioned development configuration; no native quota or scientific acceptance is created', 'preparation_revision': 'p1-native-preparation-s2', 'phase_limits': {'prelude': {'generation_start': 16, 'compaction_start': 0, 'http': 16, 'reference_input_tokens': 262144, 'known_input_tokens': 262144, 'output_tokens': 8192, 'public_tool_call': 54, 'wall_seconds': 900}, 'extraction': {'generation_start': 2, 'compaction_start': 0, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 8, 'wall_seconds': 120}, 'compaction': {'generation_start': 0, 'compaction_start': 2, 'http': 2, 'reference_input_tokens': 65536, 'known_input_tokens': 65536, 'output_tokens': 4096, 'public_tool_call': 2, 'wall_seconds': 150}, 'seal': {'generation_start': 0, 'compaction_start': 0, 'http': 0, 'reference_input_tokens': 0, 'known_input_tokens': 0, 'output_tokens': 0, 'public_tool_call': 0, 'wall_seconds': 30}}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 66, in test_preparation_profile_rejects_changed_identity_and_stage_envelopes
+    reader.load_preparation_profile(path)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'reader_profile' has no attribute 'load_preparation_profile'
+
+======================================================================
+ERROR: test_actual_input_overrun_blocks_entire_scope_even_below_global_limit (test_paper1_s2_native_runtime.S2RelayTests.test_actual_input_overrun_blocks_entire_scope_even_below_global_limit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 125, in test_actual_input_overrun_blocks_entire_scope_even_below_global_limit
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_extraction_does_not_borrow_unused_prelude_reference (test_paper1_s2_native_runtime.S2RelayTests.test_extraction_does_not_borrow_unused_prelude_reference)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 148, in test_extraction_does_not_borrow_unused_prelude_reference
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_phase_order_and_reader_use_are_rejected (test_paper1_s2_native_runtime.S2RelayTests.test_phase_order_and_reader_use_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 136, in test_phase_order_and_reader_use_are_rejected
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_phase_reserves_output_and_preserves_full_history (test_paper1_s2_native_runtime.S2RelayTests.test_phase_reserves_output_and_preserves_full_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 95, in test_phase_reserves_output_and_preserves_full_history
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_same_phase_reactivation_does_not_reset_tokens_or_deadline (test_paper1_s2_native_runtime.S2RelayTests.test_same_phase_reactivation_does_not_reset_tokens_or_deadline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 111, in test_same_phase_reactivation_does_not_reset_tokens_or_deadline
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_sixteen_prelude_requests_cannot_borrow_extraction_slots (test_paper1_s2_native_runtime.S2RelayTests.test_sixteen_prelude_requests_cannot_borrow_extraction_slots)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 83, in test_sixteen_prelude_requests_cannot_borrow_extraction_slots
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_unknown_usage_stops_following_phase (test_paper1_s2_native_runtime.S2RelayTests.test_unknown_usage_stops_following_phase)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 158, in test_unknown_usage_stops_following_phase
+    self.start_s2()
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 80, in start_s2
+    return self.start(custom_profile=s2_profile(), component='prelude', checkpoint=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_deepseek_native_relay.py", line 168, in start
+    self.relay = self.m.DeepSeekRelay(profile=custom_profile or profile(), output=Path(self.temp.name) / "relay",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 482, in __init__
+    self.profile = validate_profile(profile)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/scripts/paper1/deepseek_native_relay.py", line 103, in validate_profile
+    raise RelayError("invalid_relay_profile")
+p1_native_relay_under_test.RelayError: invalid_relay_profile
+
+======================================================================
+ERROR: test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision=None, limits={'max_wall_seconds': 900})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 177, in test_explicit_native_revision_allows_only_900_second_wall_override
+    workspace.PublicWorkspace(public,root/f'w{index}',root/f'c{index}',
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='unknown', limits={'max_wall_seconds': 900})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 177, in test_explicit_native_revision_allows_only_900_second_wall_override
+    workspace.PublicWorkspace(public,root/f'w{index}',root/f'c{index}',
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='p1-native-preparation-s2', limits={'max_wall_seconds': 901})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 177, in test_explicit_native_revision_allows_only_900_second_wall_override
+    workspace.PublicWorkspace(public,root/f'w{index}',root/f'c{index}',
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override) (revision='p1-native-preparation-s2', limits={'max_source_open_bytes_per_call': 4001})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 177, in test_explicit_native_revision_allows_only_900_second_wall_override
+    workspace.PublicWorkspace(public,root/f'w{index}',root/f'c{index}',
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'preparation_revision'
+
+======================================================================
+ERROR: test_explicit_native_revision_allows_only_900_second_wall_override (test_paper1_s2_native_runtime.S2WorkspaceTests.test_explicit_native_revision_allows_only_900_second_wall_override)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_native_runtime.py", line 179, in test_explicit_native_revision_allows_only_900_second_wall_override
+    native=workspace.PublicWorkspace(public,root/'native',root/'native-c',authorize_operation=admit,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PublicWorkspace.__init__() got an unexpected keyword argument 'preparation_revision'
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.018s
+
+FAILED (errors=19)

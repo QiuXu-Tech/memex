@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "p1-blocked-completion-export-classification-validation",
+  "status": "offline_verified_not_activated",
+  "files": [
+    {
+      "path": "scripts/paper1/run_native_supplement2.py",
+      "sha256": "f641eeec742fb80a3ae4a1c7c32426f3c7ebea040212eb281cd2be664d71d66c"
+    },
+    {
+      "path": "scripts/paper1/run_native_supplement3.py",
+      "sha256": "bc4b578650ef4d7e47a46d3dd8924b7e811fc354d09f6e34a6163acb9aac3f78"
+    },
+    {
+      "path": "scripts/paper1/batch_limits.py",
+      "sha256": "a7f41d1ba5ef44e170850a8eb7ca1d262761059721b86e14fae9be15dc66043c"
+    },
+    {
+      "path": "test/test_paper1_s2_wrapper.py",
+      "sha256": "d9601aac562d7aad9f095f85fa244e03088599156c22872ac445ae9cde04f013"
+    },
+    {
+      "path": "test/test_paper1_s3_wrapper.py",
+      "sha256": "2957c2379fa4b90d1bc5594b4b837e0f66d28a12fdba85941a3956451ed17f6b"
+    },
+    {
+      "path": "test/test_paper1_native_supplement3.py",
+      "sha256": "83a84de9cc27cd67183356cf48715e8fc04dd4f33fa6fc5c911a6e2e2b5ab0da"
+    }
+  ],
+  "logs": [
+    {
+      "path": "/workspace/scratch/7816f4af60bc/p1_next_validation/blocked-receipt-export-red.txt",
+      "sha256": "9acf3e2a97d91bc0b73aef0bf65c6294b33ed7c73845bd8c5960652389ce7302"
+    },
+    {
+      "path": "/workspace/scratch/7816f4af60bc/p1_next_validation/blocked-receipt-export-green.txt",
+      "sha256": "add0f47b5a8098ceeae5f2aec47063d5884be38663611ef975757d024e29c738"
+    },
+    {
+      "path": "/workspace/scratch/7816f4af60bc/p1_next_validation/s3-shared-export-binding-red.txt",
+      "sha256": "6a1fd2c1ecbfdcefd85d955f490e7382fa19cc2ebd113eb8dda635441dac3ad2"
+    },
+    {
+      "path": "/workspace/scratch/7816f4af60bc/p1_next_validation/s3-shared-export-binding-green.txt",
+      "sha256": "c80921309fcbbe2cdcb0a5045c5200e8b95159088141ea500fabc19f5cfcd079"
+    }
+  ],
+  "red_observations": {
+    "wrapper_failures": 5,
+    "shared_helper_manifest_binding_failures": 1
+  },
+  "green_results": {
+    "s2_s3_wrapper_tests": 44,
+    "s2_s3_wrapper_passed": 44,
+    "s3_authority_tests": 12,
+    "s3_authority_passed": 12
+  },
+  "diff_check": "passed",
+  "full_suite": "root_owned_pending",
+  "classification": {
+    "complete_usage_with_verified_blocked_receipt": true,
+    "blocked_receipt_field": "completion_receipt_blocked",
+    "scope_blocked_field_preserved": "relay_scope_blocked",
+    "either_blocked_state_stops_wrapper": true,
+    "missing_or_false_scope_block_flag_cannot_hide_blocked_receipt": true,
+    "unknown_receipt_decision_remains_unconfirmed": true,
+    "immutable_hash_checks_preserved": true,
+    "preparation_failure_remains_primary": true,
+    "cash_billing_status": "not_verified_by_transport"
+  },
+  "preparation_profile_keyword_preserved": true,
+  "s3_required_implementation_contains_shared_s2_wrapper": true,
+  "provider_requests": 0,
+  "canonical_ledger_mutated": false,
+  "approval_record_created": false,
+  "frozen_s2_evidence_mutated": false
+}

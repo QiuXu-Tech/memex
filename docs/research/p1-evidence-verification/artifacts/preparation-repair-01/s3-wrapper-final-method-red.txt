@@ -1,0 +1,28 @@
+test_blocked_scope_is_not_success_even_with_a_complete_checkpoint (test_paper1_s3_wrapper.S3WrapperTests.test_blocked_scope_is_not_success_even_with_a_complete_checkpoint) ... ok
+test_consumed_native_scope_is_never_replayed (test_paper1_s3_wrapper.S3WrapperTests.test_consumed_native_scope_is_never_replayed) ... ok
+test_default_check_has_no_dispatch_output_or_ledger_mutation (test_paper1_s3_wrapper.S3WrapperTests.test_default_check_has_no_dispatch_output_or_ledger_mutation) ... ok
+test_existing_run_root_is_not_reused (test_paper1_s3_wrapper.S3WrapperTests.test_existing_run_root_is_not_reused) ... ok
+test_failed_preparation_is_not_misclassified_as_export_failure (test_paper1_s3_wrapper.S3WrapperTests.test_failed_preparation_is_not_misclassified_as_export_failure) ... ok
+test_insufficient_whole_block_capacity_stops_without_any_reservation (test_paper1_s3_wrapper.S3WrapperTests.test_insufficient_whole_block_capacity_stops_without_any_reservation) ... ok
+test_last_method_protocol_failure_is_not_reported_as_selected_completion (test_paper1_s3_wrapper.S3WrapperTests.test_last_method_protocol_failure_is_not_reported_as_selected_completion) ... FAIL
+test_old_s2_scope_id_is_rejected_before_dispatch (test_paper1_s3_wrapper.S3WrapperTests.test_old_s2_scope_id_is_rejected_before_dispatch) ... ok
+test_reviewed_input_change_is_rejected_before_dispatch (test_paper1_s3_wrapper.S3WrapperTests.test_reviewed_input_change_is_rejected_before_dispatch) ... ok
+test_single_block_success_keeps_raw_evidence_and_stops_after_one (test_paper1_s3_wrapper.S3WrapperTests.test_single_block_success_keeps_raw_evidence_and_stops_after_one) ... ok
+test_unapproved_candidate_cannot_activate (test_paper1_s3_wrapper.S3WrapperTests.test_unapproved_candidate_cannot_activate) ... ok
+test_unapproved_candidate_is_readonly_and_run_sends_nothing (test_paper1_s3_wrapper.S3WrapperTests.test_unapproved_candidate_is_readonly_and_run_sends_nothing) ... ok
+
+======================================================================
+FAIL: test_last_method_protocol_failure_is_not_reported_as_selected_completion (test_paper1_s3_wrapper.S3WrapperTests.test_last_method_protocol_failure_is_not_reported_as_selected_completion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_s3_wrapper.py", line 174, in test_last_method_protocol_failure_is_not_reported_as_selected_completion
+    self.assertEqual(result['status'], 'stopped')
+AssertionError: 'selected_execution_completed' != 'stopped'
+- selected_execution_completed
++ stopped
+
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.190s
+
+FAILED (failures=1)

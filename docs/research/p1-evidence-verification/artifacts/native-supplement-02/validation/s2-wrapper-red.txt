@@ -1,0 +1,77 @@
+test_default_check_is_read_only_and_does_not_activate_or_run (test_paper1_s2_wrapper.SupplementWrapperTests.test_default_check_is_read_only_and_does_not_activate_or_run) ... FAIL
+test_exact_four_blocks_run_once_and_quality_does_not_select_successors (test_paper1_s2_wrapper.SupplementWrapperTests.test_exact_four_blocks_run_once_and_quality_does_not_select_successors) ... FAIL
+test_export_failure_stops_later_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_export_failure_stops_later_blocks) ... FAIL
+test_first_preparation_failure_stops_all_later_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_first_preparation_failure_stops_all_later_blocks) ... FAIL
+test_input_hash_drift_stops_before_ledger_or_driver (test_paper1_s2_wrapper.SupplementWrapperTests.test_input_hash_drift_stops_before_ledger_or_driver) ... FAIL
+test_raw_export_rejects_symlink_without_reading_target (test_paper1_s2_wrapper.SupplementWrapperTests.test_raw_export_rejects_symlink_without_reading_target) ... FAIL
+test_unactivated_check_only_previews_explicit_activation (test_paper1_s2_wrapper.SupplementWrapperTests.test_unactivated_check_only_previews_explicit_activation) ... FAIL
+test_used_grant_cannot_be_resumed_under_a_new_output_identity (test_paper1_s2_wrapper.SupplementWrapperTests.test_used_grant_cannot_be_resumed_under_a_new_output_identity) ... FAIL
+
+======================================================================
+FAIL: test_default_check_is_read_only_and_does_not_activate_or_run (test_paper1_s2_wrapper.SupplementWrapperTests.test_default_check_is_read_only_and_does_not_activate_or_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_exact_four_blocks_run_once_and_quality_does_not_select_successors (test_paper1_s2_wrapper.SupplementWrapperTests.test_exact_four_blocks_run_once_and_quality_does_not_select_successors)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_export_failure_stops_later_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_export_failure_stops_later_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_first_preparation_failure_stops_all_later_blocks (test_paper1_s2_wrapper.SupplementWrapperTests.test_first_preparation_failure_stops_all_later_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_input_hash_drift_stops_before_ledger_or_driver (test_paper1_s2_wrapper.SupplementWrapperTests.test_input_hash_drift_stops_before_ledger_or_driver)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_raw_export_rejects_symlink_without_reading_target (test_paper1_s2_wrapper.SupplementWrapperTests.test_raw_export_rejects_symlink_without_reading_target)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_unactivated_check_only_previews_explicit_activation (test_paper1_s2_wrapper.SupplementWrapperTests.test_unactivated_check_only_previews_explicit_activation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+======================================================================
+FAIL: test_used_grant_cannot_be_resumed_under_a_new_output_identity (test_paper1_s2_wrapper.SupplementWrapperTests.test_used_grant_cannot_be_resumed_under_a_new_output_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_wrapper.py", line 18, in setUp
+    self.assertTrue(PATH.is_file(), 'explicit S2 execution wrapper is required')
+AssertionError: False is not true : explicit S2 execution wrapper is required
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+FAILED (failures=8)

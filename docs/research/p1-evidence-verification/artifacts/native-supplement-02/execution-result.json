@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s2-retrospective-execution-audit",
+  "recorded_at_utc": "2026-11-29T05:15:06.770849+00:00",
+  "execution_commit": "6c7735af488c1e3001ca8f3d67cee9c26ec477ed",
+  "ledger": {
+    "native_supplement2_attempts_reserved": 1,
+    "native_supplement2_attempts_remaining": 3,
+    "method_units_reserved": 0,
+    "method_units_remaining": 16,
+    "journal_events": 96,
+    "journal_head_sha256": "2e87efa67a511583a577215d4c2bcf5acc70bbb307d1916814ca541a6e2fc25f",
+    "committed_cash_upper_bound": "19.80",
+    "remaining_cash_capacity": "80.20",
+    "actual_added_cash_total": null,
+    "budget_breach_observed": false
+  },
+  "original_50_event_prefix_unchanged": true,
+  "original_prefix_sha256": "9665b7579605fdf04a1cccc7a886ed8650b2afeebd3f13c862d65b23b8219b41",
+  "terminal_ledger_exports_match_canonical": true,
+  "terminal_ledger_sha256": {
+    "events.jsonl": "74af8c949dac2164790fc435c512884ed1407fb82ed2910d580b85f49af1c0c7",
+    "HEAD.json": "e2a51465397e249369dcb10a09610035dd63757bf3abaf0e7b41eab0ef7f6f3b",
+    "runtime-controller/events.jsonl": "6e1fa515bf904fd28f2e924b3ed5171a0834049ec41ae07f154679e3ccf14b4e",
+    "runtime-controller/HEAD.json": "7ee15f23f8a9aa8e7e28f2980d329d3cdd235c1179a985d8dd0165d97d67034b"
+  },
+  "manifest_entries_verified": 300,
+  "manifest_mismatches": 0,
+  "backend_files_copied_and_hash_verified": 17,
+  "manifest_transport_entries": 0,
+  "primary_failure": "phase_reference_input_budget_exhausted",
+  "rejection_was_local": true,
+  "provider_dispatches": 14,
+  "completed_provider_requests": 14,
+  "all_provider_usage_complete": true,
+  "provider_usage_totals": {
+    "input_tokens": 233771,
+    "cached_input_tokens": 213504,
+    "output_tokens": 1446
+  },
+  "reference_input_tokens": 259536,
+  "prelude_reference_input_limit": 262144,
+  "no_sdk_retry_evidence": true,
+  "preparation_status": "capture_incomplete",
+  "checkpoint_available": false,
+  "method_units_dispatched": 0,
+  "quality_scored": false,
+  "scientific_ready": false,
+  "remaining_blocks_not_dispatched": 3,
+  "resume_authorized_under_s2": false,
+  "original_wrapper_stop_reason": "backend_evidence_export_failed",
+  "secondary_diagnosis": "blocked scope rejected by accounting verifier after successful file copy; original traceback not retained",
+  "actual_added_cash_total": null,
+  "source_files": [
+    {
+      "path": "wrapper-result.json",
+      "sha256": "9667f0c555b2f951a1b39052a91aeae3b63151e669c9055626e4c56719b11352"
+    },
+    {
+      "path": "export-manifest.json",
+      "sha256": "46d8756de037b6a52a3f2c601b10fc7c30c91e5522d1c099321b9dd59f47ce9c"
+    },
+    {
+      "path": "receipts/w-101-r1-result.json",
+      "sha256": "ec387c58382be0c063d9bcb9ff6e09c5fcfc18a96930746eb92819fcab0295b6"
+    },
+    {
+      "path": "output-w-101-r1/block/preparation-outcome.json",
+      "sha256": "2a736f20e3c8071155d425f53b4605fb4a321ab770713b9a9dc6a9d9064bfcfc"
+    },
+    {
+      "path": "output-w-101-r1/block/runtime-receipt.json",
+      "sha256": "b450d4ff61da993f67b0a1f086c68fb6954dc95ffd1d4e2c65a766b92e1e21ae"
+    },
+    {
+      "path": "output-w-101-r1/block/operations/01-capture_parent/host/events.jsonl",
+      "sha256": "9a0d8cca92418212dfe11595dcae012869de30fae1820ea06bda77a6f62c5332"
+    },
+    {
+      "path": "state-w-101-r1/native-relay/relay-state.json",
+      "sha256": "d185fe82a0c2a0e6c458c2046d7f570a05505d1109b87c15c46a05699dba9cfb"
+    },
+    {
+      "path": "state-w-101-r1/native-relay/rejections/000001.json",
+      "sha256": "b11b06e896a16310b0798c05401f8cd38efec32fdd2143219ca2fe586e44a808"
+    },
+    {
+      "path": "evidence/w-101-r1/transport-inventory.json",
+      "sha256": "711a73031438eb69922bab3dfc749b2c071d945438d81b899cc4063f0ea437e1"
+    }
+  ],
+  "audit_started_new_model_requests": 0
+}

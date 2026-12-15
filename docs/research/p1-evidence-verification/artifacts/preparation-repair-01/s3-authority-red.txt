@@ -1,0 +1,165 @@
+test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash (test_paper1_native_supplement3.NativeSupplement3Tests.test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash) ... ERROR
+test_boolean_or_quote_without_bound_record_is_not_approval (test_paper1_native_supplement3.NativeSupplement3Tests.test_boolean_or_quote_without_bound_record_is_not_approval) ... ERROR
+test_exact_record_quote_and_source_are_required (test_paper1_native_supplement3.NativeSupplement3Tests.test_exact_record_quote_and_source_are_required) ... ERROR
+test_method_order_stops_on_failure_and_cannot_add_B_or_another_block (test_paper1_native_supplement3.NativeSupplement3Tests.test_method_order_stops_on_failure_and_cannot_add_B_or_another_block) ... ERROR
+test_native_failure_or_completed_without_seal_never_opens_method_gate (test_paper1_native_supplement3.NativeSupplement3Tests.test_native_failure_or_completed_without_seal_never_opens_method_gate) ... ERROR
+test_new_source_drift_blocks_admission_without_invalidating_old_history (test_paper1_native_supplement3.NativeSupplement3Tests.test_new_source_drift_blocks_admission_without_invalidating_old_history) ... ERROR
+test_old_ids_wrong_block_replay_and_second_activation_are_rejected (test_paper1_native_supplement3.NativeSupplement3Tests.test_old_ids_wrong_block_replay_and_second_activation_are_rejected) ... ERROR
+test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash (test_paper1_native_supplement3.NativeSupplement3Tests.test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash) ... ERROR
+test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits (test_paper1_native_supplement3.NativeSupplement3Tests.test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits) ... ERROR
+test_unapproved_candidate_has_no_activation_or_journal_mutation (test_paper1_native_supplement3.NativeSupplement3Tests.test_unapproved_candidate_has_no_activation_or_journal_mutation) ... ERROR
+
+======================================================================
+ERROR: test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash (test_paper1_native_supplement3.NativeSupplement3Tests.test_activation_appends_to_96_event_prefix_and_preserves_unknown_cash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_boolean_or_quote_without_bound_record_is_not_approval (test_paper1_native_supplement3.NativeSupplement3Tests.test_boolean_or_quote_without_bound_record_is_not_approval)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_exact_record_quote_and_source_are_required (test_paper1_native_supplement3.NativeSupplement3Tests.test_exact_record_quote_and_source_are_required)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_method_order_stops_on_failure_and_cannot_add_B_or_another_block (test_paper1_native_supplement3.NativeSupplement3Tests.test_method_order_stops_on_failure_and_cannot_add_B_or_another_block)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_native_failure_or_completed_without_seal_never_opens_method_gate (test_paper1_native_supplement3.NativeSupplement3Tests.test_native_failure_or_completed_without_seal_never_opens_method_gate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_new_source_drift_blocks_admission_without_invalidating_old_history (test_paper1_native_supplement3.NativeSupplement3Tests.test_new_source_drift_blocks_admission_without_invalidating_old_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_old_ids_wrong_block_replay_and_second_activation_are_rejected (test_paper1_native_supplement3.NativeSupplement3Tests.test_old_ids_wrong_block_replay_and_second_activation_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash (test_paper1_native_supplement3.NativeSupplement3Tests.test_only_serial_completed_ACD_hold_total_33_40_with_unknown_actual_cash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits (test_paper1_native_supplement3.NativeSupplement3Tests.test_profile_and_envelope_bind_new_io_policy_without_changing_numeric_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+======================================================================
+ERROR: test_unapproved_candidate_has_no_activation_or_journal_mutation (test_paper1_native_supplement3.NativeSupplement3Tests.test_unapproved_candidate_has_no_activation_or_journal_mutation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement3.py", line 37, in setUp
+    self.P = OLD.module('p1_s3_policy_fixture', ROOT / 'scripts/paper1/preparation_policy_s3.py')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/7816f4af60bc/p1_next_work/test/test_paper1_native_supplement2.py", line 13, in module
+    value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 995, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1132, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1190, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/scratch/7816f4af60bc/p1_next_work/scripts/paper1/preparation_policy_s3.py'
+
+----------------------------------------------------------------------
+Ran 10 tests in 2.957s
+
+FAILED (errors=10)

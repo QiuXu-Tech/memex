@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s3-scope-review",
+  "approval": null,
+  "execution_authorized": false,
+  "scope_specs_sha256": "12e9537129c1d95de80d5548cdacabcdff4254183eefb2ab6aef3da29ef5887f",
+  "scope_count": 4,
+  "bindings": {
+    "common_config_sha256": "f02dbfb40ebf4725e43d391fe1b07cb318801f8f9ec45029194c0faf1933c647",
+    "each_method_upper_bound_cny": "3.20",
+    "method_scope_ids": {
+      "w-101:A:1": "p1-method-10334da5dd7b279b553a4153",
+      "w-101:C:1": "p1-method-b7e8808e8e14759cd394366c",
+      "w-101:D:1": "p1-method-0a4ac8608dc62813a6369634"
+    },
+    "native_scope_id": "p1-native-s3-2e93012b07c42ac45a661a29",
+    "native_upper_bound_cny": "4.00",
+    "price_evidence": {
+      "ref": "docs/research/p1-evidence-verification/artifacts/native-supplement-03/deepseek-price-basis.json",
+      "sha256": "5ba1b11a11c11e48c22ad96f436102094f7a4c99f08ea73f2ae8cc2f9c995b1f"
+    },
+    "relay_source_sha256": "ef2ac62c9c662ec3cb0f822407af128c57dd323b927fda30b038d7ddb517d422",
+    "s3_config_sha256": "e443081e8feeb7a6af093fa60e87e570d8a85ebefb5e099a41ae141ed0576217",
+    "whole_block_upper_bound_cny": "13.60",
+    "workspace_io_policy": "bounded-pages-exact-text-v1"
+  },
+  "original_method_identities_and_paths_verified_on_mac": true,
+  "local_real_scope_validator_passed": true,
+  "local_evidence_reader": "static file-hash verifier; no BatchLedger constructed",
+  "installed_runtime_constructor_rechecked": false,
+  "execution_preflight_performed": false,
+  "model_requests": 0,
+  "ledger_writes": 0,
+  "source_file_sha256": {
+    "docs/research/p1-evidence-verification/artifacts/authorized-batch1/authorization.json": "0d4719b1b125bce022ded9487aeb2a04b2c693c0b5dbb6625f0a88fec306c887",
+    "docs/research/p1-evidence-verification/artifacts/native-supplement-03/deepseek-price-basis.json": "5ba1b11a11c11e48c22ad96f436102094f7a4c99f08ea73f2ae8cc2f9c995b1f",
+    "scripts/paper1/deepseek-native-preparation-s3-profile.json": "e6f48d14513ce6b1e03b8cd088d027ad4e606e3ba64c48f6db92bd63e1f65fbd",
+    "scripts/paper1/deepseek-reader-profile.json": "125a5d9b010a06274a58c6993e1063255dba41b9cc3e96114cb4231bc4bff709",
+    "scripts/paper1/deepseek_native_relay.py": "ef2ac62c9c662ec3cb0f822407af128c57dd323b927fda30b038d7ddb517d422",
+    "scripts/paper1/preparation_policy_s3.py": "cbd3be727f6d2e8ba027ae67f5f0681e59940ea3ac44dbd2b0d04e45e5b0a07d"
+  }
+}

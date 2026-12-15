@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "p1-canonical-ledger-readonly-followup",
+  "checked_date": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "journal_events": 96,
+  "journal_head_sha256": "2e87efa67a511583a577215d4c2bcf5acc70bbb307d1916814ca541a6e2fc25f",
+  "file_sha256": {
+    "events.jsonl": "74af8c949dac2164790fc435c512884ed1407fb82ed2910d580b85f49af1c0c7",
+    "HEAD.json": "e2a51465397e249369dcb10a09610035dd63757bf3abaf0e7b41eab0ef7f6f3b"
+  },
+  "read_unchanged": true,
+  "committed_cash_upper_bound": "19.80",
+  "remaining_cash_capacity": "80.20",
+  "actual_added_cash_total": null,
+  "method_units_reserved": 0,
+  "method_units_remaining": 16,
+  "native_supplement2_attempts_reserved": 1,
+  "native_supplement2_attempts_remaining": 3,
+  "resume_authorized_under_s2": false,
+  "budget_breach_observed": false,
+  "ledger_writes": 0,
+  "model_requests": 0,
+  "scope": "Read-only inspection of canonical Mac runtime; public historical 50-event snapshot is not the current execution ledger."
+}

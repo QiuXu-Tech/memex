@@ -1,0 +1,14 @@
+F
+======================================================================
+FAIL: test_confirmation_without_final_outcome_cannot_be_used (test_paper1_s2_orchestration.S2OrchestrationTests.test_confirmation_without_final_outcome_cannot_be_used)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 171, in test_confirmation_without_final_outcome_cannot_be_used
+    with self.assertRaisesRegex(ValueError, 'preparation_outcome'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.201s
+
+FAILED (failures=1)

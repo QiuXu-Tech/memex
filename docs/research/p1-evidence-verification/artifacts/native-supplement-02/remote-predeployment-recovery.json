@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "kind": "p1-s2-remote-predeployment-recovery",
+  "status": "read_only_inventory_completed",
+  "python": "3.12.13",
+  "static_files": {
+    "scripts/paper1/batch_limits.py": {
+      "exists": true,
+      "sha256": "f490512ae18a388a45e7aef54d3a021d714374936e86888861ea7ce0c3987871"
+    },
+    "scripts/paper1/runtime_controller.py": {
+      "exists": true,
+      "sha256": "652cbafb4071968992623155935a5f44b139ad68900bcafaf8b11911f5bb035d"
+    },
+    "scripts/paper1/preparation_policy.py": {
+      "exists": false,
+      "sha256": null
+    },
+    "scripts/paper1/deepseek_native_relay.py": {
+      "exists": true,
+      "sha256": "9ba2c41ff0a6f9a1120dfc4a6d616f1200ca17c95864d1149fa296040adbe067"
+    },
+    "scripts/paper1/reader_profile.py": {
+      "exists": true,
+      "sha256": "0521caff5cb731f7918bc56b0c11148e1fa66f85c9d7b2ae4d7160e6480e54c5"
+    },
+    "scripts/paper1/native_backend.py": {
+      "exists": true,
+      "sha256": "9cc812ed3bcaa8b90ec09ff43fcaf46e30e1aac35b958eb024f345be8b6eefed"
+    },
+    "scripts/paper1/public_workspace.py": {
+      "exists": true,
+      "sha256": "9f65c8131d80b428e94cc3006c1d86cb66f703cd460c947fab23bb4319281807"
+    },
+    "scripts/paper1/paired_runtime.py": {
+      "exists": true,
+      "sha256": "460384f1ecf3c36924ade5a52651eb5c8ae16a08a47c135510de2556071a391b"
+    },
+    "scripts/paper1/native_driver.py": {
+      "exists": true,
+      "sha256": "8b25d6270c62ffebf6c1c6a4470583256c10cf69efdf3d59959817346c939171"
+    },
+    "scripts/paper1/development_driver.py": {
+      "exists": true,
+      "sha256": "6a90ba6ab6da3db7a3686b88380ea27211a1d0a766fc305f190f2b8d9d0cd491"
+    },
+    "scripts/paper1/native_permit.py": {
+      "exists": true,
+      "sha256": "db8ef70fcabc9b34bec291cce97ade211cddb761342e1f7d57febe183631811c"
+    },
+    "scripts/paper1/deepseek-reader-profile.json": {
+      "exists": true,
+      "sha256": "125a5d9b010a06274a58c6993e1063255dba41b9cc3e96114cb4231bc4bff709"
+    },
+    "scripts/paper1/deepseek-native-preparation-s2-profile.json": {
+      "exists": false,
+      "sha256": null
+    },
+    "scripts/paper1/run_native_supplement2.py": {
+      "exists": false,
+      "sha256": null
+    }
+  },
+  "protected": {
+    "authorization.json": {
+      "bytes": 9693,
+      "sha256": "0d4719b1b125bce022ded9487aeb2a04b2c693c0b5dbb6625f0a88fec306c887"
+    },
+    "native-preparation-supplement1.json": {
+      "bytes": 3191,
+      "sha256": "2203838b69db776ba792135b967641bcaee3a58b0cbb462b1d5c6ac823295f33"
+    },
+    "ledger/events.jsonl": {
+      "bytes": 27673,
+      "sha256": "9665b7579605fdf04a1cccc7a886ed8650b2afeebd3f13c862d65b23b8219b41"
+    },
+    "ledger/HEAD.json": {
+      "bytes": 177,
+      "sha256": "af6f37b95c79f9edad7c24e4e201355e1b7fa32eaa607fed3f4b711dc67b157d"
+    },
+    "ledger/runtime-controller/events.jsonl": {
+      "bytes": 55008,
+      "sha256": "79296060cb8c77ad73ba5dbcd0eab70a517f5f41f1fe273eb40d7548b48eeec7"
+    },
+    "ledger/runtime-controller/HEAD.json": {
+      "bytes": 87,
+      "sha256": "617d69b1ec38c81cffef6a838c75f26021713d7f2946015922ff632d86433b02"
+    }
+  },
+  "credential_contents_read": false,
+  "mutations": 0,
+  "earlier_timeout_ref": "remote-predeployment-check.json",
+  "scientific_ready": false
+}

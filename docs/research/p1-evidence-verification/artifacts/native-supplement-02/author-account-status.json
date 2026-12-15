@@ -1,0 +1,48 @@
+{
+  "actual_research_contribution": "not_provided_template_left_unchanged",
+  "cohere": {
+    "account_created": false,
+    "benchmarking_permission_established": false,
+    "fixed_model_account_availability_verified": false,
+    "fixed_model_account_price_verified": false,
+    "permission_inquiry_sent": false,
+    "user_declared_account": "none"
+  },
+  "final_manuscript_review": "not_recorded",
+  "final_submission_consent": false,
+  "funding": "user_declared_none",
+  "kind": "p1-author-account-intake-status",
+  "local_timezone": "Asia/Shanghai",
+  "name_affiliation_contact": "user_provided_saved_privately",
+  "openai": {
+    "credential_contents_read": false,
+    "designated_project_credential_present": false,
+    "existing_account_selected": true,
+    "new_account_or_key_created": false,
+    "user_declared_account": "available_existing"
+  },
+  "openreview": {
+    "account_created": false,
+    "birth_date_collected": false,
+    "birth_date_step_reached": true,
+    "duplicate_profile_search_complete": false,
+    "institutional_email_optional": true,
+    "missing_institutional_facts": [
+      "actual_student_position",
+      "start_year_month"
+    ],
+    "signup_page_prepared": true,
+    "user_declared_account": "none"
+  },
+  "private_directory_mode": "0700",
+  "private_record_mode": "0600",
+  "private_record_write_observed": true,
+  "proposed_author_count": 1,
+  "qualifying_human_contribution": "not_established",
+  "recorded_at_utc": "2026-11-29T04:15:25.601619+00:00",
+  "related_interests": "user_declared_none",
+  "related_publications_submissions_preprints": "user_declared_none",
+  "schema_version": 1,
+  "scientific_ready": false,
+  "submission_performed": false
+}

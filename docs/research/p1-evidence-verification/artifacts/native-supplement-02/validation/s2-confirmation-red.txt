@@ -1,0 +1,45 @@
+...FFF..F.
+======================================================================
+FAIL: test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal (test_paper1_s2_orchestration.S2OrchestrationTests.test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 100, in test_full_chain_has_new_native_identity_phase_deadlines_and_confirmed_seal
+    self.assertEqual(result['status'], 'completed')
+AssertionError: 'capture_incomplete' != 'completed'
+- capture_incomplete
++ completed
+
+
+======================================================================
+FAIL: test_late_confirmation_return_is_persisted_as_unconfirmed (test_paper1_s2_orchestration.S2OrchestrationTests.test_late_confirmation_return_is_persisted_as_unconfirmed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 165, in test_late_confirmation_return_is_persisted_as_unconfirmed
+    with self.assertRaisesRegex(ValueError, 'preparation_confirmation'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_missing_or_mismatched_confirmation_cannot_load_the_sealed_s2_checkpoint (test_paper1_s2_orchestration.S2OrchestrationTests.test_missing_or_mismatched_confirmation_cannot_load_the_sealed_s2_checkpoint)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 149, in test_missing_or_mismatched_confirmation_cannot_load_the_sealed_s2_checkpoint
+    self.assertEqual(self.prepare()['status'], 'completed')
+AssertionError: 'capture_incomplete' != 'completed'
+- capture_incomplete
++ completed
+
+
+======================================================================
+FAIL: test_unconfirmed_published_checkpoint_does_not_return_ready (test_paper1_s2_orchestration.S2OrchestrationTests.test_unconfirmed_published_checkpoint_does_not_return_ready)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 142, in test_unconfirmed_published_checkpoint_does_not_return_ready
+    with self.assertRaisesRegex(ValueError, 'preparation_confirmation'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.128s
+
+FAILED (failures=4)

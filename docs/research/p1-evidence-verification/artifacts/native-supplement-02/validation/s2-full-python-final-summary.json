@@ -1,0 +1,61 @@
+{
+  "canonical_ledger_activation": false,
+  "completed_at_utc": "2026-11-29T04:16:31.499634+00:00",
+  "credential_contents_read": false,
+  "discovered": 646,
+  "duration_seconds": 36.291,
+  "errors": 0,
+  "expected_failures": 0,
+  "failed": 0,
+  "kind": "p1-s2-local-python-regression",
+  "local_timezone": "Asia/Shanghai",
+  "model_requests": 0,
+  "passed": 636,
+  "research_samples": 0,
+  "schema_version": 1,
+  "scientific_ready": false,
+  "skip_details": [
+    {
+      "reason": "pinned local environment unavailable",
+      "test": "test_controller_exception_retains_numbered_attempt_without_claiming_source_success (test_paper1_python_workflow.PythonWorkflowTests.test_controller_exception_retains_numbered_attempt_without_claiming_source_success)"
+    },
+    {
+      "reason": "pinned local environment unavailable",
+      "test": "test_execute_preflight_creates_no_attempt_and_never_spawns (test_paper1_python_workflow.PythonWorkflowTests.test_execute_preflight_creates_no_attempt_and_never_spawns)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_all_xfail_is_not_a_passing_test (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_all_xfail_is_not_a_passing_test)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_collection_error_and_all_xfail_never_count_as_success (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_collection_error_and_all_xfail_never_count_as_success)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_import_outside_workspace_is_rejected (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_import_outside_workspace_is_rejected)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_network_guard_retains_failed_attempt (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_network_guard_retains_failed_attempt)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest)"
+    },
+    {
+      "reason": "run with the isolated Raw-RAG environment for its real SDK",
+      "test": "test_installed_sdk_consumes_bounded_body_with_exactly_one_admission (test_paper1_rawrag_controller.InstalledSdkBoundaryTests.test_installed_sdk_consumes_bounded_body_with_exactly_one_admission)"
+    }
+  ],
+  "skipped": 10,
+  "unexpected_successes": 0
+}

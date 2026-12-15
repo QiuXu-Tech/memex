@@ -1,0 +1,23 @@
+EE
+======================================================================
+ERROR: test_native_overlay_changes_only_preparation_identity_and_profile (test_paper1_s2_orchestration.S2DriverBindingTests.test_native_overlay_changes_only_preparation_identity_and_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 163, in test_native_overlay_changes_only_preparation_identity_and_profile
+    new = driver._required_scopes(task, 1, API['digest'](common), arms=('A', 'C', 'D'),
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _required_scopes() got an unexpected keyword argument 'preparation_profile'
+
+======================================================================
+ERROR: test_selected_driver_passes_explicit_overlay_to_same_live_backend (test_paper1_s2_orchestration.S2DriverBindingTests.test_selected_driver_passes_explicit_overlay_to_same_live_backend)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/d5292d3ebcac/memex-p1-deepseek-live/test/test_paper1_s2_orchestration.py", line 181, in test_selected_driver_passes_explicit_overlay_to_same_live_backend
+    observed = case.mod.run_selected(run=True, preparation_profile_path=path)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: run_selected() got an unexpected keyword argument 'preparation_profile_path'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.106s
+
+FAILED (errors=2)

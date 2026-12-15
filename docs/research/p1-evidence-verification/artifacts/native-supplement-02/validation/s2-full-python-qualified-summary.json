@@ -1,0 +1,80 @@
+{
+  "canonical_ledger_activation": false,
+  "completed_at_utc": "2026-11-29T04:17:56.666741+00:00",
+  "credential_contents_read": false,
+  "discovered": 646,
+  "duration_seconds": 34.869,
+  "errors": 0,
+  "failed": 0,
+  "implementation_snapshot": {
+    "docs/research/p1-evidence-verification/INPUTS_AND_APPROVALS.md": "3f4f9e850fda0bb8e51b4ba523d57bf39ba035e37daabf074d642558360dd8ed",
+    "docs/research/p1-evidence-verification/artifacts/native-supplement-02/deepseek-price-basis.json": "996526ca591875bc0d767b0909b6355709d3f596f6b714e0f0989744a75150f4",
+    "docs/research/p1-evidence-verification/artifacts/native-supplement-02/user-approval.json": "d4cb94bff07757b8e3838aa8588fd20ab2e4ec0609d58d2d81ceaa9133e9ecf1",
+    "scripts/paper1/batch_limits.py": "24d8620cacbaf2c37e4034f2ad597200e7faece2b15cd0991ea3a611644c3c8c",
+    "scripts/paper1/deepseek-native-preparation-s2-profile.json": "5cb8c2a51315fc1798a9b6c3352c5fd1b672b5f68511c5ddb56a0697c7d87e33",
+    "scripts/paper1/deepseek-reader-profile.json": "125a5d9b010a06274a58c6993e1063255dba41b9cc3e96114cb4231bc4bff709",
+    "scripts/paper1/deepseek_native_relay.py": "1199f4168e12e96bf504ca0ec5b5676f245fb32f0e0ec228d174c5ec1f8939c3",
+    "scripts/paper1/development_driver.py": "1370c2098c86b7c4ca2dfaec3cbc907fb3157dc73609f1ee744d3570fe6a340a",
+    "scripts/paper1/native_backend.py": "9563708f300899bfe4cb854944fc9bf45be314fb2b690640a1c69a2fa349f032",
+    "scripts/paper1/native_driver.py": "7d3497f5377b5ab69f4f9bbc846d7df9f59cd82ef82b9081fbb1d5913c0f86a1",
+    "scripts/paper1/native_permit.py": "77bd55782331c27d596bbcb332bb13e00a0289c4a7a969df42370bd530ecb468",
+    "scripts/paper1/paired_runtime.py": "dc74236468b5f5aa23fd06442835801494f3d1c875ec538a8d984cfcfb629693",
+    "scripts/paper1/preparation_policy.py": "86a29e4f05da1f600c41904cc22c2b4cb1a76921b5bfb72b9d7f6040b7ee9bef",
+    "scripts/paper1/public_workspace.py": "39463748be0850c8ce657b429796bc48d456ada96ff4a76358f65dc4aa42b9f9",
+    "scripts/paper1/reader_profile.py": "1e5e945e2839f6957cb92f54b600c3f504c30236db499d5c4ea88e48e31d8d1f",
+    "scripts/paper1/run_native_supplement2.py": "0e43f3e1a4b62bc280e07fb6dd6260211f0613c329767fd6d127341217db5fee",
+    "scripts/paper1/runtime_controller.py": "80e493d0b1451c402359f9f18d100adb85c627cd50300b07d695d682cd9372c0"
+  },
+  "implementation_unchanged_during_validation": true,
+  "kind": "p1-s2-local-python-regression",
+  "local_timezone": "Asia/Shanghai",
+  "model_requests": 0,
+  "passed": 636,
+  "python_version": "3.12.14",
+  "research_samples": 0,
+  "schema_version": 1,
+  "scientific_ready": false,
+  "skip_details": [
+    {
+      "reason": "pinned local environment unavailable",
+      "test": "test_controller_exception_retains_numbered_attempt_without_claiming_source_success (test_paper1_python_workflow.PythonWorkflowTests.test_controller_exception_retains_numbered_attempt_without_claiming_source_success)"
+    },
+    {
+      "reason": "pinned local environment unavailable",
+      "test": "test_execute_preflight_creates_no_attempt_and_never_spawns (test_paper1_python_workflow.PythonWorkflowTests.test_execute_preflight_creates_no_attempt_and_never_spawns)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_all_xfail_is_not_a_passing_test (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_all_xfail_is_not_a_passing_test)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_collection_error_and_all_xfail_never_count_as_success (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_collection_error_and_all_xfail_never_count_as_success)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_import_outside_workspace_is_rejected (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_import_outside_workspace_is_rejected)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_network_guard_retains_failed_attempt (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_network_guard_retains_failed_attempt)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_requests_dependency_aliases_are_not_mistaken_for_source_imports)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_teardown_failure_is_not_overwritten_by_passing_call)"
+    },
+    {
+      "reason": "existing pinned local Python fixture runtime unavailable; no installation attempted",
+      "test": "test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest (test_paper1_python_workflow.PythonWorkflowTests.test_real_fixture_uses_pinned_pytest_without_site_or_parent_conftest)"
+    },
+    {
+      "reason": "run with the isolated Raw-RAG environment for its real SDK",
+      "test": "test_installed_sdk_consumes_bounded_body_with_exactly_one_admission (test_paper1_rawrag_controller.InstalledSdkBoundaryTests.test_installed_sdk_consumes_bounded_body_with_exactly_one_admission)"
+    }
+  ],
+  "skipped": 10
+}

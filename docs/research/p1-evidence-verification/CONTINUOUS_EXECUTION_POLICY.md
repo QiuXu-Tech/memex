@@ -1,0 +1,21 @@
+# P1 — Continuous execution policy (prospective)
+
+Effective 2026-11-29 (Asia/Shanghai). Author direction: “取消‘单块执行、首个方法协议失败即停’约束”. This supersedes those two scheduling restrictions for future P1 work only. S1/S2/S3 approvals, consumed attempts, execution records, ledger and historical reports remain immutable; S3 is ended, not resumable. This record is a policy decision, not a live run, a replacement numeric grant or a result.
+
+## Execution policy
+
+- Schedule multiple eligible blocks in one campaign under the existing aggregate CNY 100 ceiling. Do not stop or seek another scheduling approval merely because a block completed or a method-local failure occurred.
+- Isolate method-local failures. Seal the failed attempt and its evidence/usage; proceed with other eligible independent methods in the block and other eligible blocks. A method blocked by its own dependency (including B credentials) remains blocked; it does not stop unrelated development. A failed shared preparation invalidates dependent methods in that block, not independent blocks.
+- Diagnose, repair, and run offline regression checks autonomously. Development reattempts require new, unique scope/attempt identities, explicit budget reservation and traceable protocol/version binding. Do not reset, replay or resurrect consumed permits. A retry must not overwrite the first attempt, selectively replace a formal result, or count as an independent observation. If shared method protocol/budget changes, compare only compatible, newly paired runs under that common protocol; freeze confirmatory analysis before evaluation.
+- Retain all planned arms in the denominator and truthful failure/missing categories. Unscored engineering outcomes are not scientific results; neither failures nor successful local tests can be promoted into formal method measurements.
+- Retain the original cash ceiling, private credential boundaries, source and task isolation, fixed-baseline fidelity, per-request admission, usage provenance, evidence completeness, and author review. No cap increase, substitute model, or submission is authorized by this scheduling decision. No repeated per-block consent ritual for already authorized work; concrete new execution scopes still require an auditable admission/activation record bound to actual authorization and current price/usage proof.
+
+## Stop boundaries
+
+A method-specific exhausted budget or protocol failure ends that attempt, not the whole campaign. Stop or quarantine the affected scope if shared state, checkpoint integrity, permissions, price/ledger accounting, or unknown completion prevents safe independent continuation. Stop paid dispatch globally if the canonical ledger, aggregate cash bound, or execution authority cannot be verified; continue safe offline work. Do not spin on repeated equivalent failures. A finite retry policy and exact candidate allowances must fit the existing cash ceiling and be specified before dispatch. The current held upper bound is CNY 27.00; remaining admission capacity CNY 73.00; actual reconciled cash unknown. Existing unused method units: 15; S3 native allowance exhausted. These historical figures do not itself mint new permits.
+
+## Implementation handoff
+
+Keep the S3 runner and its original protocol intact. A new versioned campaign runner must implement independent readiness checks, failure-domain classification, per-scope evidence/usage finalization, continued scheduling of eligible units, bounded repair/retry with fresh grants, and global budget/ledger enforcement. Before paid dispatch, test multi-block continuation, A failure with C/D eligible, missing B, failed preparation with unrelated block eligible, unknown completion/ledger failure, exhausted global cash, no stale scope replay, failure-inclusive reporting and compatible pairing. Recompute common reference-token and actual-usage envelopes against observed S3 request growth and current provider prices. Do not interpret this document as an assertion that these new runtime controls are implemented or tested.
+
+References: [historical S3 plan](NATIVE_SUPPLEMENT3.md), [execution report](artifacts/native-supplement-03/execution-report.md), [remaining work](REMAINING_WORK.md), [paired dispatch](PAIRED_DISPATCH.md).
