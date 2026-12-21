@@ -67,6 +67,7 @@ jobs:
             ./test/project-coordination.mjs \
             ./test/extra-context-goals-eval.mjs \
             ./test/extra-context-scale-assembly.mjs
+          node --import ./test/register.mjs scripts/bench/constraint-replay.mjs --reopen
       - name: Fetch pinned public R0 evidence
         run: |
           pin=4fc5f830950d559ba56f6691f2450d4df8ab11e6
