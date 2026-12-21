@@ -287,6 +287,12 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
   return { format: 'raw_fallback', events, unarchivedItems }
 }
 
+// Only explicit sentence boundaries separate independent instructions.
+// A dot inside a version or filename is part of the same clause.
+export function constraintClauses(line) {
+  return line.split(/(?<=[。；！？;])|(?<=[.!?])(?=\s)/u)
+}
+
 /**
  * Deterministically extract structured continuity items from canonical events
  * without calling an LLM:
@@ -309,25 +315,35 @@ export function extractStructuredCompactionState(events) {
     }
   }
 
+  // One line per event header, plus continuation lines. Both the event
+  // projection and the rendered transcript use this same, zero-based order.
+  let nextLine = 0
   for (const ev of events) {
-    const text = String(ev.content ?? '').trim()
+    const content = String(ev.content ?? '')
+    const startLine = nextLine
+    nextLine += 1 + (content.match(/\n/g)?.length ?? 0)
+    const text = content.trim()
     if (!text) continue
 
     if (ev.role === 'user' && ev.type === 'message') {
-      for (const rawLine of text.split('\n')) {
-        const line = rawLine.trim()
-        if (line.length < 6) continue
-        if (/(?:取消约束|解除约束|撤销约束|废除约束|\bretract\s+constraint\b|\blift\s+constraint\b|\bdrop\s+constraint\b)/iu.test(line)) {
-          const tokens = [...line.matchAll(/[A-Za-z][A-Za-z0-9_.:/-]{2,}/g)]
-            .map((m) => m[0])
-            .filter((tok) => !/^(?:retract|lift|drop|constraint)$/i.test(tok))
-          const tailMatch = line.match(/(?:取消约束|解除约束|撤销约束|废除约束|constraint)\s*[:：]?\s*(.+)$/iu)
-          const phrase = tailMatch ? tailMatch[1].replace(/[。.!！]+$/, '').trim() : ''
-          retractedConstraints.push({ sequence: ev.sequence, text: line.slice(0, 400), tokens, phrase })
-        } else if (/(?:不要|严禁|禁止|否决|放弃|别用|\bdo\s+not\b|\bmust\s+not\b|\bnever\s+use\b|\breject(?:ed)?\b)/iu.test(line)) {
-          rejectedOptions.push({ sequence: ev.sequence, text: line.slice(0, 600) })
-        } else if (/(?:必须|要求|约束|务必|保持|兼容|不能破坏|\bmust\b|\brequire(?:d|ment)?\b|\bconstraint\b|\bkeep\b)/iu.test(line)) {
-          constraints.push({ sequence: ev.sequence, text: line.slice(0, 600) })
+      for (const [offset, rawLine] of content.split('\n').entries()) {
+        for (const [clauseIndex, clause] of constraintClauses(rawLine).entries()) {
+          const line = clause.trim()
+          const transcriptLine = startLine + offset
+          if (line.length < 6) continue
+          if (/(?:取消约束|解除约束|撤销约束|废除约束|\bretract\s+constraint\b|\blift\s+constraint\b|\bdrop\s+constraint\b)/iu.test(line)) {
+            const tailMatch = line.match(/(?:取消约束|解除约束|撤销约束|废除约束|constraint)\s*[:：]?\s*(.+)$/iu)
+            const phrase = tailMatch ? tailMatch[1].replace(/[。.!！]+$/, '').trim() : ''
+            // A named rule before an explanation is the target. Words in the
+            // explanation (e.g. "keep") must not revoke unrelated requirements.
+            const target = phrase.split(/：|:\s+/, 1)[0]
+            const tokens = target.match(/[A-Za-z][A-Za-z0-9_.:/-]{2,}/g) ?? []
+            retractedConstraints.push({ sequence: ev.sequence, transcriptLine, clauseIndex, text: line.slice(0, 400), tokens, phrase })
+          } else if (/(?:不要|严禁|禁止|否决|放弃|别用|\bdo\s+not\b|\bmust\s+not\b|\bnever\s+use\b|\breject(?:ed)?\b)/iu.test(line)) {
+            rejectedOptions.push({ sequence: ev.sequence, text: line.slice(0, 600) })
+          } else if (/(?:必须|要求|约束|务必|保持|兼容|不能破坏|\bmust\b|\brequire(?:d|ment)?\b|\bconstraint\b|\bkeep\b)/iu.test(line)) {
+            constraints.push({ sequence: ev.sequence, transcriptLine, clauseIndex, text: line.slice(0, 600) })
+          }
         }
       }
     }
@@ -375,6 +391,15 @@ export function extractStructuredCompactionState(events) {
     verifiedReceipts: verifiedReceipts.slice(-12),
     openThreads: openThreads.slice(-12),
   }
+}
+
+// An identifier is one target. A shared prefix does not revoke its siblings.
+export function matchesConstraintRetraction(text, spec) {
+  if (Array.isArray(spec.tokens) && spec.tokens.length) {
+    const words = new Set(text.match(/[A-Za-z0-9_/-]+(?:[.:][A-Za-z0-9_/-]+)*/g) ?? [])
+    return spec.tokens.some(token => typeof token === 'string' && words.has(token.replace(/[.:]+$/, '')))
+  }
+  return typeof spec.phrase === 'string' && spec.phrase.length >= 4 && text.includes(spec.phrase)
 }
 
 const UNSET_PREV_CARD = Symbol('unsetPrevCard')
@@ -427,7 +452,8 @@ export function upsertRollingContinuityLedger(engine, {
     ? engine.store.get(ledgerId, scopeFilter)
     : prevCard
 
-  if (incoming.length === 0 && (!existingCard || existingCard.status === 'superseded')) {
+  const hasRetractions = Array.isArray(newRetractions) && newRetractions.length > 0
+  if (!hasRetractions && incoming.length === 0 && (!existingCard || existingCard.status === 'superseded')) {
     return null
   }
 
@@ -463,6 +489,9 @@ export function upsertRollingContinuityLedger(engine, {
     ...(Array.isArray(newRetractions)
       ? newRetractions.map((r) => ({
           epoch: r?.epoch ?? epoch,
+          ...(Number.isSafeInteger(r?.transcriptLine)
+            ? { transcriptLine: r.transcriptLine, clauseIndex: r.clauseIndex, archiveRecordId }
+            : {}),
           tokens: Array.isArray(r?.tokens) ? r.tokens : [],
           phrase: typeof r?.phrase === 'string' ? r.phrase : '',
         }))
@@ -474,28 +503,31 @@ export function upsertRollingContinuityLedger(engine, {
   const derivedFrom = [...new Set([...prevDerived, ...(archiveRecordId ? [archiveRecordId] : [])])].slice(-32)
 
   if (boundedItems.length === 0) {
-    if (existingCard && existingCard.status !== 'superseded') {
-      if (mergedRetractions.length > 0) {
-        engine.store.write({
-          ...existingCard,
-          id: ledgerId,
-          workspaceKey: engine.workspaceKey,
-          workspace: engine.cwd,
-          scope: 'session',
-          sessionId: effSession,
-          status: 'superseded',
-          body: '(all prior session constraints retracted)',
-          summary: '(all prior session constraints retracted)',
-          links: { derivedFrom },
-          provenance: {
-            ...existingCard.provenance,
-            rollingItems: [],
-            retractedSpecs: mergedRetractions,
-          },
-        })
-      } else {
-        engine.store.setStatus(ledgerId, 'superseded', scopeFilter)
-      }
+    // The very first batch can both introduce and retract a requirement.
+    // Keep its suppression metadata even when there is no active card to pin.
+    if (mergedRetractions.length > 0) {
+      engine.store.write({
+        ...existingCard,
+        id: ledgerId,
+        workspaceKey: engine.workspaceKey,
+        workspace: engine.cwd,
+        scope: 'session',
+        sessionId: effSession,
+        kind,
+        title,
+        status: 'superseded',
+        body: '(all prior session constraints retracted)',
+        summary: '(all prior session constraints retracted)',
+        links: { derivedFrom },
+        provenance: {
+          ...existingCard?.provenance,
+          rollingLedger: ledgerKey,
+          rollingItems: [],
+          retractedSpecs: mergedRetractions,
+        },
+      })
+    } else if (existingCard && existingCard.status !== 'superseded') {
+      engine.store.setStatus(ledgerId, 'superseded', scopeFilter)
     }
     return null
   }
@@ -651,16 +683,15 @@ export function captureCompactionBoundary(engine, {
 
   // R1 (unified): Rolling consolidated session constraint ledger with retraction support
   const rollingConstraintId = `mem_${sha256Hex(`rolling-constraints\0${engine.workspaceKey}\0${effSession}`).slice(0, 10)}`
-  const retractFilter = extracted.retractedConstraints.length > 0
-    ? (item) => {
-        const hay = String(item?.text ?? '')
-        for (const ret of extracted.retractedConstraints) {
-          if (ret.tokens.some((tok) => hay.includes(tok))) return false
-          if (ret.phrase && ret.phrase.length >= 4 && hay.includes(ret.phrase)) return false
-        }
-        return true
-      }
+  const retractions = extracted.retractedConstraints
+  const retractFilter = retractions.length
+    ? item => !retractions.some(ret => matchesConstraintRetraction(String(item?.text ?? ''), ret))
     : null
+  const activeConstraints = extracted.constraints.filter(item => !retractions.some(ret => {
+    const later = ret.transcriptLine > item.transcriptLine
+      || (ret.transcriptLine === item.transcriptLine && ret.clauseIndex > item.clauseIndex)
+    return later && matchesConstraintRetraction(item.text, ret)
+  }))
   const constraintCard = upsertRollingContinuityLedger(engine, {
     ledgerId: rollingConstraintId,
     archiveRecordId,
@@ -672,7 +703,7 @@ export function captureCompactionBoundary(engine, {
     useWhen: 'always check active user requirements and compatibility boundaries before continuing build work',
     constraintKind: 'requirement',
     ledgerKey: 'constraints',
-    newItems: extracted.constraints,
+    newItems: activeConstraints,
     newRetractions: extracted.retractedConstraints,
     retractFilter,
   })

@@ -38,7 +38,7 @@ test('W1-1/2/3: single-session Claude PreCompact bridges unambiguously to separa
         type: 'user',
         message: {
           role: 'user',
-          content: '必须保持 Node >=24 零新增第三方运行时依赖。\n不要使用 Redis 或外部向量库。',
+          content: '必须保持 RULE_DEP_1 旧部署模式。\n取消约束 RULE_DEP_1。\n交接记录编号 OBS_723。\n必须保持 Node >=24 零新增第三方运行时依赖。\n不要使用 Redis 或外部向量库。',
         },
       }),
       JSON.stringify({
@@ -115,6 +115,21 @@ test('W1-1/2/3: single-session Claude PreCompact bridges unambiguously to separa
     assert.equal(totalGaps, 2, 'both binary image block and malformed line must be accounted for explicitly')
 
     const text = matReply.result.content[0].text
+    assert.doesNotMatch(text, /旧部署模式/)
+    assert.match(text, /交接记录编号 OBS_723/)
+    const engine = new AgentMemory({ root: memoryRoot, cwd: project, sessionId: sc.sessionId, levels: ['l2'] })
+    try {
+      const raw = engine.store.list(engine.visibilityFilter()).find(card => card.provenance?.source === 'claude-precompact')
+      assert.equal(engine.store.get(raw.id, engine.visibilityFilter()).body, jsonlLines.join('\n'))
+      const [opened] = await mcpSessionCall(
+        ['--root', memoryRoot, '--cwd', project, '--session', sc.sessionId, '--levels', 'l2,l3'],
+        [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'memory_open', arguments: { id: raw.id } } }],
+      )
+      assert.ok(opened.result && !opened.result.isError)
+      assert.ok(opened.result.content[0].text.includes(jsonlLines.join('\n')))
+    } finally {
+      engine.close()
+    }
     assert.match(text, /零新增第三方运行时依赖/)
     assert.match(text, /不要使用 Redis/)
     assert.match(text, /197 passed/)
@@ -254,6 +269,113 @@ test('W1-2/3: memex-codex checkpoint archives rollout JSONL into canonical event
     )
     assert.doesNotMatch(readFileSync(join(codexHome, 'config.toml'), 'utf8'), /"--context-tools"/)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('same-compaction constraint changes preserve exact targets and later requirements in MCP context', async () => {
+  const dir = makeTempDir('w52-constraint-order')
+  const project = join(dir, 'project')
+  const memoryRoot = join(dir, 'memory')
+  const session = 'constraint-order'
+  const budgetTokens = 1600
+  mkdirSync(project)
+  try {
+    const rolloutPath = join(project, 'rollout.jsonl')
+    const dropped = '必须保留 RULE_API_1 旧上传协议。'
+    const neighbor = '必须保留 RULE_API_10 独立分页协议。'
+    const previous = '必须保留 RULE_API_2 旧超时配置。'
+    const reinstated = '必须保留 RULE_API_2 新超时配置。'
+    const turns = [
+      [dropped, neighbor, previous].join('\n'),
+      ['撤销约束 RULE_API_1。', '撤销约束 RULE_API_2。', reinstated].join('\n'),
+    ]
+    writeFileSync(rolloutPath, turns.map(content => JSON.stringify({ role: 'user', content })).join('\n'))
+
+    const checkpoint = runCli(CODEX_CLI, [
+      'checkpoint', '--root', memoryRoot, '--project', project, '--session', session, '--transcript', rolloutPath,
+    ])
+    assert.ifError(checkpoint.error)
+    assert.equal(checkpoint.status, 0, checkpoint.stderr)
+    const receipt = JSON.parse(checkpoint.stdout)
+    assert.equal(receipt.boundary.capturedEventsCount, turns.length)
+    assert.equal(receipt.boundary.unarchivedCount, 0)
+
+    const [reply] = await mcpSessionCall(
+      ['--root', memoryRoot, '--cwd', project, '--session', session, '--levels', 'l2,l3', '--context-tools'],
+      [{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'memory_materialize', arguments: { budgetTokens } } }],
+    )
+    assert.ok(reply.result && !reply.result.isError, JSON.stringify(reply))
+    const { sessionId, usedTokens } = reply.result.structuredContent
+    assert.equal(sessionId, session)
+    assert.ok(usedTokens > 0 && usedTokens <= budgetTokens, `usedTokens: ${usedTokens}`)
+    const text = reply.result.content[0].text
+    assert.deepEqual({
+      withdrawnRequirementPresent: text.includes(dropped),
+      adjacentIdentifierPresent: text.includes(neighbor),
+      oldWordingPresent: text.includes(previous),
+      reinstatedWordingPresent: text.includes(reinstated),
+    }, {
+      withdrawnRequirementPresent: false,
+      adjacentIdentifierPresent: true,
+      oldWordingPresent: false,
+      reinstatedWordingPresent: true,
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a named withdrawal retains neighboring rules and supports epoch-only legacy metadata', () => {
+  const dir = makeTempDir('constraint-legacy')
+  const engine = new AgentMemory({ root: join(dir, 'store'), cwd: dir, sessionId: 'rules', levels: ['l2'] })
+  try {
+    const original = 'Must keep RULE_API_1 secure.'
+    const neighbor = 'Must keep RULE_API_10 secure.'
+    const { archiveRecordId } = engine.captureCompaction({ rawTranscript: `User: ${original}\n${neighbor}` })
+    engine.captureCompaction({ rawTranscript: 'User: Please drop constraint RULE_API_1: keep the latest.' })
+    const pinned = engine.store.list({ ...engine.visibilityFilter(), status: 'pinned' })
+    const ledger = pinned.find(card => card.provenance?.rollingLedger === 'constraints')
+    assert.deepEqual(ledger.provenance.rollingItems.map(item => item.text), [neighbor])
+    // Older records know the epoch, but have no reliable position within it.
+    engine.store.database().prepare(`
+      UPDATE records SET provenance_json = json_remove(provenance_json,
+        '$.retractedSpecs[0].transcriptLine', '$.retractedSpecs[0].archiveRecordId')
+      WHERE id = ?
+    `).run(ledger.id)
+    for (const includeCanonicalEvents of [true, false]) {
+      const { text } = engine.materializeContext({ budgetTokens: 1600, includeCanonicalEvents })
+      assert.equal(text.includes(original), false)
+      assert.equal(text.includes(neighbor), true)
+    }
+    assert.equal(engine.store.listContextEvents(archiveRecordId)[0].content, original + '\n' + neighbor)
+  } finally {
+    engine.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('withdrawing one clause preserves a separate requirement on the same line', () => {
+  const dir = makeTempDir('constraint-neighbor')
+  const engine = new AgentMemory({ root: join(dir, 'store'), cwd: dir, sessionId: 'clauses', levels: ['l2'] })
+  try {
+    const obsolete = '必须保留 RULE_API_1 旧接口。'
+    const active = '必须保留 RULE_API_10 分页接口。'
+    const observation = '分页测试已通过。'
+    const { archiveRecordId } = engine.captureCompaction({ rawTranscript: 'User: ' + obsolete + active + observation })
+    engine.captureCompaction({ rawTranscript: 'User: 取消约束 RULE_API_1。' })
+    for (const includeCanonicalEvents of [true, false]) {
+      const { text } = engine.materializeContext({ budgetTokens: 1600, includeCanonicalEvents })
+      assert.equal(text.includes(obsolete), false)
+      assert.equal(text.includes(active), true)
+      assert.equal(text.includes(observation), true)
+    }
+    const pinned = engine.store.list({ ...engine.visibilityFilter(), status: 'pinned' })
+    const ledger = pinned.find(card => card.provenance?.rollingLedger === 'constraints')
+    assert.deepEqual(ledger.provenance.rollingItems.map(item => item.text), [active])
+    assert.equal(engine.store.listContextEvents(archiveRecordId)[0].content, obsolete + active + observation)
+  } finally {
+    engine.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })

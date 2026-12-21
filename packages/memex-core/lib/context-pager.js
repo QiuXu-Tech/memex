@@ -11,6 +11,7 @@
  */
 import { prepareCachedStatement, sha256Hex } from './runtime-primitives.js'
 import { materializeContext, resolveContextVariant } from './context-materializer.js'
+import { constraintClauses, matchesConstraintRetraction } from './compaction-capture.js'
 import { eventsToMaterializerPages } from './context-events.js'
 import {
   classifyRecordEpistemic,
@@ -31,26 +32,27 @@ const byId = (rows) => {
 
 const ARCHIVE_CARD_TOKENS = 2000
 
-function scrubRetractedConstraintLines(text, boundaryEpoch, retractedSpecs) {
-  if (!text || !Array.isArray(retractedSpecs) || retractedSpecs.length === 0 || !Number.isFinite(boundaryEpoch)) {
-    return text
-  }
-  const applicable = retractedSpecs.filter((spec) => Number(spec?.epoch ?? 0) >= boundaryEpoch)
-  if (applicable.length === 0) return text
-  return String(text)
-    .split('\n')
-    .map((line) => {
+function scrubRetractedConstraintLines(text, row, specs, startLine = 0) {
+  const epoch = Number(row.provenance?.compactionBoundary?.epoch ?? NaN)
+  if (!text || !Number.isFinite(epoch) || !specs.length) return text
+  const applicable = specs.filter(spec => spec?.epoch >= epoch)
+  if (!applicable.length) return text
+  return text.split('\n').map((line, offset) => {
+    const lineNumber = startLine + offset
+    return constraintClauses(line).map((clause, clauseIndex) => {
       for (const spec of applicable) {
-        const hitTok = Array.isArray(spec.tokens) && spec.tokens.some((tok) => tok && line.includes(tok))
-        const hitPhrase = typeof spec.phrase === 'string' && spec.phrase.length >= 4 && line.includes(spec.phrase)
-        if (hitTok || hitPhrase) {
-          return `[constraint retracted in epoch #${spec.epoch}]`
+        // Epoch-only records do not establish order within the same batch.
+        if (spec.archiveRecordId === row.id && Number.isSafeInteger(spec.transcriptLine)) {
+          if (lineNumber > spec.transcriptLine) continue
+          if (lineNumber === spec.transcriptLine && clauseIndex > spec.clauseIndex) continue
         }
+        if (matchesConstraintRetraction(clause, spec)) return `[constraint retracted in epoch #${spec.epoch}]`
       }
-      return line
-    })
-    .join('\n')
+      return clause
+    }).join('')
+  }).join('\n')
 }
+
 const CARD_HEADINGS = ['Primary Request and Intent', 'Key Technical Concepts', 'Files and Code', 'Errors and fixes', 'Pending Tasks', 'Current Work', 'Optional Next Step']
 
 /** Project an oversized archive row into a source-marked card; the record file stays intact. */
@@ -166,6 +168,21 @@ export function materializeStoreContext(input = {}) {
     }
   }
 
+  // Claude retains a second, verbatim copy of each transcript. If its
+  // structured projection is present, never inject the withdrawn lines a
+  // second time via the raw JSONL or its preview. memory_open keeps the original.
+  const filteredTranscripts = new Set()
+  if (sessionRetractedSpecs.length) {
+    for (const row of rows) {
+      const boundary = row.provenance?.compactionBoundary
+      if (row.scope === 'session' && row.sessionId === input.sessionId
+          && row.provenance?.source === 'claude-precompact-continuity' && boundary?.sha256
+          && sessionRetractedSpecs.some(spec => spec?.epoch >= boundary.epoch)) {
+        filteredTranscripts.add(boundary.sha256)
+      }
+    }
+  }
+
   const pinnedIds = new Set(Array.isArray(input.pinnedIds) ? input.pinnedIds : rows.filter((row) => row.status === 'pinned').map((row) => row.id))
   const requiredPrefixSet = new Set(requiredIds.map((id) => String(id).split(':')[0]))
   const queryHitIdSet = new Set(queryHits.map((r) => r.id))
@@ -234,6 +251,17 @@ export function materializeStoreContext(input = {}) {
       })
     }
 
+    if (row.scope === 'session' && row.sessionId === input.sessionId
+        && row.provenance?.source === 'claude-precompact' && filteredTranscripts.has(row.provenance.sha256)) {
+      sources.push({ recordId: row.id, source: 'record-card', events: 0 })
+      pages.push({
+        id: row.id, title: row.title, card: true, sourceId: row.id,
+        body: '[Raw transcript retained. Refer to the filtered compaction events for current constraints.]',
+        sequence: row.createdAt, createdAt: row.createdAt, pinned: pinnedIds.has(row.id),
+      })
+      continue
+    }
+
     const hasKnownEvents = eventCountByRecord ? eventCountByRecord.has(row.id) : true
     const shouldExpandEvents = input.includeCanonicalEvents !== false
       && typeof store.listContextEvents === 'function'
@@ -261,11 +289,10 @@ export function materializeStoreContext(input = {}) {
     const canonical = shouldExpandEvents ? store.listContextEvents(row.id) : []
     if (canonical.length > 0) {
       sources.push({ recordId: row.id, source: 'canonical', events: canonical.length })
-      const boundaryEpoch = Number(row.provenance?.compactionBoundary?.epoch ?? NaN)
+      let startLine = 0
       for (const page of eventsToMaterializerPages(canonical)) {
-        const cleanBody = Number.isFinite(boundaryEpoch) && sessionRetractedSpecs.length > 0
-          ? scrubRetractedConstraintLines(page.body, boundaryEpoch, sessionRetractedSpecs)
-          : page.body
+        const cleanBody = scrubRetractedConstraintLines(page.body, row, sessionRetractedSpecs, startLine)
+        if (sessionRetractedSpecs.length) startLine += 1 + (page.body.match(/\n/g)?.length ?? 0)
         pages.push({
           ...page,
           ...(cleanBody !== page.body ? { body: cleanBody } : {}),
@@ -294,7 +321,9 @@ export function materializeStoreContext(input = {}) {
       const shouldAnnotateTitle = epistemic.explicit || freshness.state === 'stale_against_worktree' || freshness.state === 'needs_reverification_at_head'
       const badge = shouldAnnotateTitle ? formatEpistemicBadge(epistemic, freshness) : ''
 
-      const rawBody = String(record.body ?? record.summary ?? '')
+      // The compact record projection must obey the same retractions when
+      // the caller explicitly disables canonical event expansion.
+      const rawBody = scrubRetractedConstraintLines(String(record.body ?? record.summary ?? ''), row, sessionRetractedSpecs)
       const estimated = Number.isFinite(row.tokens) ? Number(row.tokens) : Math.ceil(rawBody.length / 4)
       const isArchive = estimated > ARCHIVE_CARD_TOKENS && (row.kind === 'episode' || rawBody.includes('<compacted-summary>') || /^L1 归档/.test(String(row.title ?? '')))
       sources.push({ recordId: row.id, source: isArchive ? 'record-card' : record.body === undefined ? 'record-summary' : 'record', events: 0 })
