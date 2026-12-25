@@ -379,3 +379,82 @@ test('withdrawing one clause preserves a separate requirement on the same line',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('replaying the same compactionId is idempotent and rejects mismatched content', () => {
+  const dir = makeTempDir('compaction-idempotent')
+  const open = (sessionId) => new AgentMemory({ root: join(dir, 'store'), cwd: dir, sessionId, levels: ['l2'] })
+  try {
+    // 1. retry-earlier: replaying epoch 1 after epoch 2 retraction must NOT resurrect RULE_SYNC_2
+    const earlier = open('retry-earlier')
+    try {
+      const addTurn = JSON.stringify({ type: 'user', message: { role: 'user', content: '必须保留 RULE_SYNC_2 初始约束。' } })
+      const dropTurn = JSON.stringify({ type: 'user', message: { role: 'user', content: '取消约束 RULE_SYNC_2。' } })
+      const first = earlier.captureCompaction({ rawTranscript: addTurn, compactionId: '1' })
+      earlier.captureCompaction({ rawTranscript: dropTurn, compactionId: '2' })
+      const replay = earlier.captureCompaction({ rawTranscript: addTurn, compactionId: '1' })
+      assert.equal(replay.idempotentReplay, true)
+      assert.equal(replay.archiveRecordId, first.archiveRecordId)
+      assert.deepEqual(replay.derivedIds, [])
+      for (const includeCanonicalEvents of [true, false]) {
+        const { text } = earlier.materializeContext({ budgetTokens: 1600, includeCanonicalEvents })
+        assert.equal(text.includes('RULE_SYNC_2 初始约束'), false)
+      }
+      assert.throws(
+        () => earlier.captureCompaction({ rawTranscript: dropTurn, compactionId: '1' }),
+        /different transcript content/,
+      )
+    } finally {
+      earlier.close()
+    }
+
+    // 2. retry-drop: replaying epoch 2 retraction after epoch 3 reinstatement must preserve epoch 3
+    const drop = open('retry-drop')
+    try {
+      const addTurn = JSON.stringify({ type: 'user', message: { role: 'user', content: '必须保留 RULE_SYNC_2 初始约束。' } })
+      const dropTurn = JSON.stringify({ type: 'user', message: { role: 'user', content: '取消约束 RULE_SYNC_2。' } })
+      const reinstateTurn = JSON.stringify({ type: 'user', message: { role: 'user', content: '必须保留 RULE_SYNC_2 新约束。' } })
+      drop.captureCompaction({ rawTranscript: addTurn, compactionId: '1' })
+      const second = drop.captureCompaction({ rawTranscript: dropTurn, compactionId: '2' })
+      drop.captureCompaction({ rawTranscript: reinstateTurn, compactionId: '3' })
+      const replay = drop.captureCompaction({ rawTranscript: dropTurn, compactionId: '2' })
+      assert.equal(replay.idempotentReplay, true)
+      assert.equal(replay.archiveRecordId, second.archiveRecordId)
+      for (const includeCanonicalEvents of [true, false]) {
+        const { text } = drop.materializeContext({ budgetTokens: 1600, includeCanonicalEvents })
+        assert.equal(text.includes('RULE_SYNC_2 初始约束'), false)
+        assert.equal(text.includes('RULE_SYNC_2 新约束'), true)
+      }
+    } finally {
+      drop.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('comma-separated independent constraints isolate retraction without splitting modifier clauses', () => {
+  const dir = makeTempDir('constraint-comma')
+  const engine = new AgentMemory({ root: join(dir, 'store'), cwd: dir, sessionId: 'comma', levels: ['l2'] })
+  try {
+    const line = '必须保留 RULE_API_1 旧接口，必须保留 RULE_API_10 分页接口。'
+    const modified = '必须保留 RULE_MOD_9，且兼容 Node >=24。'
+    const { archiveRecordId } = engine.captureCompaction({ rawTranscript: `User: ${line}\n${modified}` })
+    engine.captureCompaction({ rawTranscript: 'User: 取消约束 RULE_API_1。' })
+    for (const includeCanonicalEvents of [true, false]) {
+      const { text } = engine.materializeContext({ budgetTokens: 1600, includeCanonicalEvents })
+      assert.equal(text.includes('RULE_API_1 旧接口'), false)
+      assert.equal(text.includes('RULE_API_10 分页接口'), true)
+      assert.equal(text.includes(modified), true)
+    }
+    const pinned = engine.store.list({ ...engine.visibilityFilter(), status: 'pinned' })
+    const ledger = pinned.find(card => card.provenance?.rollingLedger === 'constraints')
+    assert.deepEqual(ledger.provenance.rollingItems.map(item => item.text), [
+      '必须保留 RULE_API_10 分页接口。',
+      modified,
+    ])
+    assert.equal(engine.store.listContextEvents(archiveRecordId)[0].content, `${line}\n${modified}`)
+  } finally {
+    engine.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

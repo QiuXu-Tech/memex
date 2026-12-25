@@ -176,7 +176,7 @@ if [[ "$SMOKE_SELFTEST" -eq 1 ]]; then
 
   RAM_BYTES="$(detect_ram_bytes)"
   RAM_GIB="$(format_ram_gib "$RAM_BYTES")"
-  echo "[CG4 自检] 启动 --smoke-selftest（Node: $(node -v)，临时目录: $SMOKE_TMP，当前检测到物理内存: ${RAM_GIB} GiB）"
+  echo "[CG4 自检] 启动 --smoke-selftest（Node: $(node -v)，临时目录: ${SMOKE_TMP}，当前检测到物理内存: ${RAM_GIB} GiB）"
 
   echo "[CG4 自检 1/4] 链接工作区并校验 bundle 构建..."
   sh scripts/link-workspace.sh >/dev/null

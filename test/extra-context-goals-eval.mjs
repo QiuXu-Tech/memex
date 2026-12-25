@@ -288,8 +288,20 @@ test('MR-07: MemoryWatermarkSampler captures transient 24 MiB allocation spike a
   gc()
 
   const telemetry = sampler.stop()
-  assert.ok(
-    telemetry.parentPeakRssMiB >= telemetry.parentEndRssMiB + 12,
-    `expected parentPeakRssMiB (${telemetry.parentPeakRssMiB} MiB) to exceed post-GC parentEndRssMiB (${telemetry.parentEndRssMiB} MiB) by >= 12 MiB`,
-  )
+  if (process.platform === 'linux') {
+    assert.ok(
+      telemetry.parentPeakRssMiB >= telemetry.parentEndRssMiB + 12,
+      `expected parentPeakRssMiB (${telemetry.parentPeakRssMiB} MiB) to exceed post-GC parentEndRssMiB (${telemetry.parentEndRssMiB} MiB) by >= 12 MiB`,
+    )
+  } else {
+    const rssDroppedAfterGc = telemetry.parentPeakRssMiB >= telemetry.parentEndRssMiB + 12
+    const rssRoseAndManagedDropped = (
+      telemetry.parentPeakRssMiB >= telemetry.parentBaselineRssMiB + 12
+      && telemetry.parentPeakManagedMiB >= telemetry.parentEndManagedMiB + 12
+    )
+    assert.ok(
+      rssDroppedAfterGc || rssRoseAndManagedDropped,
+      `expected transient spike capture on ${process.platform}: baselineRss=${telemetry.parentBaselineRssMiB}, peakRss=${telemetry.parentPeakRssMiB}, endRss=${telemetry.parentEndRssMiB}, peakManaged=${telemetry.parentPeakManagedMiB}, endManaged=${telemetry.parentEndManagedMiB}`,
+    )
+  }
 })

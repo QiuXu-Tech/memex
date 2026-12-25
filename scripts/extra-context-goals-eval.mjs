@@ -809,7 +809,7 @@ function discoverDirectChildPids(parentPid = process.pid) {
   }
 
   try {
-    const out = execFileSync('ps', ['-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 1500 })
+    const out = execFileSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', timeout: 1500 })
     for (const line of out.split('\n')) {
       const parts = line.trim().split(/\s+/)
       if (parts.length >= 2 && Number(parts[1]) === parentPid) {
@@ -874,7 +874,9 @@ export class MemoryWatermarkSampler {
     this.sampleCount = 0
     this.baselineVmHwmCeilingMiB = null
     this.useIncrementalNodePeakOnly = false
+    this.parentBaselineRssMiB = null
     this.maxSampledParentLiveMiB = 0
+    this.maxSampledParentManagedMiB = 0
     this.maxObservedKernelVmHwmMiB = 0
     this.maxConcurrentGroupLiveMiB = 0
     this.registeredChildren = new Map() // pid -> { pid, session, peakRssMiB, lastRssMiB, source }
@@ -910,7 +912,9 @@ export class MemoryWatermarkSampler {
 
   sample(_stage = 'tick') {
     this.sampleCount += 1
-    const nodeRssMiB = process.memoryUsage.rss() / (1024 * 1024)
+    const mem = process.memoryUsage()
+    const nodeRssMiB = mem.rss / (1024 * 1024)
+    const managedMiB = (mem.heapUsed + mem.external) / (1024 * 1024)
     const selfProc = this.parentPid === process.pid
       ? readLinuxProcVmStatus('self')
       : readLinuxProcVmStatus(this.parentPid)
@@ -918,7 +922,11 @@ export class MemoryWatermarkSampler {
     const parentLiveMiB = selfProc?.vmRssMiB !== null && selfProc?.vmRssMiB !== undefined
       ? Math.max(nodeRssMiB, selfProc.vmRssMiB)
       : nodeRssMiB
+    if (this.parentBaselineRssMiB === null) {
+      this.parentBaselineRssMiB = parentLiveMiB
+    }
     this.maxSampledParentLiveMiB = Math.max(this.maxSampledParentLiveMiB, parentLiveMiB)
+    this.maxSampledParentManagedMiB = Math.max(this.maxSampledParentManagedMiB, managedMiB)
 
     if (selfProc?.vmHwmMiB !== null && selfProc?.vmHwmMiB !== undefined) {
       if (
@@ -964,13 +972,17 @@ export class MemoryWatermarkSampler {
     }
     this.sample('stop')
 
-    const endNodeRssMiB = process.memoryUsage.rss() / (1024 * 1024)
+    const endMem = process.memoryUsage()
+    const endNodeRssMiB = endMem.rss / (1024 * 1024)
+    const parentEndManagedMiB = Number(((endMem.heapUsed + endMem.external) / (1024 * 1024)).toFixed(2))
+    const parentPeakManagedMiB = Number(Math.max(this.maxSampledParentManagedMiB, parentEndManagedMiB).toFixed(2))
     const endProc = this.parentPid === process.pid
       ? readLinuxProcVmStatus('self')
       : readLinuxProcVmStatus(this.parentPid)
     const parentEndRssMiB = Number(
       (endProc?.vmRssMiB !== null && endProc?.vmRssMiB !== undefined ? endProc.vmRssMiB : endNodeRssMiB).toFixed(2),
     )
+    const parentBaselineRssMiB = Number((this.parentBaselineRssMiB ?? parentEndRssMiB).toFixed(2))
     const parentPeakRssMiB = Number(
       Math.max(this.maxSampledParentLiveMiB, this.maxObservedKernelVmHwmMiB, parentEndRssMiB).toFixed(2),
     )
@@ -985,8 +997,11 @@ export class MemoryWatermarkSampler {
     }))
 
     return {
+      parentBaselineRssMiB,
       parentPeakRssMiB,
       parentEndRssMiB,
+      parentPeakManagedMiB,
+      parentEndManagedMiB,
       processGroupConcurrentPeakRssMiB,
       mcpChildrenPeakRssMiB,
       sampleCount: this.sampleCount,
@@ -1053,7 +1068,9 @@ async function spawnMcpClient({ root, cwd, session, memorySampler, knownPids }) 
     clientName: session,
     clientVersion: '1.0',
   })
-  const childPid = resolveChildPidBySessionTag(process.pid, session, knownPids)
+  const childPid = (Number.isSafeInteger(client.pid) && client.pid > 0)
+    ? client.pid
+    : resolveChildPidBySessionTag(process.pid, session, knownPids)
   if (childPid) {
     knownPids.add(childPid)
     memorySampler?.registerChild({ pid: childPid, session })
