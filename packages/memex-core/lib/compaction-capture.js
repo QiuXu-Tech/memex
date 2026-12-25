@@ -290,7 +290,7 @@ export function parseHostTranscriptToCanonicalEvents(rawText, { sessionId, recor
 // Only explicit sentence boundaries separate independent instructions.
 // A dot inside a version or filename is part of the same clause.
 export function constraintClauses(line) {
-  return line.split(/(?<=[。；！？;])|(?<=[.!?])(?=\s)/u)
+  return line.split(/(?<=[。；！？;])|(?<=[.!?])(?=\s)|(?<=[，,])(?=\s*(?:必须|要求|约束|务必|保持|兼容|不能破坏|取消约束|解除约束|撤销约束|废除约束|不要|严禁|禁止|否决|放弃|别用|\b(?:must(?:\s+not)?|require(?:d|ment)?|constraint|keep|do\s+not|never\s+use|retract\s+constraint|lift\s+constraint|drop\s+constraint)\b))/iu)
 }
 
 /**
@@ -612,9 +612,43 @@ export function captureCompactionBoundary(engine, {
   })
   const extracted = extractStructuredCompactionState(parsed.events)
 
+  const existingArchivedId = typeof engine.store.wasArchived === 'function'
+    ? engine.store.wasArchived(effSession, effCompactionId)
+    : undefined
+  const existingArchive = existingArchivedId
+    ? engine.store.get(existingArchivedId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+    : engine.store.get(archiveRecordId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
+  if (existingArchive && existingArchive.provenance?.compactionId === effCompactionId) {
+    const existingBoundary = existingArchive.provenance?.compactionBoundary
+    if (existingBoundary?.sha256 && existingBoundary.sha256 !== digest) {
+      throw new Error(`captureCompactionBoundary: compactionId "${effCompactionId}" already archived with different transcript content`)
+    }
+    return {
+      archiveRecordId: existingArchive.id,
+      derivedIds: [],
+      boundary: existingBoundary ?? {
+        compactionId: effCompactionId,
+        epoch: Number(existingBoundary?.epoch ?? 1),
+        trigger,
+        format: parsed.format,
+        sha256: digest,
+        capturedEventsCount: parsed.events.length,
+        unarchivedCount: parsed.unarchivedItems.length,
+        unarchivedItems: parsed.unarchivedItems.slice(0, 32),
+      },
+      extractedCounts: {
+        constraints: extracted.constraints.length,
+        retractedConstraints: extracted.retractedConstraints.length,
+        rejectedOptions: extracted.rejectedOptions.length,
+        verifiedReceipts: extracted.verifiedReceipts.length,
+        openThreads: extracted.openThreads.length,
+      },
+      idempotentReplay: true,
+    }
+  }
+
   let resolvedEpoch = epoch
   if (!Number.isSafeInteger(resolvedEpoch) || resolvedEpoch < 1) {
-    const existingArchive = engine.store.get(archiveRecordId, { workspaceKey: engine.workspaceKey, scopes: ['session'], sessionId: effSession })
     if (existingArchive?.provenance?.compactionBoundary?.epoch) {
       resolvedEpoch = existingArchive.provenance.compactionBoundary.epoch
     } else if (typeof engine.store.database === 'function') {
@@ -665,9 +699,11 @@ export function captureCompactionBoundary(engine, {
     tags: { compaction: [String(trigger), `epoch-${boundaryMeta.epoch}`] },
     provenance: {
       source: sourceLabel,
+      sessionId: effSession,
       sourceSession: effSession,
       compactionId: effCompactionId,
       archiveIntegrityVersion: 2,
+      shadowedEventCount: parsed.events.length,
       shadowedSeqs: parsed.events.map((e) => e.sequence),
       compactionBoundary: boundaryMeta,
     },

@@ -246,6 +246,7 @@ export async function createMcpStdioClient({
   }
 
   return {
+    get pid() { return child.pid ?? null },
     get initResult() { return initResult },
     get serverVersion() { return initResult?.serverInfo?.version ?? null },
     rpc,

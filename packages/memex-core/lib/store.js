@@ -745,7 +745,8 @@ export class LocalStoreCore {
     }
     if (options.archive !== undefined && existing !== undefined) {
       const prior = this.#getInTx(db, record.id)
-      if (prior?.provenance?.sessionId !== options.archive.sessionId || prior?.provenance?.compactionId !== options.archive.compactionId) {
+      const priorSession = prior?.provenance?.sessionId ?? prior?.provenance?.sourceSession
+      if (priorSession !== options.archive.sessionId || prior?.provenance?.compactionId !== options.archive.compactionId) {
         throw new Error('memory: archive record id already belongs to a different record')
       }
     }
